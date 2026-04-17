@@ -25,12 +25,52 @@ import { StatusEffectManager } from "./module/services/status-effect-manager.js"
 import { WodTokenManager } from "./module/services/wod-token-manager.js"; // Token management service
 import { canvasEffectIndicators } from "./module/ui/canvas-effect-indicators.js"; // Canvas effect indicators
 import { loginVideoSplash } from "./module/ui/login-video-splash.js"; // Login video splash screen
+import { WodSettings } from "./module/settings/wod-settings.js"; // Centralized settings (PROP-004)
+import { WodCombat } from "./module/combat/wod-combat.js"; // Combat document (STORY-007)
+import { WodCombatant } from "./module/combat/wod-combatant.js"; // Combatant document (STORY-007)
+import { WodCombatTracker } from "./module/combat/wod-combat-tracker.js"; // Combat tracker UI (STORY-007)
+import { WodActionPalettePanel } from "./module/combat/ui/wod-action-palette-panel.js"; // Floating action palette (STORY-040b)
+import { WodCombatManager } from "./module/combat/wod-combat-manager.js"; // Combat orchestrator stub (STORY-009)
+import { CombatMemory } from "./module/combat/domain/combat-memory.js"; // STORY-084
+import { SurroundedDetector } from "./module/combat/domain/surrounded-detector.js"; // STORY-086
+import { CombatTrace } from "./module/combat/combat-trace.js"; // Combat Trace Logger
+import { ManeuverRegistry, registerManeuvers } from "./module/combat/domain/maneuver-registry.js"; // Epic 8/9
+import { WodCombatActionRegistry } from "./module/combat/wod-combat-action-registry.js"; // Action registry (STORY-010)
+import { registerActions } from "./module/combat/actions/register-actions.js"; // 12 action stubs (STORY-010)
+import { WOD_HOOKS, WodHooks } from "./module/hooks/wod-hooks.js"; // System hook constants (ADR-010)
+import { EffectRegistry } from "./module/effects/effect-registry.js"; // Effect modifier pipeline (ADR-003)
+import { WoundPenaltyProvider } from "./module/effects/wound-penalty-provider.js"; // Wound penalty → dice mod
+import { WodActiveEffectProvider } from "./module/effects/wod-active-effect-provider.js"; // ActiveEffect → modifiers
 
 // Import Item Classes
 import { WodItem, WodWeapon, WodArmor, WodGear } from "./module/items/wod-item.js";
 
 
 Hooks.once("init", async function() {
+    // Register combat document classes (STORY-007)
+    CONFIG.Combat.documentClass = WodCombat;
+    CONFIG.Combatant.documentClass = WodCombatant;
+    CONFIG.ui.combat = WodCombatTracker;
+    WodCombatTracker.registerSettingsInjection();
+
+    // Expose WodDicePool as a global — domain classes use it without import (ADR convention)
+    globalThis.WodDicePool = WodDicePool;
+
+    // Register centralized combat/system settings (PROP-004)
+    WodSettings.register();
+
+    // Initialize WoD namespace and effect registry (ADR-003)
+    game.wod = game.wod ?? {};
+    game.wod.effects = new EffectRegistry();
+    game.wod.combat = WodCombatManager;
+    game.wod.trace = CombatTrace;
+    game.wod.actions = new WodCombatActionRegistry();
+    registerActions(game.wod.actions);
+    game.wod.maneuvers = new ManeuverRegistry();
+    registerManeuvers(game.wod.maneuvers);
+    game.wod.effects.register(new WoundPenaltyProvider());
+    game.wod.effects.register(new WodActiveEffectProvider());
+
     // Register system settings FIRST (before any services that might use them)
     game.settings.register('wodsystem', 'debugMode', {
         name: 'Debug Mode',
@@ -340,6 +380,196 @@ Hooks.on("ready", async () => {
     // Initialize socket for effect approval system
     initializeApprovalSocket();
     
+    // Initialize floating combat action palette (STORY-040b / STORY-061)
+    game.wod.actionPalette = new WodActionPalettePanel();
+    WodActionPalettePanel.registerHooks(game.wod.actionPalette);
+    if (game.combat?.started) game.wod.actionPalette.open();
+
+    // Round resolution wiring (STORY-062 / STORY-065)
+    // When the round wraps (Foundry increments round number), check if all combatants
+    // have declared. If yes → auto-open review. If no → just track the round change.
+    // GM can also trigger manually via "Resolve Round" button at any time.
+    let _lastKnownRound = game.combat?.round ?? 0;
+    Hooks.on("updateCombat", async (combat, updateData) => {
+      if (!game.user?.isGM) return;
+      const newRound = updateData.round;
+      if (newRound !== undefined && newRound > _lastKnownRound) {
+        _lastKnownRound = newRound;
+        const queue = WodCombatManager.getActionQueue(combat);
+        const defenses = WodCombatManager.getDefenseIntents(combat);
+
+        console.log(`[WoD Combat] Round change detected: ${newRound}. Queue: ${queue.length} actions, ${defenses.length} defenses.`,
+          queue.map(d => `${d.attackerName}→${d.actionId}`));
+
+        if (queue.length > 0) {
+          // Count how many unique combatants have declared
+          const declaredIds = new Set(queue.map(d => d.combatantId));
+          // Count active (non-defeated) combatants
+          const activeCombatants = [];
+          combat.combatants?.forEach?.(c => {
+            if (!c.defeated) activeCombatants.push(c.id);
+          });
+          const allDeclared = activeCombatants.length > 0
+            && activeCombatants.every(id => declaredIds.has(id));
+
+          console.log(`[WoD Combat] Declared: ${declaredIds.size}/${activeCombatants.length}. allDeclared=${allDeclared}`);
+
+          if (allDeclared) {
+            console.log(`[WoD Combat] All ${activeCombatants.length} combatants declared, opening review`);
+            const { WodRoundReviewDialog } = await import("./module/combat/ui/wod-round-review-dialog.js");
+            const reviewResult = await WodRoundReviewDialog.open(combat);
+            if (reviewResult.resolved) {
+              const roundResult = await WodCombatManager.resolveRound(combat, {
+                adjustments: reviewResult.adjustments,
+                pauseOn: reviewResult.pauseOn,
+              });
+              console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
+              const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
+              await CombatNarrator.reportRound(roundResult, combat);
+            }
+          } else {
+            console.log(`[WoD Combat] Round wrapped but only ${declaredIds.size}/${activeCombatants.length} declared. Waiting for "Resolve Round".`);
+          }
+        }
+      } else if (newRound !== undefined) {
+        _lastKnownRound = newRound;
+      }
+    });
+
+    // Socket listener: GM receives player declarations (STORY-065)
+    // Players can't write to Combat document — they send via socket, GM writes (serialized).
+    // Combat queue now uses actor flags (no sockets needed for declarations).
+    // Players write to their own actor, Foundry syncs natively.
+
+    // Auto-open review when ALL combatants have declared (fires from queue write)
+    Hooks.on("wod.combat.allDeclared", async ({ combat }) => {
+      if (!game.user?.isGM) return;
+      console.log(`[WoD Combat] ALL_DECLARED hook fired — opening review dialog`);
+      const { WodRoundReviewDialog } = await import("./module/combat/ui/wod-round-review-dialog.js");
+      const reviewResult = await WodRoundReviewDialog.open(combat);
+      if (reviewResult.resolved) {
+        const roundResult = await WodCombatManager.resolveRound(combat, {
+          adjustments: reviewResult.adjustments,
+          pauseOn: reviewResult.pauseOn,
+        });
+        console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
+        const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
+        await CombatNarrator.reportRound(roundResult, combat);
+      }
+    });
+
+    // Initialize queue on combat start, clear on combat end
+    Hooks.on("combatStart", async () => {
+      const combat = game.combat;
+      if (combat && game.user?.isGM) {
+        await WodCombatManager.clearRoundQueue(combat);
+      }
+    });
+    // Refresh wounded/core effects when actor health changes (sheet editing, healing)
+    Hooks.on("updateActor", async (actor, changes) => {
+      if (!game.user?.isGM) return;
+      // Check if health-related data changed
+      const healthChanged = changes?.system?.miscellaneous?.health || changes?.system?.health;
+      if (healthChanged && game.wod?.coreEffectsManager) {
+        try {
+          await game.wod.coreEffectsManager.checkAndApplyCoreEffects(actor);
+        } catch { /* non-critical */ }
+      }
+    });
+
+    Hooks.on("deleteCombat", async (combat) => {
+      if (game.user?.isGM) {
+        try { await WodCombatManager.clearRoundQueue(combat); } catch { /* combat already gone */ }
+        // Combat Trace: auto-export full trace on combat end
+        try { CombatTrace.exportFull(); CombatTrace.clear(); } catch { /* trace export optional */ }
+        // STORY-084: Clear per-combatant combat memory
+        try { await CombatMemory.clearAll(combat); } catch { /* actors may be gone */ }
+      }
+    });
+
+    // STORY-086/097: Surrounded auto-detection
+    // Extracted into reusable function — fires on token movement AND combat start
+    const evaluateSurrounded = async (scene) => {
+      if (!game.user?.isGM || !game.wod?.coreEffectsManager) return;
+      try {
+        if (!scene) return;
+        // Filter to only tokens that are combatants in the active combat
+        const combatantActorIds = new Set();
+        game.combat?.combatants?.forEach(c => { if (c.actorId) combatantActorIds.add(c.actorId); });
+
+        const gridSize = scene.grid?.size ?? 100;
+
+        const tokenData = scene.tokens
+          .filter(t => combatantActorIds.size === 0 || combatantActorIds.has(t.actorId))
+          .map(t => ({
+            id: t.id,
+            actorId: t.actorId,
+            x: t.x,
+            y: t.y,
+            // Use actor ownership for hostility: player-owned = friendly(1), NPC = hostile(-1)
+            disposition: t.actor?.hasPlayerOwner ? 1 : (t.disposition ?? -1),
+            gridSize,
+          }));
+        CombatTrace.log("spatial", "surrounded-eval-input", {
+          tokenCount: tokenData.length,
+          gridSize,
+          tokens: tokenData.map(t => `${t.id}(d:${t.disposition},x:${t.x},y:${t.y})`).join(" | "),
+        });
+
+        const suggestions = SurroundedDetector.evaluate(tokenData);
+
+        // Diagnostic: show per-token adjacency results
+        for (const token of tokenData) {
+          const hostileCount = SurroundedDetector.countAdjacentHostiles(token, tokenData);
+          if (hostileCount > 0 || tokenData.length <= 10) {
+            CombatTrace.log("spatial", "surrounded-per-token", {
+              tokenId: token.id, actorId: token.actorId, disposition: token.disposition,
+              adjacentHostiles: hostileCount, penalty: SurroundedDetector.computePenalty(hostileCount),
+            });
+          }
+        }
+
+        for (const suggestion of suggestions) {
+          if (!suggestion.actorId) continue;
+          const actor = game.actors?.get(suggestion.actorId);
+          if (!actor) continue;
+
+          CombatTrace.log("spatial", "surrounded-suggestion", {
+            actorName: actor.name, penalty: suggestion.penalty,
+            shouldApply: suggestion.shouldApply, shouldRemove: suggestion.shouldRemove,
+          });
+
+          if (suggestion.shouldApply && suggestion.penalty > 0) {
+            await game.wod.coreEffectsManager.enableCoreEffect(actor, "surrounded", "spatial", { penalty: suggestion.penalty });
+          } else if (suggestion.shouldRemove) {
+            await game.wod.coreEffectsManager.disableCoreEffect(actor, "surrounded", "spatial");
+          }
+        }
+      } catch (err) {
+        console.error("WoD Surrounded Detection error:", err);
+      }
+    };
+
+    // Fire on token movement
+    Hooks.on("updateToken", async (tokenDoc, changes) => {
+      if (!game.combat?.started) return;
+      if (changes.x === undefined && changes.y === undefined) return;
+      await evaluateSurrounded(tokenDoc.parent);
+    });
+
+    // Fire on combat start (tokens already in position)
+    Hooks.on("combatStart", async (combat) => {
+      await evaluateSurrounded(canvas?.scene);
+    });
+
+    // Fire when combatants are added/removed
+    Hooks.on("createCombatant", async () => {
+      if (game.combat?.started) await evaluateSurrounded(canvas?.scene);
+    });
+    Hooks.on("deleteCombatant", async () => {
+      if (game.combat?.started) await evaluateSurrounded(canvas?.scene);
+    });
+
     // Initialize Equipment Effects Manager
     EquipmentEffectsManager.initialize();
     
@@ -378,10 +608,8 @@ Hooks.on("ready", async () => {
                 merged.enabled = true;
                 merged._migrated = true;
                 await game.settings.set('wodsystem', 'minimapConfig', merged);
-                console.log('WoD | Minimap config migrated to world settings');
             }
         } catch (e) {
-            console.warn('WoD | Could not migrate minimap config:', e);
         }
 
         hud.MinimapHUD.initialize();
@@ -708,14 +936,17 @@ Hooks.on("createChatMessage", async (message, options, userId) => {
     </div>`;
     
     // Update the message with our detailed breakdown
-    // Set content directly and remove roll to prevent Foundry from regenerating the roll display
-    try {
-        await message.update({
-            content: htmlContent,
-            roll: null  // Explicitly remove roll to prevent regeneration
-        });
-    } catch (error) {
-        console.error("💬 [Initiative] Error updating message", error);
+    // Only the GM or message author can update — skip for other users
+    const canUpdate = game.user?.isGM || message.author?.id === game.user?.id;
+    if (canUpdate) {
+        try {
+            await message.update({
+                content: htmlContent,
+                roll: null
+            });
+        } catch (error) {
+            // Silently ignore permission errors
+        }
     }
     
     // Also delete the roll from the message object directly to be safe
@@ -723,18 +954,9 @@ Hooks.on("createChatMessage", async (message, options, userId) => {
         delete message.roll;
     }
     
-    // Update combatant initiative to the correct total (d10Result + initiativeValue)
-    // The total MUST include the d10 roll result
-    if (rollData && game.combat && combatant) {
-        const currentInitiative = combatant.initiative;
-        // Ensure correctTotal includes the d10 result
-        const correctTotal = rollData.d10Result + rollData.initiativeValue;
-        
-        if (currentInitiative !== correctTotal) {
-            await game.combat.setInitiative(combatant.id, correctTotal);
-        }
-        
-        // Clean up stored data after a delay
+    // Clean up stored roll data — initiative is already set correctly by the rollInitiative hook.
+    // Do NOT recalculate or override initiative here — it causes GM/player display mismatch.
+    if (combatant?.id) {
         setTimeout(() => {
             initiativeRollData.delete(combatant.id);
         }, 1000);
@@ -850,9 +1072,17 @@ function cleanupInitiativeRollDisplay(messageElement) {
 
 // Hook to clean up DOM after chat message is rendered (using new API)
 Hooks.on("renderChatMessageHTML", (message, html, data) => {
+    // Add actor-type class for chat theme CSS variables (STORY-055)
+    const actorType = message.speaker?.actor
+        ? game.actors.get(message.speaker.actor)?.type?.toLowerCase()
+        : null;
+    if (actorType) {
+        html.classList.add(`actor-type-${actorType}`);
+    }
+
     // Convert HTMLElement to jQuery for easier manipulation
     const $html = $(html);
-    
+
     // Check if this message has our custom initiative breakdown
     const initiativeRoll = $html.find('.wod-initiative-card, .wod-initiative-roll');
     if (initiativeRoll.length > 0) {
@@ -997,8 +1227,6 @@ function _sanitizeCopiedTriggers(doc, data, options) {
 
     // Use updateSource (Foundry v11+ recommended API for preCreate hooks)
     doc.updateSource({ 'flags.wodsystem.triggers': sanitized });
-
-    console.log(`WoD Triggers | Sanitized ${sanitized.length} trigger(s) on copied document - new IDs assigned, element IDs cleared`);
 }
 
 for (const hookName of ['preCreateTile', 'preCreateRegion', 'preCreateWall']) {

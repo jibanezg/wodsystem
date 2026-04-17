@@ -1,0 +1,29 @@
+{{!-- WodCombatSettingsDialog — GM Combat Settings (STORY-046) --}}
+<div class="wod-combat-settings">
+  {{#each sections}}
+  <fieldset class="settings-section">
+    <legend>{{label}}</legend>
+    {{#each settings}}
+    <div class="setting-row">
+      {{#if (eq type "checkbox")}}
+      <label>
+        <input type="checkbox" name="{{key}}" {{#if value}}checked{{/if}}>
+        {{localize (concat "WODSYSTEM.Settings." key ".Name")}}
+      </label>
+      {{else if (eq type "number")}}
+      <label>
+        {{localize (concat "WODSYSTEM.Settings." key ".Name")}}
+        <input type="number" name="{{key}}" value="{{value}}" min="0">
+      </label>
+      {{/if}}
+      <p class="setting-hint">{{localize (concat "WODSYSTEM.Settings." key ".Hint")}}</p>
+    </div>
+    {{/each}}
+  </fieldset>
+  {{/each}}
+
+  <div class="dialog-buttons">
+    <button class="btn-save" data-button="save">Save</button>
+    <button class="btn-cancel" data-button="cancel">Cancel</button>
+  </div>
+</div>

@@ -112,12 +112,8 @@ export class StatusEffectManager {
      */
     _registerSyncHooks() {
         const manager = this;
-        console.log("WoD StatusEffectManager | _registerSyncHooks called - registering ActiveEffect hooks");
-
         // When an ActiveEffect is created on an actor, apply token effects if configured
         Hooks.on("createActiveEffect", async (effect, options, userId) => {
-            console.log(`WoD StatusEffectManager | createActiveEffect hook FIRED - effect: ${effect.name}, userId: ${userId}, myId: ${game.user.id}, parent: ${effect.parent?.documentName}`);
-            
             // Only process on the originating client
             if (userId !== game.user.id) return;
 
@@ -125,7 +121,6 @@ export class StatusEffectManager {
             if (!parent || parent.documentName !== 'Actor') return;
 
             const tokenEffects = effect.getFlag('wodsystem', 'tokenEffects');
-            console.log(`WoD StatusEffectManager | createActiveEffect - effect: ${effect.name}, hasTokenEffects: ${!!tokenEffects}`, tokenEffects);
             if (!tokenEffects) return;
 
             await manager._applyTokenEffectsForActor(parent);
@@ -133,8 +128,6 @@ export class StatusEffectManager {
 
         // When an ActiveEffect is deleted from an actor, remove/recalculate token effects
         Hooks.on("deleteActiveEffect", async (effect, options, userId) => {
-            console.log(`WoD StatusEffectManager | deleteActiveEffect hook FIRED - effect: ${effect.name}, userId: ${userId}, myId: ${game.user.id}`);
-            
             // Only process on the originating client
             if (userId !== game.user.id) return;
 
@@ -142,7 +135,6 @@ export class StatusEffectManager {
             if (!parent || parent.documentName !== 'Actor') return;
 
             const tokenEffects = effect.getFlag('wodsystem', 'tokenEffects');
-            console.log(`WoD StatusEffectManager | deleteActiveEffect - effect: ${effect.name}, hadTokenEffects: ${!!tokenEffects}`);
             if (!tokenEffects) return;
 
             // Recalculate remaining token effects from all active effects on this actor
@@ -163,7 +155,6 @@ export class StatusEffectManager {
             if (!hasDisabledChange && !hasFlagChange) return;
 
             const tokenEffects = effect.getFlag('wodsystem', 'tokenEffects');
-            console.log(`WoD StatusEffectManager | updateActiveEffect hook - effect: ${effect.name}, disabledChange: ${hasDisabledChange}, flagChange: ${hasFlagChange}, hasTokenEffects: ${!!tokenEffects}`);
             if (!tokenEffects) return;
 
             await manager._applyTokenEffectsForActor(parent);
@@ -176,29 +167,32 @@ export class StatusEffectManager {
      */
     async _loadEffectTemplates() {
         try {
-            const response = await fetch(this._dataPath);
+            // Cache-bust to ensure fresh JSON on each load
+            const cacheBust = `?v=${Date.now()}`;
+            const response = await fetch(this._dataPath + cacheBust);
             if (!response.ok) {
-                console.warn('WoD StatusEffectManager | Could not load status-effects.json, using empty defaults');
+                console.error(`WoD StatusEffectManager | Failed to fetch ${this._dataPath}: ${response.status} ${response.statusText}`);
                 return;
             }
-            
+
             const data = await response.json();
-            
+
             // Load categories
             if (Array.isArray(data.categories)) {
                 data.categories.forEach(cat => this.categories.add(cat));
             }
-            
+
             // Load tags
             if (Array.isArray(data.tags)) {
                 data.tags.forEach(tag => this.tags.add(tag));
             }
-            
+
             // Load effect templates
             if (Array.isArray(data.effects)) {
                 data.effects.forEach(effect => {
                     this.effectTemplates.set(effect.id, effect);
                 });
+                console.log(`WoD StatusEffectManager | Loaded ${data.effects.length} effect templates from ${this._dataPath}`);
             }
         } catch (error) {
             console.error('WoD StatusEffectManager | Error loading effect templates:', error);
@@ -231,11 +225,8 @@ export class StatusEffectManager {
         try {
             const data = game.settings.get('wodsystem', 'statusEffectTemplates');
             if (data && data.effects && data.effects.length > 0) {
-                // Clear and reload from world settings
-                this.effectTemplates.clear();
-                this.categories.clear();
-                this.tags.clear();
-                
+                // MERGE world settings ON TOP of JSON (don't clear — JSON is the seed)
+                // World settings can override core effects and add user-created ones
                 if (Array.isArray(data.categories)) {
                     data.categories.forEach(cat => this.categories.add(cat));
                 }
@@ -247,7 +238,8 @@ export class StatusEffectManager {
                         this.effectTemplates.set(effect.id, effect);
                     });
                 }
-                
+                console.log(`WoD StatusEffectManager | Merged ${data.effects.length} effects from world settings (total: ${this.effectTemplates.size})`);
+
                 return true;
             }
         } catch (error) {
@@ -280,6 +272,10 @@ export class StatusEffectManager {
             conditionTargets: effectData.conditionTargets || [],
             changes: effectData.changes || [],
             tokenEffects: effectData.tokenEffects || null,
+            role: effectData.role || 'modifier',
+            gatesManeuvers: effectData.gatesManeuvers || [],
+            consumeOn: effectData.consumeOn ?? null,
+            tickEffect: effectData.tickEffect || null,
             createdAt: new Date().toISOString(),
             updatedAt: new Date().toISOString()
         };
@@ -303,7 +299,6 @@ export class StatusEffectManager {
     async updateEffectTemplate(id, updates) {
         const template = this.effectTemplates.get(id);
         if (!template) {
-            console.warn(`WoD StatusEffectManager | Effect template not found: ${id}`);
             return null;
         }
         
@@ -337,7 +332,6 @@ export class StatusEffectManager {
      */
     async deleteEffectTemplate(id) {
         if (!this.effectTemplates.has(id)) {
-            console.warn(`WoD StatusEffectManager | Effect template not found: ${id}`);
             return false;
         }
         
@@ -363,6 +357,7 @@ export class StatusEffectManager {
             template = coreEffects.find(e => e.id === id);
         }
         
+        if (template && !template.role) template.role = 'modifier';
         return template || null;
     }
 
@@ -405,6 +400,34 @@ export class StatusEffectManager {
         return this.getAllEffectTemplates().filter(e => e.tags && e.tags.includes(tag));
     }
 
+    /**
+     * Get effect templates filtered by role
+     * @param {string} role - The role to filter by ("modifier", "gate", "bidirectional", "consumable")
+     * @returns {Array} Filtered effect templates
+     */
+    getEffectsByRole(role) {
+        return this.getAllEffectTemplates().filter(e => (e.role || 'modifier') === role);
+    }
+
+    /**
+     * Derive legacy behavioral flags from behavioral changes[] entries.
+     * Maps system.behaviors.* keys to their corresponding wodsystem flags
+     * for backward compatibility with ActionValidator.
+     * @param {Array} changes - The effect's changes array
+     * @returns {Object} Derived flags (e.g., { blocksActions: true })
+     * @static
+     */
+    static _deriveBehavioralFlags(changes) {
+        if (!changes || !Array.isArray(changes)) return {};
+        const flags = {};
+        for (const change of changes) {
+            if (!change.key || !change.key.startsWith('system.behaviors.')) continue;
+            const behaviorName = change.key.replace('system.behaviors.', '');
+            flags[behaviorName] = change.value;
+        }
+        return flags;
+    }
+
     // ==================== Effect Application ====================
 
     /**
@@ -416,7 +439,6 @@ export class StatusEffectManager {
     async applyEffectToActor(templateId, actor) {
         const template = this.effectTemplates.get(templateId);
         if (!template) {
-            console.warn(`WoD StatusEffectManager | Effect template not found: ${templateId}`);
             return null;
         }
         
@@ -441,7 +463,12 @@ export class StatusEffectManager {
                     sourceTemplateId: templateId,
                     conditionScope: template.conditionScope,
                     conditionTargets: template.conditionTargets,
-                    tokenEffects: template.tokenEffects || null
+                    tokenEffects: template.tokenEffects || null,
+                    role: template.role || 'modifier',
+                    gatesManeuvers: template.gatesManeuvers || [],
+                    consumeOn: template.consumeOn ?? null,
+                    tickEffect: template.tickEffect || null,
+                    ...StatusEffectManager._deriveBehavioralFlags(template.changes)
                 }
             },
             origin: `StatusEffectManager.${templateId}`,
@@ -726,7 +753,6 @@ export class StatusEffectManager {
     async _applyEffectToFlag(templateId, doc) {
         const template = this.effectTemplates.get(templateId);
         if (!template) {
-            console.warn(`WoD StatusEffectManager | Effect template not found: ${templateId}`);
             return null;
         }
         
@@ -808,7 +834,11 @@ export class StatusEffectManager {
                         'flags.wodsystem.mandatory': template.mandatory,
                         'flags.wodsystem.conditionScope': template.conditionScope,
                         'flags.wodsystem.conditionTargets': template.conditionTargets,
-                        'flags.wodsystem.tokenEffects': template.tokenEffects || null
+                        'flags.wodsystem.tokenEffects': template.tokenEffects || null,
+                        'flags.wodsystem.role': template.role || 'modifier',
+                        'flags.wodsystem.gatesManeuvers': template.gatesManeuvers || [],
+                        'flags.wodsystem.consumeOn': template.consumeOn ?? null,
+                        'flags.wodsystem.tickEffect': template.tickEffect || null
                     });
                     // If tokenEffects changed, reapply to tokens
                     if (template.tokenEffects) {
@@ -888,7 +918,6 @@ export class StatusEffectManager {
     async _applyTokenEffectsForActor(actor) {
         if (!actor) return;
 
-        console.log(`WoD StatusEffectManager | _applyTokenEffectsForActor - actor: ${actor.name}, effects count: ${actor.effects.size}`);
 
         // Collect tokenEffects from all enabled ActiveEffects on this actor
         let bestLight = null;
@@ -901,7 +930,6 @@ export class StatusEffectManager {
             const te = effect.getFlag('wodsystem', 'tokenEffects');
             if (!te) continue;
 
-            console.log(`WoD StatusEffectManager | Found tokenEffects on effect "${effect.name}":`, te);
 
             // Light: pick the strongest (highest bright value)
             if (te.light) {
@@ -930,11 +958,9 @@ export class StatusEffectManager {
             }
         }
 
-        console.log(`WoD StatusEffectManager | Best light:`, bestLight, `Best vision:`, bestVision);
 
         // Get tokens for this actor
         const tokens = await this._getActorTokens(actor);
-        console.log(`WoD StatusEffectManager | Found ${tokens.length} tokens for actor ${actor.name}`);
 
         if (bestLight) {
             await this._applyLightToTokens(tokens, actor, bestLight);
@@ -961,7 +987,6 @@ export class StatusEffectManager {
         // First try ALL active tokens (linked and unlinked) on the current scene
         let tokens = actor.getActiveTokens();
         if (tokens.length > 0) {
-            console.log(`WoD StatusEffectManager | _getActorTokens - found ${tokens.length} active tokens for ${actor.name}`);
             return tokens;
         }
 
@@ -972,7 +997,6 @@ export class StatusEffectManager {
             if (scene && (game.user.isGM || scene.testUserPermission(game.user, "LIMITED"))) {
                 const tokenDoc = scene.tokens.get(location.tokenId);
                 if (tokenDoc) {
-                    console.log(`WoD StatusEffectManager | _getActorTokens - found stored token for ${actor.name}`);
                     return [tokenDoc];
                 }
                 // Search by actor id
@@ -980,7 +1004,6 @@ export class StatusEffectManager {
                     (t.actorId || t.data?.actorId) === actor.id
                 );
                 if (found) {
-                    console.log(`WoD StatusEffectManager | _getActorTokens - found token by actor ID search for ${actor.name}`);
                     return [found];
                 }
             }
@@ -992,12 +1015,10 @@ export class StatusEffectManager {
                 (t.actorId || t.data?.actorId) === actor.id
             );
             if (sceneToken) {
-                console.log(`WoD StatusEffectManager | _getActorTokens - found token via canvas scene search for ${actor.name}`);
                 return [sceneToken];
             }
         }
 
-        console.warn(`WoD StatusEffectManager | _getActorTokens - NO tokens found for ${actor.name}`);
         return [];
     }
 
@@ -1099,7 +1120,6 @@ export class StatusEffectManager {
         const statusRange = Math.max(dimSight, brightSight);
         const visionMode = visionConfig.visionMode || "basic";
 
-        console.log(`WoD StatusEffectManager | _applyVisionToTokens - mode: ${visionMode}, range: ${statusRange}, tokens: ${tokens.length}`);
 
         // Angle: 360 for omnidirectional modes, configurable for directional
         const directionalModes = ["basic", "lowlight", "darkvision"];
@@ -1110,7 +1130,6 @@ export class StatusEffectManager {
         if (tokens.length === 0) {
             // No tokens — update prototype token so new tokens get the vision
             if (game.user.isGM || actor.isOwner) {
-                console.log(`WoD StatusEffectManager | No tokens found, updating prototype token vision`);
                 await actor.update({
                     "prototypeToken.sight.range": statusRange,
                     "prototypeToken.sight.visionMode": visionMode,
@@ -1139,7 +1158,6 @@ export class StatusEffectManager {
                     "sight.angle": angle
                 };
 
-                console.log(`WoD StatusEffectManager | Applying vision to token ${tokenDoc.name || tokenDoc.id}: currentRange=${currentRange}, statusRange=${statusRange}, finalRange=${finalRange}, mode=${visionMode}`);
 
                 if (token.document) {
                     await token.document.update(updates);
@@ -1163,7 +1181,6 @@ export class StatusEffectManager {
             const actorEffects = equipMgr.activeEffects.get(actor.id);
             for (const [, effects] of actorEffects.entries()) {
                 if (effects.visibility) {
-                    console.log(`WoD StatusEffectManager | Not resetting vision - equipment effects still providing vision for ${actor.name}`);
                     return;
                 }
             }

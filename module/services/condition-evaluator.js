@@ -122,7 +122,6 @@ export class ConditionEvaluator {
                     return this._checkDistance(condition, resolvedContext);
                     
                 default:
-                    console.warn(`ConditionEvaluator | Unknown condition type: ${type}`);
                     return { passed: false, value: null, expected: null, error: `Unknown type: ${type}` };
             }
         } catch (error) {

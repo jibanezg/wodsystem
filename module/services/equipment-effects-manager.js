@@ -193,7 +193,6 @@ export class EquipmentEffectsManager {
                 }, { silent: true });
             }
         } catch (e) {
-            console.warn("WoD Equipment Effects: Error updating token location", e);
         }
     }
 
@@ -217,7 +216,6 @@ export class EquipmentEffectsManager {
             // CRITICAL: Verify user has access to the scene before accessing it
             const scene = game.scenes.get(location.sceneId);
             if (!scene) {
-                console.warn("WoD Equipment Effects: _getStoredToken - Scene not found", location.sceneId);
                 return null;
             }
             
@@ -236,12 +234,6 @@ export class EquipmentEffectsManager {
             let tokenDoc = scene.tokens.get(location.tokenId);
             if (!tokenDoc) {
                 // Token not found with stored ID - try to find any token for this actor in the scene
-                console.warn("WoD Equipment Effects: _getStoredToken - Stored token ID not found, searching for any token of this actor in scene", {
-                    storedTokenId: location.tokenId,
-                    sceneId: location.sceneId,
-                    sceneName: scene.name,
-                    totalTokens: scene.tokens.size
-                });
                 
                 // Search for any token linked to this actor
                 const sceneTokens = Array.from(scene.tokens.values());
@@ -530,7 +522,6 @@ export class EquipmentEffectsManager {
                         }
                     }
                 } catch (e) {
-                    console.warn("WoD Equipment Effects: getActiveTokens failed", e);
                 }
             }
         }
@@ -596,14 +587,9 @@ export class EquipmentEffectsManager {
                 
                 // Double-check: token must belong to the actor we're modifying
                 if (tokenActorId !== actor.id) {
-                    console.warn("WoD Equipment Effects: Token does not belong to actor, skipping", {
-                        tokenActorId: tokenActorId,
-                        targetActorId: actor.id,
-                        tokenId: tokenDoc.id
-                    });
                     continue;
                 }
-                
+
                 // Check permissions - only GM or actor owner can update tokens
                 const tokenActor = tokenDoc.actor || (tokenDoc.actorId ? game.actors.get(tokenDoc.actorId) : null);
                 
@@ -632,11 +618,6 @@ export class EquipmentEffectsManager {
                             // CRITICAL: Verify token belongs to the correct actor
                             const tokenActorId = tokenDoc.actorId || tokenDoc.data?.actorId;
                             if (tokenActorId !== actor.id) {
-                                console.warn("WoD Equipment Effects: Token does not belong to actor, skipping light update via scene lookup", {
-                                    tokenActorId: tokenActorId,
-                                    targetActorId: actor.id,
-                                    tokenId: tokenDoc.id
-                                });
                                 continue;
                             }
                             
@@ -790,11 +771,6 @@ export class EquipmentEffectsManager {
             
             // Double-check: token must belong to the actor we're modifying
             if (tokenActorId !== actor.id) {
-                console.warn("WoD Equipment Effects: Token does not belong to actor, skipping visibility update", {
-                    tokenActorId: tokenActorId,
-                    targetActorId: actor.id,
-                    tokenId: tokenDoc.id
-                });
                 continue;
             }
             
@@ -890,11 +866,6 @@ export class EquipmentEffectsManager {
                 
                 // Double-check: token must belong to the actor we're modifying
                 if (tokenActorId !== actor.id) {
-                    console.warn("WoD Equipment Effects: Token does not belong to actor, skipping visibility reset", {
-                        tokenActorId: tokenActorId,
-                        targetActorId: actor.id,
-                        tokenId: tokenDoc.id
-                    });
                     continue;
                 }
                 
@@ -1133,11 +1104,6 @@ export class EquipmentEffectsManager {
                         
                         // Double-check: token must belong to the actor we're modifying
                         if (tokenActorId !== actor.id) {
-                            console.warn("WoD Equipment Effects: Token does not belong to actor, skipping light reset in recalculate", {
-                                tokenActorId: tokenActorId,
-                                targetActorId: actor.id,
-                                tokenId: tokenDoc.id
-                            });
                             continue;
                         }
                         

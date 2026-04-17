@@ -1,0 +1,143 @@
+<section class="wod-palette" data-palette-combatant-id="{{wodPalette.combatantId}}">
+{{#if hasCombat}}
+
+  {{#if loading}}
+  <div class="wod-pal-empty">Loading combat data...</div>
+  {{else if waitingForInitiative}}
+  <div class="wod-pal-empty">Roll initiative for all combatants to begin declarations.</div>
+  {{else if wodPalette}}
+
+  {{!-- Header --}}
+  <div class="wod-pal-header">
+    <strong>{{wodPalette.name}}</strong>
+    {{#if wodPalette.isMyTurn}}
+      <span class="wod-badge wod-badge-active">DECLARE</span>
+    {{else if wodPalette.notMyTurn}}
+      <span class="wod-badge wod-badge-wait">Waiting</span>
+    {{/if}}
+  </div>
+
+  {{!-- Cannot act --}}
+  {{#if wodPalette.isStunned}}
+  <div class="wod-stunned">Cannot act — conditions prevent all actions</div>
+  {{/if}}
+
+  {{!-- Already declared actions --}}
+  {{#if wodPalette.myDeclarations.length}}
+  <div class="wod-declared-section">
+    <span class="wod-group-title">Declared Actions</span>
+    {{#each wodPalette.myDeclarations}}
+    <div class="wod-declared-item">
+      <span class="wod-declared-label">{{actionId}} {{targetName}}</span>
+      <span class="wod-declared-pool">{{pool}}d / {{difficulty}}</span>
+      {{#if ../../wodPalette.isMyTurn}}
+      <button class="wod-undo-btn" data-declaration-id="{{id}}" title="Undo">&#10005;</button>
+      {{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{!-- Already declared defense --}}
+  {{#if wodPalette.myDefenseIntent}}
+  <div class="wod-declared-section">
+    <span class="wod-group-title">Defense Intent</span>
+    <div class="wod-declared-item wod-declared-defense">
+      <span class="wod-declared-label">{{wodPalette.myDefenseIntent.defenseActionId}}</span>
+      <span class="wod-declared-pool">{{wodPalette.myDefenseIntent.pool}}d</span>
+      {{#if wodPalette.isMyTurn}}
+      <button class="wod-undo-btn wod-undo-defense" title="Change defense">&#10005;</button>
+      {{/if}}
+    </div>
+  </div>
+  {{/if}}
+
+  {{!-- NOT YOUR TURN — show only what's been declared, nothing interactive --}}
+  {{#if wodPalette.notMyTurn}}
+  <div class="wod-locked-msg">Waiting for your turn to declare.</div>
+  {{else}}
+
+  {{!-- YOUR TURN — show interactive controls --}}
+
+  {{!-- ATTACK / UTILITY ACTIONS --}}
+  {{#unless wodPalette.actionsLocked}}
+  {{#each wodPalette.attackGroups}}
+  <div class="wod-group">
+    <span class="wod-group-title">{{label}}</span>
+    {{#each actions}}
+    <button class="wod-btn {{#unless isValid}}wod-btn-off{{/unless}}"
+            data-wod-action="{{actionId}}"
+            {{#unless isValid}}disabled{{/unless}}>
+      <span class="wod-btn-label">{{localize label}}</span>
+      {{#if displayPool}}<span class="wod-btn-dice">{{displayPool}}d / {{displayDiff}}</span>{{/if}}
+    </button>
+    {{/each}}
+  </div>
+  {{/each}}
+  {{else}}
+  <div class="wod-locked-msg">All actions declared. Click End Turn to proceed.</div>
+  {{/unless}}
+
+  {{!-- DEFENSE INTENT (only on your turn, only if not already declared) --}}
+  {{#unless wodPalette.myDefenseIntent}}
+  <div class="wod-group wod-group-react">
+    <span class="wod-group-title">Defense Intent <small>(for this round)</small></span>
+    {{#each wodPalette.defenseActions}}
+    <button class="wod-btn wod-btn-react {{#unless isValid}}wod-btn-off{{/unless}}"
+            data-wod-action="{{actionId}}"
+            {{#unless isValid}}disabled{{/unless}}>
+      <span class="wod-btn-label">{{localize label}}</span>
+      {{#if displayPool}}<span class="wod-btn-dice">{{displayPool}}d / {{displayDiff}}</span>{{/if}}
+    </button>
+    {{/each}}
+  </div>
+  {{/unless}}
+
+  {{!-- Footer with options + End Turn --}}
+  <div class="wod-pal-foot">
+    {{#unless wodPalette.actionsLocked}}
+    <button class="wod-opt-toggle wod-toggle-advanced">{{#if wodPalette.showAdvanced}}&#9650; Options{{else}}&#9660; Options{{/if}}</button>
+
+    {{#if wodPalette.showAdvanced}}
+    <div class="wod-opts">
+      <label>Fire Mode <select class="wod-fire-mode-select">
+        <option value="single" {{#if (eq wodPalette.fireMode "single")}}selected{{/if}}>Single</option>
+        <option value="burst" {{#if (eq wodPalette.fireMode "burst")}}selected{{/if}}>Burst</option>
+        <option value="auto" {{#if (eq wodPalette.fireMode "auto")}}selected{{/if}}>Auto</option>
+      </select></label>
+      <button class="wod-opt-toggle wod-toggle-split">{{#if wodPalette.showSplit}}&#9650; Single{{else}}&#9660; Split{{/if}}</button>
+      {{#if wodPalette.showSplit}}
+      <div class="wod-split">
+        <label>Actions <select class="wod-split-select">
+          <option value="1" {{#if (eq wodPalette.declaredActionCount 1)}}selected{{/if}}>1</option>
+          <option value="2" {{#if (eq wodPalette.declaredActionCount 2)}}selected{{/if}}>2</option>
+          <option value="3" {{#if (eq wodPalette.declaredActionCount 3)}}selected{{/if}}>3</option>
+        </select></label>
+        {{#if wodPalette.showAllocation}}
+        <div class="wod-alloc">
+          {{wodPalette.splitData.basePool}} dice:
+          {{#each wodPalette.allocation}}
+          <label>#{{math @index "+" 1}} <input type="number" class="wod-alloc-spinner" min="1" value="{{this}}" data-index="{{@index}}" style="width:3em"></label>
+          {{/each}}
+        </div>
+        {{/if}}
+      </div>
+      {{/if}}
+    </div>
+    {{/if}}
+    {{/unless}}
+
+    <button class="wod-end-turn">End Turn</button>
+  </div>
+
+  {{/if}} {{!-- end isMyTurn/notMyTurn --}}
+
+  {{else}}
+  <div class="wod-pal-empty">
+    {{#if user.isGM}}Select a combatant token to control their actions.
+    {{else}}Loading combat data...{{/if}}
+  </div>
+  {{/if}}
+
+{{/if}}
+</section>

@@ -614,21 +614,6 @@ export class MinimapManager {
             return true;
         });
         
-        // --- DIAGNOSTIC ---
-        const elevRanges = walls.map(w => {
-            const d = w.document || w;
-            return this._extractWallElevation(d);
-        });
-        const withElev = elevRanges.filter(r => r.bottom !== null).length;
-        const noElev   = elevRanges.filter(r => r.bottom === null).length;
-        console.log(`[WOD Minimap] currentLevel=${currentLevel} levelsActive=${levelsActive} isGM=${isGM}`);
-        console.log(`[WOD Minimap] total walls=${walls.length}  with elevation=${withElev}  no elevation=${noElev}  passed filter=${filteredWalls.length}`);
-        if (walls.length > 0) {
-            const unique = [...new Set(elevRanges.map(r => `[${r.bottom},${r.top}]`))];
-            console.log('[WOD Minimap] distinct elevation ranges:', unique.join('  '));
-        }
-        // --- END DIAGNOSTIC ---
-
         return filteredWalls;
     }
 

@@ -69,7 +69,6 @@ export class WodTokenManager {
         this._registerHooks();
 
         this._initialized = true;
-        console.log('WoD TokenManager | Initialized');
     }
 
     /**
@@ -180,9 +179,6 @@ export class WodTokenManager {
         ];
         for (const hookName of lightingHookNames) {
             Hooks.on(hookName, () => {
-                if (this._debugMode) {
-                    console.log(`WoD TokenManager | Hook fired: ${hookName}`);
-                }
                 this._onLightingRefresh();
             });
         }
@@ -197,15 +193,12 @@ export class WodTokenManager {
 
         // Light source lifecycle — re-evaluate when lights are created/moved/deleted
         Hooks.on('createAmbientLight', () => {
-            if (this._debugMode) console.log('WoD TokenManager | Hook fired: createAmbientLight');
             this._onLightingRefresh();
         });
         Hooks.on('updateAmbientLight', () => {
-            if (this._debugMode) console.log('WoD TokenManager | Hook fired: updateAmbientLight');
             this._onLightingRefresh();
         });
         Hooks.on('deleteAmbientLight', () => {
-            if (this._debugMode) console.log('WoD TokenManager | Hook fired: deleteAmbientLight');
             this._onLightingRefresh();
         });
 
@@ -214,7 +207,6 @@ export class WodTokenManager {
         Hooks.on('createActiveEffect', (effect) => this._onEffectChanged(effect));
         Hooks.on('deleteActiveEffect', (effect) => this._onEffectChanged(effect));
 
-        console.log('WoD TokenManager | Hooks registered');
     }
 
     // ==================== Hook Handlers ====================
@@ -238,20 +230,9 @@ export class WodTokenManager {
             this._initTokenState(token);
         }
 
-        console.log(`WoD TokenManager | Canvas ready — scene "${canvas.scene.name}", tracking ${placeables.length} tokens`);
-
-        // Log which tokens have visual rules
-        for (const token of placeables) {
-            const rules = this._getVisualRules(token);
-            if (rules.length > 0) {
-                console.log(`WoD TokenManager |   Token "${token.name}" has ${rules.length} visual rule(s)`);
-            }
-        }
-
         // Mark canvas ready and run initial evaluation after lighting settles
         this._canvasReady = true;
         setTimeout(() => {
-            console.log('WoD TokenManager | Running initial evaluation...');
             this._evaluateAllTokens();
         }, 500);
     }
@@ -397,9 +378,6 @@ export class WodTokenManager {
      */
     _evaluateAllTokens(conditionFilter) {
         if (!canvas?.tokens) return;
-        if (this._debugMode) {
-            console.log(`WoD TokenManager | Evaluating all tokens${conditionFilter ? ` (filter: ${conditionFilter})` : ''}`);
-        }
         for (const token of canvas.tokens.placeables) {
             this._evaluateToken(token, conditionFilter);
         }
@@ -424,17 +402,11 @@ export class WodTokenManager {
             const condType = rule.condition?.type;
             const evaluator = this._conditionEvaluators.get(condType);
             if (!evaluator) {
-                if (this._debugMode) {
-                    console.warn(`WoD TokenManager | Unknown condition type: ${condType}`);
-                }
                 continue;
             }
 
             const handler = this._propertyHandlers.get(rule.property);
             if (!handler) {
-                if (this._debugMode) {
-                    console.warn(`WoD TokenManager | Unknown property handler: ${rule.property}`);
-                }
                 continue;
             }
 
@@ -449,15 +421,10 @@ export class WodTokenManager {
             const stateKey = `${condType}:${rule.id}`;
             const prevResult = state.conditionResults.get(stateKey);
 
-            if (this._debugMode) {
-                console.log(`WoD TokenManager | Token "${token.name}" rule "${rule.id}": ${condType} = ${conditionMet} (prev: ${prevResult}, changed: ${prevResult !== conditionMet})`);
-            }
-
             // Only act on state changes
             if (prevResult === conditionMet) continue;
             state.conditionResults.set(stateKey, conditionMet);
 
-            console.log(`WoD TokenManager | STATE CHANGE: Token "${token.name}" — ${condType} changed to ${conditionMet} → setting ${rule.property} to ${conditionMet ? rule.activeValue : rule.inactiveValue}`);
 
             // Apply or reset property
             const transition = rule.transition || { duration: 500, easing: 'linear' };
@@ -511,7 +478,6 @@ export class WodTokenManager {
             const darkness = scene.environment?.darknessLevel ?? scene.darkness ?? 0;
             const threshold = scene.environment?.globalLight?.darkness?.max ?? 1;
             if (darkness <= threshold) {
-                if (this._debugMode) console.log(`WoD TokenManager | "${token.name}" illuminated by global light (darkness ${darkness} <= threshold ${threshold})`);
                 return true;
             }
         }
@@ -548,9 +514,6 @@ export class WodTokenManager {
             // Check if the light source shape contains the token center
             if (source.shape && typeof source.shape.contains === 'function') {
                 if (source.shape.contains(center.x, center.y)) {
-                    if (this._debugMode) {
-                        console.log(`WoD TokenManager | "${token.name}" illuminated by light source (objectId: ${sourceObjId || 'ambient'}, type: ${source.constructor?.name})`);
-                    }
                     return true;
                 }
             }
@@ -632,10 +595,6 @@ export class WodTokenManager {
         const pixiTarget = token.mesh || token.icon || token;
         const currentValue = pixiTarget?.[docProperty] ?? token.document[docProperty] ?? 1;
 
-        if (this._debugMode) {
-            console.log(`WoD TokenManager | Animating "${token.name}" ${docProperty}: ${currentValue} → ${targetValue} over ${duration}ms`);
-        }
-
         // Cancel any in-flight animation for this token:property
         const existingAnim = this._pendingTransitions.get(transKey);
         if (existingAnim) {
@@ -683,9 +642,6 @@ export class WodTokenManager {
             pixiTarget.alpha = targetValue;
         }
 
-        if (this._debugMode) {
-            console.log(`WoD TokenManager | Animation complete: "${token.name}" ${docProperty}=${targetValue}`);
-        }
     }
 
     /**
@@ -809,7 +765,6 @@ export class WodTokenManager {
      * game.wod.tokenManager.evaluateAll()
      */
     evaluateAll() {
-        console.log('WoD TokenManager | Manual evaluateAll() called');
         this._evaluateAllTokens();
     }
 
@@ -822,7 +777,6 @@ export class WodTokenManager {
         if (!canvas?.tokens) return;
         const token = canvas.tokens.placeables.find(t => t.name === tokenName);
         if (!token) {
-            console.warn(`WoD TokenManager | Token "${tokenName}" not found`);
             return;
         }
         // Clear cached state so it re-evaluates fresh
@@ -836,104 +790,7 @@ export class WodTokenManager {
      * game.wod.tokenManager.diagnose()
      */
     diagnose() {
-        console.group('WoD TokenManager — Diagnostics');
-        console.log('Initialized:', this._initialized);
-        console.log('Debug mode:', this._debugMode);
-        console.log('Condition evaluators:', [...this._conditionEvaluators.keys()]);
-        console.log('Property handlers:', [...this._propertyHandlers.keys()]);
-        console.log('Token states:', this._tokenStates.size);
-
-        // Scene info first
-        const scene = canvas?.scene;
-        if (scene) {
-            console.log('Scene:', {
-                name: scene.name,
-                globalLight: scene.environment?.globalLight?.enabled ?? scene.globalLight,
-                darkness: scene.environment?.darknessLevel ?? scene.darkness,
-                globalLightDarknessMax: scene.environment?.globalLight?.darkness?.max
-            });
-        }
-
-        // Log lighting sources
-        const lightSources = canvas?.effects?.lightSources || canvas?.lighting?.sources;
-        console.log('Light sources available:', lightSources ? 'yes' : 'NO');
-        if (lightSources) {
-            let count = 0;
-            for (const source of lightSources) {
-                count++;
-                if (count <= 10) {
-                    console.log(`  Light #${count}:`, {
-                        disabled: source.disabled,
-                        negative: source.data?.negative,
-                        isDarkness: this._isDarknessSource(source),
-                        className: source.constructor?.name,
-                        sourceType: source.constructor?.sourceType,
-                        hasShape: !!source.shape,
-                        objectId: source.object?.document?.id || source.object?.id,
-                        x: source.data?.x,
-                        y: source.data?.y
-                    });
-                }
-            }
-            console.log(`  Total light sources: ${count}`);
-        }
-
-        // Per-token detailed diagnostics
-        if (canvas?.tokens) {
-            for (const token of canvas.tokens.placeables) {
-                const rules = this._getVisualRules(token);
-                const state = this._tokenStates.get(token.document?.id);
-                const isLit = this._evalIlluminated(token, { ignoreSelf: true });
-                const center = token.center;
-                console.group(`Token "${token.name}" (id: ${token.document?.id})`);
-                console.log('Position:', { center, docAlpha: token.document?.alpha, pixiAlpha: (token.mesh || token.icon || token)?.alpha });
-                console.log('Illuminated:', isLit);
-                console.log('State:', state ? Object.fromEntries(state.conditionResults) : 'no state');
-
-                // Show rules with their config
-                if (rules.length > 0) {
-                    for (const rule of rules) {
-                        console.log(`  Rule "${rule.id}":`, {
-                            enabled: rule.enabled,
-                            condition: rule.condition?.type,
-                            property: rule.property,
-                            activeValue: rule.activeValue,
-                            inactiveValue: rule.inactiveValue,
-                            currentResult: state?.conditionResults?.get(`${rule.condition?.type}:${rule.id}`)
-                        });
-                    }
-                } else {
-                    console.log('  No visual rules configured');
-                }
-
-                // Detailed illumination breakdown for tokens with rules
-                if (rules.length > 0 && lightSources && center) {
-                    console.group('Illumination breakdown:');
-                    const tokenDocId = token.document?.id;
-                    let idx = 0;
-                    for (const source of lightSources) {
-                        idx++;
-                        const sourceObjId = source.object?.document?.id || source.object?.id;
-                        const isGlobal = source.constructor?.name === 'GlobalLightSource'
-                            || source.constructor?.sourceType === 'GlobalLight';
-                        const isDark = this._isDarknessSource(source);
-                        const isSelf = sourceObjId === tokenDocId;
-                        const contains = source.shape && typeof source.shape.contains === 'function'
-                            ? source.shape.contains(center.x, center.y) : null;
-                        const skip = source.disabled ? 'DISABLED' : isGlobal ? 'GLOBAL_LIGHT' : isDark ? 'DARKNESS' : isSelf ? 'SELF' : null;
-                        console.log(`  Light #${idx} (${source.constructor?.name}):`, {
-                            skip: skip || 'NOT SKIPPED',
-                            containsToken: contains,
-                            objectId: sourceObjId || 'ambient'
-                        });
-                    }
-                    console.groupEnd();
-                }
-                console.groupEnd();
-            }
-        }
-
-        console.groupEnd();
+        // Diagnostic output removed — re-enable with proper debug logging if needed
     }
 
     // ==================== Public API: Rule Management ====================

@@ -2339,13 +2339,13 @@ form.flexcol .effect-modifiers-section h3 {
 .window-app.mortal form.flexcol section h3,
 .window-app.werewolf form.flexcol section h3,
 .window-app.spirit form.flexcol section h3,
-.window-app.Earthbound form.flexcol section h3,
-.window-app.Demon form.flexcol section h3,
-.window-app.Technocrat form.flexcol section h3,
-.window-app.Mage form.flexcol section h3,
-.window-app.Mortal form.flexcol section h3,
+.window-app.earthbound form.flexcol section h3,
+.window-app.demon form.flexcol section h3,
+.window-app.technocrat form.flexcol section h3,
+.window-app.mage form.flexcol section h3,
+.window-app.mortal form.flexcol section h3,
 .window-app.Werewolf form.flexcol section h3,
-.window-app.Spirit form.flexcol section h3 {
+.window-app.spirit form.flexcol section h3 {
     background: #f9fafb !important;
     color: #111827 !important;
 }

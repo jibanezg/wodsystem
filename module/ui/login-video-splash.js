@@ -133,51 +133,29 @@ class LoginVideoSplash {
      * @private
      */
     async _showLoginSplash() {
-        // Debug logging
-        console.log('WoD Login Splash | Starting splash check...');
-        
         // Check settings and user permissions
         const enabled = game.settings.get('wodsystem', 'loginVideoEnabled');
         const showForGM = game.settings.get('wodsystem', 'loginVideoForGM');
         
-        console.log('WoD Login Splash | Settings:', {
-            enabled,
-            showForGM,
-            isGM: game.user.isGM,
-            userId: game.user.id
-        });
-        
         if (!enabled) {
-            console.log('WoD Login Splash | Video disabled in settings');
             return;
         }
         
         if (!showForGM && game.user.isGM) {
-            console.log('WoD Login Splash | GM video disabled, skipping');
             return;
         }
         
         if (this.isActive) {
-            console.log('WoD Login Splash | Already active, skipping');
             return;
         }
 
         // Get video URL from settings
         this.videoUrl = game.settings.get('wodsystem', 'loginVideoUrl');
-        console.log('WoD Login Splash | Video URL:', this.videoUrl);
-        
-        // Handle local file URLs for testing (GM only)
-        if (this.videoUrl.startsWith('file://') && game.user.isGM) {
-            console.warn('WoD Login Splash: Using local file (GM only testing)');
-        }
         
         // If no video URL configured, skip
         if (!this.videoUrl) {
-            console.warn('WoD Login Splash: No video URL configured');
             return;
         }
-        
-        console.log('WoD Login Splash | Creating splash elements...');
         
         // Create the splash elements
         this._createSplashElements();
@@ -188,7 +166,6 @@ class LoginVideoSplash {
         // Set up skip listeners
         this._setupSkipListeners();
         
-        console.log('WoD Login Splash | Splash should now be visible');
     }
 
     /**
@@ -260,10 +237,8 @@ class LoginVideoSplash {
         const foundryUI = document.querySelector('#ui') || document.querySelector('#actors') || document.querySelector('#sidebar');
         if (foundryUI) {
             foundryUI.appendChild(this.overlayElement);
-            console.log('WoD Login Splash | Added to Foundry UI container');
         } else {
             document.body.appendChild(this.overlayElement);
-            console.log('WoD Login Splash | Added to document body');
         }
     }
 
@@ -276,49 +251,24 @@ class LoginVideoSplash {
         this.overlayElement.style.display = 'flex';
         this.overlayElement.style.opacity = '0';
         
-        console.log('WoD Login Splash | Overlay element:', this.overlayElement);
-        console.log('WoD Login Splash | Video element:', this.videoElement);
-        console.log('WoD Login Splash | Overlay styles:', {
-            display: this.overlayElement.style.display,
-            opacity: this.overlayElement.style.opacity,
-            zIndex: this.overlayElement.style.zIndex,
-            position: this.overlayElement.style.position
-        });
-        
         // Fade in
         requestAnimationFrame(() => {
             this.overlayElement.style.transition = 'opacity 0.5s ease-in';
             this.overlayElement.style.opacity = '1';
-            console.log('WoD Login Splash | Fading in...');
         });
 
         // Auto-hide when video ends
         this.videoElement.addEventListener('ended', () => {
-            console.log('WoD Login Splash | Video ended, hiding splash');
             this._hideSplash();
         });
 
         // Handle video errors
         this.videoElement.addEventListener('error', (e) => {
             console.error('WoD Login Splash: Video failed to load:', e);
-            console.log('WoD Login Splash | Video error details:', {
-                error: this.videoElement.error,
-                src: this.videoElement.src,
-                networkState: this.videoElement.networkState,
-                readyState: this.videoElement.readyState
-            });
             this._hideSplash();
         });
         
         // Add video load success listener
-        this.videoElement.addEventListener('loadeddata', () => {
-            console.log('WoD Login Splash | Video loaded successfully');
-        });
-        
-        // Add video playing listener
-        this.videoElement.addEventListener('playing', () => {
-            console.log('WoD Login Splash | Video started playing');
-        });
     }
 
     /**
@@ -383,19 +333,15 @@ class LoginVideoSplash {
      * @param {string} videoUrl - Optional custom video URL
      */
     async playSplash(videoUrl = null) {
-        console.log('WoD Login Splash | Manual trigger called with URL:', videoUrl);
-        
         if (videoUrl) {
             this.videoUrl = videoUrl;
         }
         
         if (this.isActive) {
-            console.log('WoD Login Splash | Hiding existing splash first');
             this._hideSplash(); // Hide existing if showing
             await new Promise(resolve => setTimeout(resolve, 600)); // Wait for hide animation
         }
         
-        console.log('WoD Login Splash | Starting manual splash');
         await this._showLoginSplash();
     }
 }
@@ -410,7 +356,6 @@ Hooks.on('ready', () => {
     
     // Test functions for manual testing
     window.testLoginSplash = () => {
-        console.log('Testing login splash...');
         if (game.wod?.loginVideoSplash) {
             game.wod.loginVideoSplash._showLoginSplash();
         } else {
@@ -419,7 +364,6 @@ Hooks.on('ready', () => {
     };
     
     window.testFoundrySplash = (url) => {
-        console.log('Testing Foundry Application splash...');
         if (game.wod?.loginVideoSplash) {
             game.wod.loginVideoSplash._showFoundrySplashApp(url || 'https://i.imgur.com/4kODPwu.mp4');
         } else {
@@ -429,16 +373,13 @@ Hooks.on('ready', () => {
     
     // Reset function to allow testing again
     window.resetLoginSplash = () => {
-        console.log('Resetting login splash flag for testing...');
         if (game.wod) {
             game.wod.loginVideoShown = false;
-            console.log('WoD Login Splash | Reset complete - video will show on next reload/trigger');
         }
     };
     
     // Add console command for testing
     window.testOverlay = () => {
-        console.log('Testing overlay visibility...');
         const testDiv = document.createElement('div');
         testDiv.id = 'wod-test-overlay';
         testDiv.style.cssText = `
@@ -474,18 +415,15 @@ Hooks.on('ready', () => {
             testDiv.remove();
             document.removeEventListener('keydown', dismissHandler);
             testDiv.removeEventListener('click', dismissHandler);
-            console.log('Test overlay dismissed');
         };
         
         document.addEventListener('keydown', dismissHandler);
         testDiv.addEventListener('click', dismissHandler);
         
-        console.log('Test overlay created - should be VERY visible rainbow screen');
     };
-    
+
     // Add Foundry Application-based splash as fallback
     window.testFoundrySplash = (url) => {
-        console.log('Testing Foundry Application splash...');
         
         class VideoSplashApp extends Application {
             constructor(videoUrl) {
@@ -537,5 +475,4 @@ Hooks.on('ready', () => {
         app.render(true);
     };
     
-    console.log('WoD Login Splash | Use window.testFoundrySplash() for Foundry app test');
 });

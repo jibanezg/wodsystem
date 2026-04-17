@@ -658,7 +658,6 @@ export class WodTriggerConfigDialog extends FormApplication {
         // _updateObject (Save button) reads all form values from the DOM.
         const actionList = $(this.element).find(`.action-list[data-outcome="${outcome}"]`);
         if (!actionList.length) {
-            console.warn('WoD TriggerConfig | Action list not found for outcome:', outcome);
             return;
         }
         
@@ -1053,7 +1052,6 @@ export class WodTriggerConfigDialog extends FormApplication {
             try {
                 canvas.tiles?.activate();
             } catch (e) {
-                console.warn('Could not activate tiles layer', e);
             }
 
             // Listen for tile control
@@ -1078,7 +1076,6 @@ export class WodTriggerConfigDialog extends FormApplication {
                     }
                 } catch (error) {
                     // Ignore focus-related errors
-                    console.warn('WoD TriggerConfig | Focus error in keydown handler:', error);
                 }
             };
 
@@ -1092,7 +1089,6 @@ export class WodTriggerConfigDialog extends FormApplication {
             try {
                 canvas.walls?.activate();
             } catch (e) {
-                console.warn('Could not activate walls layer', e);
             }
 
             // Listen for wall control
@@ -1117,7 +1113,6 @@ export class WodTriggerConfigDialog extends FormApplication {
                     }
                 } catch (error) {
                     // Ignore focus-related errors
-                    console.warn('WoD TriggerConfig | Focus error in keydown handler:', error);
                 }
             };
 
@@ -1153,7 +1148,6 @@ export class WodTriggerConfigDialog extends FormApplication {
             try {
                 canvas[previousLayer].activate();
             } catch (e) {
-                console.warn('Could not restore previous layer', e);
             }
         }
     }
@@ -1215,7 +1209,6 @@ export class WodTriggerConfigDialog extends FormApplication {
                     }
                 } catch (error) {
                     // Ignore focus-related errors
-                    console.warn('WoD TriggerConfig | Focus error in keydown handler:', error);
                 }
             };
 
@@ -1590,7 +1583,6 @@ export class WodTriggerConfigDialog extends FormApplication {
     _setupEffectAutocomplete(input, index) {
         // Safety check - ensure input exists
         if (!input) {
-            console.warn('WoD TriggerConfig | Cannot setup autocomplete - input element is undefined');
             return;
         }
         
@@ -1866,7 +1858,6 @@ export class WodTriggerConfigDialog extends FormApplication {
         const triggers = this.document.getFlag('wodsystem', flagPath) || [];
         const triggerIndex = triggers.findIndex(t => t?.id === this.triggerId);
         
-        console.log(`WoD TriggerConfig | Save: docType=${this.documentType}, flagPath=${flagPath}, existingCount=${triggers.length}, editing=${triggerIndex >= 0}, triggerId=${this.triggerId}`);
         
         const next = {
             id: this.triggerId,
@@ -1911,7 +1902,6 @@ export class WodTriggerConfigDialog extends FormApplication {
         // Safe flag replacement: unset first, then set to prevent Foundry array merge issues
         await this.document.unsetFlag('wodsystem', flagPath);
         await this.document.setFlag('wodsystem', flagPath, triggers);
-        console.log(`WoD TriggerConfig | Save successful: totalCount=${triggers.length}`);
         } catch (error) {
             console.error('WoD TriggerConfig | SAVE FAILED:', error);
             ui.notifications?.error('Failed to save trigger - check console for details');
@@ -2088,10 +2078,8 @@ export class WodTriggerConfigDialog extends FormApplication {
     }
 
     async _updateObject(event, formData) {
-        console.log('WoD TriggerConfig | _updateObject called, event:', !!event, 'formData keys:', Object.keys(formData || {}).length);
         let $form = $(event?.currentTarget);
         if (!$form.length) {
-            console.warn('WoD TriggerConfig | _updateObject: $form not found from event.currentTarget, trying this.form');
             $form = $(this.form);
             if (!$form.length) {
                 console.error('WoD TriggerConfig | _updateObject: No form found at all - save ABORTED');

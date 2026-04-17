@@ -6,6 +6,14 @@
  * Demon: The Fallen - Demons
  */
 
+/* Dialog-scope variables — sets theme colors for dialogs opened by demon actors */
+.app.dialog.demon,
+.window-app.dialog.demon,
+.window-app.demon.effect-manager {
+    --wod-dialog-primary: #8B0000;
+    --wod-dialog-primary-dark: #5C0000;
+}
+
 /* Color variables for demon actor sheets (lowercase) */
 .wod.sheet.actor.demon {
     /* Primary Colors - Fire/Infernal (fire gradient: bright yellow-orange-black) */
@@ -81,13 +89,13 @@
 }
 
 /* Color variables for Demon dialogs (capital D - Foundry auto-capitalizes) */
-.wod.dialog.Demon,
-.app.dialog.Demon,
-.window-app.dialog.Demon,
+.wod.dialog.demon,
 .app.dialog.demon,
 .window-app.dialog.demon,
-.app.character-wizard.Demon,
-.window-app.character-wizard.Demon,
+.app.dialog.demon,
+.window-app.dialog.demon,
+.app.character-wizard.demon,
+.window-app.character-wizard.demon,
 .app.character-wizard.demon,
 .window-app.character-wizard.demon {
     /* Primary Colors - Fire/Infernal */
@@ -137,18 +145,6 @@
     border-color: #FF8C00 !important;
 }
 
-.app.dialog.Demon .character-wizard .form-group input[type="text"],
-.app.dialog.Demon .character-wizard .form-group select,
-.app.dialog.Demon .character-wizard .form-group textarea,
-.app.dialog.Demon .character-wizard input[type="text"],
-.app.dialog.Demon .character-wizard select,
-.app.dialog.Demon .character-wizard textarea,
-.window-app.dialog.Demon .character-wizard .form-group input[type="text"],
-.window-app.dialog.Demon .character-wizard .form-group select,
-.window-app.dialog.Demon .character-wizard .form-group textarea,
-.window-app.dialog.Demon .character-wizard input[type="text"],
-.window-app.dialog.Demon .character-wizard select,
-.window-app.dialog.Demon .character-wizard textarea,
 .app.dialog.demon .character-wizard .form-group input[type="text"],
 .app.dialog.demon .character-wizard .form-group select,
 .app.dialog.demon .character-wizard .form-group textarea,
@@ -161,18 +157,30 @@
 .window-app.dialog.demon .character-wizard input[type="text"],
 .window-app.dialog.demon .character-wizard select,
 .window-app.dialog.demon .character-wizard textarea,
-.app.character-wizard.Demon .character-wizard .form-group input[type="text"],
-.app.character-wizard.Demon .character-wizard .form-group select,
-.app.character-wizard.Demon .character-wizard .form-group textarea,
-.app.character-wizard.Demon .character-wizard input[type="text"],
-.app.character-wizard.Demon .character-wizard select,
-.app.character-wizard.Demon .character-wizard textarea,
-.window-app.character-wizard.Demon .character-wizard .form-group input[type="text"],
-.window-app.character-wizard.Demon .character-wizard .form-group select,
-.window-app.character-wizard.Demon .character-wizard .form-group textarea,
-.window-app.character-wizard.Demon .character-wizard input[type="text"],
-.window-app.character-wizard.Demon .character-wizard select,
-.window-app.character-wizard.Demon .character-wizard textarea,
+.app.dialog.demon .character-wizard .form-group input[type="text"],
+.app.dialog.demon .character-wizard .form-group select,
+.app.dialog.demon .character-wizard .form-group textarea,
+.app.dialog.demon .character-wizard input[type="text"],
+.app.dialog.demon .character-wizard select,
+.app.dialog.demon .character-wizard textarea,
+.window-app.dialog.demon .character-wizard .form-group input[type="text"],
+.window-app.dialog.demon .character-wizard .form-group select,
+.window-app.dialog.demon .character-wizard .form-group textarea,
+.window-app.dialog.demon .character-wizard input[type="text"],
+.window-app.dialog.demon .character-wizard select,
+.window-app.dialog.demon .character-wizard textarea,
+.app.character-wizard.demon .character-wizard .form-group input[type="text"],
+.app.character-wizard.demon .character-wizard .form-group select,
+.app.character-wizard.demon .character-wizard .form-group textarea,
+.app.character-wizard.demon .character-wizard input[type="text"],
+.app.character-wizard.demon .character-wizard select,
+.app.character-wizard.demon .character-wizard textarea,
+.window-app.character-wizard.demon .character-wizard .form-group input[type="text"],
+.window-app.character-wizard.demon .character-wizard .form-group select,
+.window-app.character-wizard.demon .character-wizard .form-group textarea,
+.window-app.character-wizard.demon .character-wizard input[type="text"],
+.window-app.character-wizard.demon .character-wizard select,
+.window-app.character-wizard.demon .character-wizard textarea,
 .app.character-wizard.demon .character-wizard .form-group input[type="text"],
 .app.character-wizard.demon .character-wizard .form-group select,
 .app.character-wizard.demon .character-wizard .form-group textarea,
@@ -197,139 +205,139 @@
    ======================================== */
 
 /* Window header (Foundry dialog) - like Mage/Technocrat */
-.app.dialog.Demon .window-header,
-.window-app.dialog.Demon .window-header,
 .app.dialog.demon .window-header,
 .window-app.dialog.demon .window-header,
-.app.character-wizard.Demon .window-header,
-.window-app.character-wizard.Demon .window-header,
+.app.dialog.demon .window-header,
+.window-app.dialog.demon .window-header,
+.app.character-wizard.demon .window-header,
+.window-app.character-wizard.demon .window-header,
 .app.character-wizard.demon .window-header,
 .window-app.character-wizard.demon .window-header {
     background: linear-gradient(135deg, var(--wod-primary-light, #FFD700) 0%, var(--wod-primary, #FF8C00) 50%, var(--wod-primary-dark, #000000) 100%) !important;
     color: white !important;
 }
 
-.app.dialog.Demon .window-title,
-.window-app.dialog.Demon .window-title,
 .app.dialog.demon .window-title,
 .window-app.dialog.demon .window-title,
-.app.character-wizard.Demon .window-title,
-.window-app.character-wizard.Demon .window-title,
+.app.dialog.demon .window-title,
+.window-app.dialog.demon .window-title,
+.app.character-wizard.demon .window-title,
+.window-app.character-wizard.demon .window-title,
 .app.character-wizard.demon .window-title,
 .window-app.character-wizard.demon .window-title {
     color: white !important;
 }
 
 /* Wizard header - override blue gradient */
-.app.dialog.Demon .character-wizard .wizard-header,
-.window-app.dialog.Demon .character-wizard .wizard-header,
 .app.dialog.demon .character-wizard .wizard-header,
 .window-app.dialog.demon .character-wizard .wizard-header,
-.app.character-wizard.Demon .character-wizard .wizard-header,
-.window-app.character-wizard.Demon .character-wizard .wizard-header,
+.app.dialog.demon .character-wizard .wizard-header,
+.window-app.dialog.demon .character-wizard .wizard-header,
+.app.character-wizard.demon .character-wizard .wizard-header,
+.window-app.character-wizard.demon .character-wizard .wizard-header,
 .app.character-wizard.demon .character-wizard .wizard-header,
 .window-app.character-wizard.demon .character-wizard .wizard-header {
     background: linear-gradient(135deg, var(--wod-primary-light, #FFD700) 0%, var(--wod-primary, #FF8C00) 50%, var(--wod-primary-dark, #000000) 100%) !important;
 }
 
 /* Progress bar - override blue/green gradient - MAXIMUM SPECIFICITY */
-.app.dialog.Demon .character-wizard .progress-fill,
-.window-app.dialog.Demon .character-wizard .progress-fill,
 .app.dialog.demon .character-wizard .progress-fill,
 .window-app.dialog.demon .character-wizard .progress-fill,
-.app.character-wizard.Demon .character-wizard .progress-fill,
-.window-app.character-wizard.Demon .character-wizard .progress-fill,
+.app.dialog.demon .character-wizard .progress-fill,
+.window-app.dialog.demon .character-wizard .progress-fill,
 .app.character-wizard.demon .character-wizard .progress-fill,
 .window-app.character-wizard.demon .character-wizard .progress-fill,
-.app.dialog.Demon .wizard-progress .progress-bar .progress-fill,
-.window-app.dialog.Demon .wizard-progress .progress-bar .progress-fill,
+.app.character-wizard.demon .character-wizard .progress-fill,
+.window-app.character-wizard.demon .character-wizard .progress-fill,
+.app.dialog.demon .wizard-progress .progress-bar .progress-fill,
+.window-app.dialog.demon .wizard-progress .progress-bar .progress-fill,
 .app.dialog.demon .wizard-progress .progress-bar .progress-fill,
 .window-app.dialog.demon .wizard-progress .progress-bar .progress-fill {
     background: linear-gradient(90deg, var(--wod-primary-light, #FFD700) 0%, var(--wod-primary, #FF8C00) 100%) !important;
 }
 
 /* Progress text - override grey */
-.app.dialog.Demon .character-wizard .progress-text,
-.window-app.dialog.Demon .character-wizard .progress-text,
 .app.dialog.demon .character-wizard .progress-text,
 .window-app.dialog.demon .character-wizard .progress-text,
-.app.character-wizard.Demon .character-wizard .progress-text,
-.window-app.character-wizard.Demon .character-wizard .progress-text,
+.app.dialog.demon .character-wizard .progress-text,
+.window-app.dialog.demon .character-wizard .progress-text,
+.app.character-wizard.demon .character-wizard .progress-text,
+.window-app.character-wizard.demon .character-wizard .progress-text,
 .app.character-wizard.demon .character-wizard .progress-text,
 .window-app.character-wizard.demon .character-wizard .progress-text {
     color: #FFB6C1 !important;
 }
 
 /* Wizard tabs - override blue active state - MAXIMUM SPECIFICITY */
-.app.dialog.Demon .character-wizard .wizard-tab.active,
-.window-app.dialog.Demon .character-wizard .wizard-tab.active,
 .app.dialog.demon .character-wizard .wizard-tab.active,
 .window-app.dialog.demon .character-wizard .wizard-tab.active,
-.app.character-wizard.Demon .character-wizard .wizard-tab.active,
-.window-app.character-wizard.Demon .character-wizard .wizard-tab.active,
+.app.dialog.demon .character-wizard .wizard-tab.active,
+.window-app.dialog.demon .character-wizard .wizard-tab.active,
 .app.character-wizard.demon .character-wizard .wizard-tab.active,
 .window-app.character-wizard.demon .character-wizard .wizard-tab.active,
-.app.dialog.Demon .wizard-tabs .wizard-tab.active,
-.window-app.dialog.Demon .wizard-tabs .wizard-tab.active,
+.app.character-wizard.demon .character-wizard .wizard-tab.active,
+.window-app.character-wizard.demon .character-wizard .wizard-tab.active,
+.app.dialog.demon .wizard-tabs .wizard-tab.active,
+.window-app.dialog.demon .wizard-tabs .wizard-tab.active,
 .app.dialog.demon .wizard-tabs .wizard-tab.active,
 .window-app.dialog.demon .wizard-tabs .wizard-tab.active {
     border-bottom-color: var(--wod-primary, #DC143C) !important;
     background: rgba(255, 99, 71, 0.1) !important;
 }
 
-.app.dialog.Demon .character-wizard .wizard-tab.active i,
-.window-app.dialog.Demon .character-wizard .wizard-tab.active i,
+.app.dialog.demon .character-wizard .wizard-tab.active i,
+.window-app.dialog.demon .character-wizard .wizard-tab.active i,
 .app.dialog.demon .character-wizard .wizard-tab.active i,
 .window-app.dialog.demon .character-wizard .wizard-tab.active i {
     color: var(--wod-primary, #FF6347) !important;
 }
 
-.app.dialog.Demon .character-wizard .wizard-tab.completed,
-.window-app.dialog.Demon .character-wizard .wizard-tab.completed,
 .app.dialog.demon .character-wizard .wizard-tab.completed,
 .window-app.dialog.demon .character-wizard .wizard-tab.completed,
-.app.character-wizard.Demon .character-wizard .wizard-tab.completed,
-.window-app.character-wizard.Demon .character-wizard .wizard-tab.completed,
+.app.dialog.demon .character-wizard .wizard-tab.completed,
+.window-app.dialog.demon .character-wizard .wizard-tab.completed,
+.app.character-wizard.demon .character-wizard .wizard-tab.completed,
+.window-app.character-wizard.demon .character-wizard .wizard-tab.completed,
 .app.character-wizard.demon .character-wizard .wizard-tab.completed,
 .window-app.character-wizard.demon .character-wizard .wizard-tab.completed {
     color: var(--wod-primary-light, #FF4500) !important;
 }
 
 /* Step header icon - override blue - MAXIMUM SPECIFICITY */
-.app.dialog.Demon .character-wizard .step-header h3 i,
-.window-app.dialog.Demon .character-wizard .step-header h3 i,
 .app.dialog.demon .character-wizard .step-header h3 i,
 .window-app.dialog.demon .character-wizard .step-header h3 i,
-.app.character-wizard.Demon .character-wizard .step-header h3 i,
-.window-app.character-wizard.Demon .character-wizard .step-header h3 i,
+.app.dialog.demon .character-wizard .step-header h3 i,
+.window-app.dialog.demon .character-wizard .step-header h3 i,
 .app.character-wizard.demon .character-wizard .step-header h3 i,
 .window-app.character-wizard.demon .character-wizard .step-header h3 i,
-.app.dialog.Demon .wizard-step .step-header h3 i,
-.window-app.dialog.Demon .wizard-step .step-header h3 i,
+.app.character-wizard.demon .character-wizard .step-header h3 i,
+.window-app.character-wizard.demon .character-wizard .step-header h3 i,
+.app.dialog.demon .wizard-step .step-header h3 i,
+.window-app.dialog.demon .wizard-step .step-header h3 i,
 .app.dialog.demon .wizard-step .step-header h3 i,
 .window-app.dialog.demon .wizard-step .step-header h3 i {
     color: var(--wod-primary, #FF6347) !important;
 }
 
 /* Step header h3 - keep white */
-.app.dialog.Demon .character-wizard .step-header h3,
-.window-app.dialog.Demon .character-wizard .step-header h3,
+.app.dialog.demon .character-wizard .step-header h3,
+.window-app.dialog.demon .character-wizard .step-header h3,
 .app.dialog.demon .character-wizard .step-header h3,
 .window-app.dialog.demon .character-wizard .step-header h3 {
     color: #ecf0f1 !important;
 }
 
 /* Step description - keep grey */
-.app.dialog.Demon .character-wizard .step-description,
-.window-app.dialog.Demon .character-wizard .step-description,
+.app.dialog.demon .character-wizard .step-description,
+.window-app.dialog.demon .character-wizard .step-description,
 .app.dialog.demon .character-wizard .step-description,
 .window-app.dialog.demon .character-wizard .step-description {
     color: #95a5a6 !important;
 }
 
 /* Form group required asterisk - override red */
-.app.dialog.Demon .character-wizard .form-group.required label::after,
-.window-app.dialog.Demon .character-wizard .form-group.required label::after,
+.app.dialog.demon .character-wizard .form-group.required label::after,
+.window-app.dialog.demon .character-wizard .form-group.required label::after,
 .app.dialog.demon .character-wizard .form-group.required label::after,
 .window-app.dialog.demon .character-wizard .form-group.required label::after {
     color: var(--wod-primary, #FF6347) !important;
@@ -338,18 +346,18 @@
 /* Input backgrounds - white with black text for readability - MAXIMUM SPECIFICITY */
 
 /* Input placeholder text - ensure it's visible but distinct */
-.app.dialog.Demon .character-wizard .form-group input[type="text"]::placeholder,
-.app.dialog.Demon .character-wizard .form-group textarea::placeholder,
-.window-app.dialog.Demon .character-wizard .form-group input[type="text"]::placeholder,
-.window-app.dialog.Demon .character-wizard .form-group textarea::placeholder,
 .app.dialog.demon .character-wizard .form-group input[type="text"]::placeholder,
 .app.dialog.demon .character-wizard .form-group textarea::placeholder,
 .window-app.dialog.demon .character-wizard .form-group input[type="text"]::placeholder,
 .window-app.dialog.demon .character-wizard .form-group textarea::placeholder,
-.app.character-wizard.Demon .character-wizard .form-group input[type="text"]::placeholder,
-.app.character-wizard.Demon .character-wizard .form-group textarea::placeholder,
-.window-app.character-wizard.Demon .character-wizard .form-group input[type="text"]::placeholder,
-.window-app.character-wizard.Demon .character-wizard .form-group textarea::placeholder,
+.app.dialog.demon .character-wizard .form-group input[type="text"]::placeholder,
+.app.dialog.demon .character-wizard .form-group textarea::placeholder,
+.window-app.dialog.demon .character-wizard .form-group input[type="text"]::placeholder,
+.window-app.dialog.demon .character-wizard .form-group textarea::placeholder,
+.app.character-wizard.demon .character-wizard .form-group input[type="text"]::placeholder,
+.app.character-wizard.demon .character-wizard .form-group textarea::placeholder,
+.window-app.character-wizard.demon .character-wizard .form-group input[type="text"]::placeholder,
+.window-app.character-wizard.demon .character-wizard .form-group textarea::placeholder,
 .app.character-wizard.demon .character-wizard .form-group input[type="text"]::placeholder,
 .app.character-wizard.demon .character-wizard .form-group textarea::placeholder,
 .window-app.character-wizard.demon .character-wizard .form-group input[type="text"]::placeholder,
@@ -359,12 +367,12 @@
 }
 
 /* Input focus - override blue */
-.app.dialog.Demon .character-wizard input[type="text"]:focus,
-.app.dialog.Demon .character-wizard select:focus,
-.app.dialog.Demon .character-wizard textarea:focus,
-.window-app.dialog.Demon .character-wizard input[type="text"]:focus,
-.window-app.dialog.Demon .character-wizard select:focus,
-.window-app.dialog.Demon .character-wizard textarea:focus,
+.app.dialog.demon .character-wizard input[type="text"]:focus,
+.app.dialog.demon .character-wizard select:focus,
+.app.dialog.demon .character-wizard textarea:focus,
+.window-app.dialog.demon .character-wizard input[type="text"]:focus,
+.window-app.dialog.demon .character-wizard select:focus,
+.window-app.dialog.demon .character-wizard textarea:focus,
 .app.dialog.demon .character-wizard input[type="text"]:focus,
 .app.dialog.demon .character-wizard select:focus,
 .app.dialog.demon .character-wizard textarea:focus,
@@ -376,65 +384,65 @@
 }
 
 /* Priority selection - override blue */
-.app.dialog.Demon .character-wizard .priority-selection,
-.window-app.dialog.Demon .character-wizard .priority-selection,
+.app.dialog.demon .character-wizard .priority-selection,
+.window-app.dialog.demon .character-wizard .priority-selection,
 .app.dialog.demon .character-wizard .priority-selection,
 .window-app.dialog.demon .character-wizard .priority-selection {
     background: rgba(255, 140, 0, 0.05) !important;
     border-color: rgba(255, 140, 0, 0.2) !important;
 }
 
-.app.dialog.Demon .character-wizard .priority-selection h4,
-.window-app.dialog.Demon .character-wizard .priority-selection h4,
+.app.dialog.demon .character-wizard .priority-selection h4,
+.window-app.dialog.demon .character-wizard .priority-selection h4,
 .app.dialog.demon .character-wizard .priority-selection h4,
 .window-app.dialog.demon .character-wizard .priority-selection h4 {
     color: var(--wod-primary, #FF6347) !important;
 }
 
 /* Points tracker - override green */
-.app.dialog.Demon .character-wizard .points-tracker,
-.window-app.dialog.Demon .character-wizard .points-tracker,
+.app.dialog.demon .character-wizard .points-tracker,
+.window-app.dialog.demon .character-wizard .points-tracker,
 .app.dialog.demon .character-wizard .points-tracker,
 .window-app.dialog.demon .character-wizard .points-tracker {
     background: rgba(255, 99, 71, 0.1) !important;
     border-left-color: var(--wod-primary, #DC143C) !important;
 }
 
-.app.dialog.Demon .character-wizard .points-tracker .spent,
-.window-app.dialog.Demon .character-wizard .points-tracker .spent,
+.app.dialog.demon .character-wizard .points-tracker .spent,
+.window-app.dialog.demon .character-wizard .points-tracker .spent,
 .app.dialog.demon .character-wizard .points-tracker .spent,
 .window-app.dialog.demon .character-wizard .points-tracker .spent {
     color: var(--wod-primary, #FF6347) !important;
 }
 
-.app.dialog.Demon .character-wizard .points-tracker .remaining,
-.window-app.dialog.Demon .character-wizard .points-tracker .remaining,
+.app.dialog.demon .character-wizard .points-tracker .remaining,
+.window-app.dialog.demon .character-wizard .points-tracker .remaining,
 .app.dialog.demon .character-wizard .points-tracker .remaining,
 .window-app.dialog.demon .character-wizard .points-tracker .remaining {
     color: var(--wod-primary-light, #FF4500) !important;
 }
 
 /* Advantage section - override blue */
-.app.dialog.Demon .character-wizard .advantage-section,
-.window-app.dialog.Demon .character-wizard .advantage-section,
+.app.dialog.demon .character-wizard .advantage-section,
+.window-app.dialog.demon .character-wizard .advantage-section,
 .app.dialog.demon .character-wizard .advantage-section,
 .window-app.dialog.demon .character-wizard .advantage-section {
     background: rgba(255, 140, 0, 0.03) !important;
     border-color: rgba(255, 140, 0, 0.2) !important;
 }
 
-.app.dialog.Demon .character-wizard .advantage-section h4,
-.window-app.dialog.Demon .character-wizard .advantage-section h4,
+.app.dialog.demon .character-wizard .advantage-section h4,
+.window-app.dialog.demon .character-wizard .advantage-section h4,
 .app.dialog.demon .character-wizard .advantage-section h4,
 .window-app.dialog.demon .character-wizard .advantage-section h4 {
     color: var(--wod-primary, #FF6347) !important;
 }
 
 /* Attribute/Ability category - override blue */
-.app.dialog.Demon .character-wizard .attribute-category h4,
-.app.dialog.Demon .character-wizard .ability-category h4,
-.window-app.dialog.Demon .character-wizard .attribute-category h4,
-.window-app.dialog.Demon .character-wizard .ability-category h4,
+.app.dialog.demon .character-wizard .attribute-category h4,
+.app.dialog.demon .character-wizard .ability-category h4,
+.window-app.dialog.demon .character-wizard .attribute-category h4,
+.window-app.dialog.demon .character-wizard .ability-category h4,
 .app.dialog.demon .character-wizard .attribute-category h4,
 .app.dialog.demon .character-wizard .ability-category h4,
 .window-app.dialog.demon .character-wizard .attribute-category h4,
@@ -443,10 +451,10 @@
 }
 
 /* Attribute/Ability item hover - override blue */
-.app.dialog.Demon .character-wizard .attribute-item:hover,
-.app.dialog.Demon .character-wizard .ability-item:hover,
-.window-app.dialog.Demon .character-wizard .attribute-item:hover,
-.window-app.dialog.Demon .character-wizard .ability-item:hover,
+.app.dialog.demon .character-wizard .attribute-item:hover,
+.app.dialog.demon .character-wizard .ability-item:hover,
+.window-app.dialog.demon .character-wizard .attribute-item:hover,
+.window-app.dialog.demon .character-wizard .ability-item:hover,
 .app.dialog.demon .character-wizard .attribute-item:hover,
 .app.dialog.demon .character-wizard .ability-item:hover,
 .window-app.dialog.demon .character-wizard .attribute-item:hover,
@@ -456,10 +464,10 @@
 }
 
 /* Attribute/Ability value - override blue */
-.app.dialog.Demon .character-wizard .attr-value,
-.app.dialog.Demon .character-wizard .ability-value,
-.window-app.dialog.Demon .character-wizard .attr-value,
-.window-app.dialog.Demon .character-wizard .ability-value,
+.app.dialog.demon .character-wizard .attr-value,
+.app.dialog.demon .character-wizard .ability-value,
+.window-app.dialog.demon .character-wizard .attr-value,
+.window-app.dialog.demon .character-wizard .ability-value,
 .app.dialog.demon .character-wizard .attr-value,
 .app.dialog.demon .character-wizard .ability-value,
 .window-app.dialog.demon .character-wizard .attr-value,
@@ -468,12 +476,12 @@
 }
 
 /* Dots - override blue/green - MAXIMUM SPECIFICITY */
-.app.dialog.Demon .character-wizard .dot.filled,
-.window-app.dialog.Demon .character-wizard .dot.filled,
 .app.dialog.demon .character-wizard .dot.filled,
 .window-app.dialog.demon .character-wizard .dot.filled,
-.app.character-wizard.Demon .character-wizard .dot.filled,
-.window-app.character-wizard.Demon .character-wizard .dot.filled,
+.app.dialog.demon .character-wizard .dot.filled,
+.window-app.dialog.demon .character-wizard .dot.filled,
+.app.character-wizard.demon .character-wizard .dot.filled,
+.window-app.character-wizard.demon .character-wizard .dot.filled,
 .app.character-wizard.demon .character-wizard .dot.filled,
 .window-app.character-wizard.demon .character-wizard .dot.filled {
     background: var(--wod-primary, #DC143C) !important;
@@ -481,16 +489,16 @@
 }
 
 /* Increase buttons - override green - MAXIMUM SPECIFICITY */
-.app.dialog.Demon .character-wizard .attr-increase,
-.app.dialog.Demon .character-wizard .ability-increase,
-.app.dialog.Demon .character-wizard .sphere-increase,
-.app.dialog.Demon .character-wizard .bg-increase,
-.app.dialog.Demon .character-wizard .freebie-increase,
-.window-app.dialog.Demon .character-wizard .attr-increase,
-.window-app.dialog.Demon .character-wizard .ability-increase,
-.window-app.dialog.Demon .character-wizard .sphere-increase,
-.window-app.dialog.Demon .character-wizard .bg-increase,
-.window-app.dialog.Demon .character-wizard .freebie-increase,
+.app.dialog.demon .character-wizard .attr-increase,
+.app.dialog.demon .character-wizard .ability-increase,
+.app.dialog.demon .character-wizard .sphere-increase,
+.app.dialog.demon .character-wizard .bg-increase,
+.app.dialog.demon .character-wizard .freebie-increase,
+.window-app.dialog.demon .character-wizard .attr-increase,
+.window-app.dialog.demon .character-wizard .ability-increase,
+.window-app.dialog.demon .character-wizard .sphere-increase,
+.window-app.dialog.demon .character-wizard .bg-increase,
+.window-app.dialog.demon .character-wizard .freebie-increase,
 .app.dialog.demon .character-wizard .attr-increase,
 .app.dialog.demon .character-wizard .ability-increase,
 .app.dialog.demon .character-wizard .sphere-increase,
@@ -507,82 +515,82 @@
 }
 
 /* Help box - override green */
-.app.dialog.Demon .character-wizard .help-box,
-.window-app.dialog.Demon .character-wizard .help-box,
+.app.dialog.demon .character-wizard .help-box,
+.window-app.dialog.demon .character-wizard .help-box,
 .app.dialog.demon .character-wizard .help-box,
 .window-app.dialog.demon .character-wizard .help-box {
     background: rgba(255, 140, 0, 0.05) !important;
     border-left-color: var(--wod-primary, #DC143C) !important;
 }
 
-.app.dialog.Demon .character-wizard .help-box h4,
-.window-app.dialog.Demon .character-wizard .help-box h4,
+.app.dialog.demon .character-wizard .help-box h4,
+.window-app.dialog.demon .character-wizard .help-box h4,
 .app.dialog.demon .character-wizard .help-box h4,
 .window-app.dialog.demon .character-wizard .help-box h4 {
     color: var(--wod-primary, #FF6347) !important;
 }
 
 /* Wizard buttons - override blue/green - MAXIMUM SPECIFICITY */
-.app.dialog.Demon .character-wizard .wizard-next,
-.window-app.dialog.Demon .character-wizard .wizard-next,
 .app.dialog.demon .character-wizard .wizard-next,
 .window-app.dialog.demon .character-wizard .wizard-next,
-.app.character-wizard.Demon .character-wizard .wizard-next,
-.window-app.character-wizard.Demon .character-wizard .wizard-next,
+.app.dialog.demon .character-wizard .wizard-next,
+.window-app.dialog.demon .character-wizard .wizard-next,
 .app.character-wizard.demon .character-wizard .wizard-next,
 .window-app.character-wizard.demon .character-wizard .wizard-next,
-.app.dialog.Demon .wizard-footer .wizard-buttons .wizard-next,
-.window-app.dialog.Demon .wizard-footer .wizard-buttons .wizard-next,
+.app.character-wizard.demon .character-wizard .wizard-next,
+.window-app.character-wizard.demon .character-wizard .wizard-next,
+.app.dialog.demon .wizard-footer .wizard-buttons .wizard-next,
+.window-app.dialog.demon .wizard-footer .wizard-buttons .wizard-next,
 .app.dialog.demon .wizard-footer .wizard-buttons .wizard-next,
 .window-app.dialog.demon .wizard-footer .wizard-buttons .wizard-next {
     background: var(--wod-primary, #DC143C) !important;
     color: white !important;
 }
 
-.app.dialog.Demon .character-wizard .wizard-next:hover,
-.window-app.dialog.Demon .character-wizard .wizard-next:hover,
 .app.dialog.demon .character-wizard .wizard-next:hover,
 .window-app.dialog.demon .character-wizard .wizard-next:hover,
-.app.character-wizard.Demon .character-wizard .wizard-next:hover,
-.window-app.character-wizard.Demon .character-wizard .wizard-next:hover,
+.app.dialog.demon .character-wizard .wizard-next:hover,
+.window-app.dialog.demon .character-wizard .wizard-next:hover,
+.app.character-wizard.demon .character-wizard .wizard-next:hover,
+.window-app.character-wizard.demon .character-wizard .wizard-next:hover,
 .app.character-wizard.demon .character-wizard .wizard-next:hover,
 .window-app.character-wizard.demon .character-wizard .wizard-next:hover {
     background: var(--wod-primary-light, #FF4500) !important;
 }
 
-.app.dialog.Demon .character-wizard .wizard-finish,
-.window-app.dialog.Demon .character-wizard .wizard-finish,
 .app.dialog.demon .character-wizard .wizard-finish,
 .window-app.dialog.demon .character-wizard .wizard-finish,
-.app.character-wizard.Demon .character-wizard .wizard-finish,
-.window-app.character-wizard.Demon .character-wizard .wizard-finish,
+.app.dialog.demon .character-wizard .wizard-finish,
+.window-app.dialog.demon .character-wizard .wizard-finish,
+.app.character-wizard.demon .character-wizard .wizard-finish,
+.window-app.character-wizard.demon .character-wizard .wizard-finish,
 .app.character-wizard.demon .character-wizard .wizard-finish,
 .window-app.character-wizard.demon .character-wizard .wizard-finish {
     background: var(--wod-primary, #DC143C) !important;
     color: white !important;
 }
 
-.app.dialog.Demon .character-wizard .wizard-finish:hover,
-.window-app.dialog.Demon .character-wizard .wizard-finish:hover,
 .app.dialog.demon .character-wizard .wizard-finish:hover,
 .window-app.dialog.demon .character-wizard .wizard-finish:hover,
-.app.character-wizard.Demon .character-wizard .wizard-finish:hover,
-.window-app.character-wizard.Demon .character-wizard .wizard-finish:hover,
+.app.dialog.demon .character-wizard .wizard-finish:hover,
+.window-app.dialog.demon .character-wizard .wizard-finish:hover,
+.app.character-wizard.demon .character-wizard .wizard-finish:hover,
+.window-app.character-wizard.demon .character-wizard .wizard-finish:hover,
 .app.character-wizard.demon .character-wizard .wizard-finish:hover,
 .window-app.character-wizard.demon .character-wizard .wizard-finish:hover {
     background: var(--wod-primary-light, #FF4500) !important;
 }
 
 /* Validation icons - override green/yellow */
-.app.dialog.Demon .character-wizard .wizard-validation i.fa-check-circle,
-.window-app.dialog.Demon .character-wizard .wizard-validation i.fa-check-circle,
+.app.dialog.demon .character-wizard .wizard-validation i.fa-check-circle,
+.window-app.dialog.demon .character-wizard .wizard-validation i.fa-check-circle,
 .app.dialog.demon .character-wizard .wizard-validation i.fa-check-circle,
 .window-app.dialog.demon .character-wizard .wizard-validation i.fa-check-circle {
     color: var(--wod-primary-light, #FF4500) !important;
 }
 
-.app.dialog.Demon .character-wizard .wizard-validation i.fa-exclamation-triangle,
-.window-app.dialog.Demon .character-wizard .wizard-validation i.fa-exclamation-triangle,
+.app.dialog.demon .character-wizard .wizard-validation i.fa-exclamation-triangle,
+.window-app.dialog.demon .character-wizard .wizard-validation i.fa-exclamation-triangle,
 .app.dialog.demon .character-wizard .wizard-validation i.fa-exclamation-triangle,
 .window-app.dialog.demon .character-wizard .wizard-validation i.fa-exclamation-triangle {
     color: var(--wod-primary, #FF6347) !important;
@@ -686,8 +694,8 @@
     overflow: hidden;
 }
 
-.wod.sheet.actor.demon .Demon-column-1,
-.wod.sheet.actor.demon .Demon-column-2 {
+.wod.sheet.actor.demon .demon-column-1,
+.wod.sheet.actor.demon .demon-column-2 {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -901,10 +909,10 @@
    ======================================== */
 
 /* Window header styling - Override hardcoded blue colors */
-.wod.dialog.roll-dialog.Demon .window-header,
-.app.dialog.Demon .window-header,
-.window-app.dialog.Demon .window-header,
-.window-app.Demon .window-header,
+.wod.dialog.roll-dialog.demon .window-header,
+.app.dialog.demon .window-header,
+.window-app.dialog.demon .window-header,
+.window-app.demon .window-header,
 .wod.dialog.roll-dialog.demon .window-header,
 .app.dialog.demon .window-header,
 .window-app.dialog.demon .window-header,
@@ -914,10 +922,10 @@
     border-bottom: 2px solid var(--wod-primary) !important;
 }
 
-.wod.dialog.roll-dialog.Demon .window-title,
-.app.dialog.Demon .window-title,
-.window-app.dialog.Demon .window-title,
-.window-app.Demon .window-title,
+.wod.dialog.roll-dialog.demon .window-title,
+.app.dialog.demon .window-title,
+.window-app.dialog.demon .window-title,
+.window-app.demon .window-title,
 .wod.dialog.roll-dialog.demon .window-title,
 .app.dialog.demon .window-title,
 .window-app.dialog.demon .window-title,
@@ -926,15 +934,15 @@
 }
 
 /* Override window-content h3 and h4 hardcoded blue colors */
-.app.dialog.Demon .window-content h3,
-.window-app.dialog.Demon .window-content h3,
-.window-app.Demon .window-content h3,
 .app.dialog.demon .window-content h3,
 .window-app.dialog.demon .window-content h3,
 .window-app.demon .window-content h3,
-.app.dialog.Demon.equipment-effects-dialog .window-content h3,
-.window-app.dialog.Demon.equipment-effects-dialog .window-content h3,
-.window-app.Demon.equipment-effects-dialog .window-content h3,
+.app.dialog.demon .window-content h3,
+.window-app.dialog.demon .window-content h3,
+.window-app.demon .window-content h3,
+.app.dialog.demon.equipment-effects-dialog .window-content h3,
+.window-app.dialog.demon.equipment-effects-dialog .window-content h3,
+.window-app.demon.equipment-effects-dialog .window-content h3,
 .app.dialog.demon.equipment-effects-dialog .window-content h3,
 .window-app.dialog.demon.equipment-effects-dialog .window-content h3,
 .window-app.demon.equipment-effects-dialog .window-content h3 {
@@ -942,9 +950,9 @@
     color: white !important;
 }
 
-.app.dialog.Demon .window-content h4,
-.window-app.dialog.Demon .window-content h4,
-.window-app.Demon .window-content h4,
+.app.dialog.demon .window-content h4,
+.window-app.dialog.demon .window-content h4,
+.window-app.demon .window-content h4,
 .app.dialog.demon .window-content h4,
 .window-app.dialog.demon .window-content h4,
 .window-app.demon .window-content h4 {
@@ -954,11 +962,11 @@
 /* Effect manager section headers - removed gradient styling, handled by status-effect-manager.css */
 
 /* Roll Dialog - Trait chips and total pool */
-.wod.dialog.roll-dialog.Demon .trait-chip,
-form.wod-roll-dialog.Demon .trait-chip,
-.app.dialog.Demon .trait-chip,
-.window-app.dialog.Demon .trait-chip,
-.window-app.Demon form.wod-roll-dialog .trait-chip,
+.wod.dialog.roll-dialog.demon .trait-chip,
+form.wod-roll-dialog.demon .trait-chip,
+.app.dialog.demon .trait-chip,
+.window-app.dialog.demon .trait-chip,
+.window-app.demon form.wod-roll-dialog .trait-chip,
 .wod.dialog.roll-dialog.demon .trait-chip,
 form.wod-roll-dialog.demon .trait-chip,
 .app.dialog.demon .trait-chip,
@@ -967,11 +975,11 @@ form.wod-roll-dialog.demon .trait-chip,
     background: linear-gradient(135deg, var(--wod-primary-light, #FFD700) 0%, var(--wod-primary, #FF8C00) 50%, var(--wod-primary-dark, #000000) 100%) !important;
 }
 
-.wod.dialog.roll-dialog.Demon .total-pool strong,
-form.wod-roll-dialog.Demon .total-pool strong,
-.app.dialog.Demon .total-pool strong,
-.window-app.dialog.Demon .total-pool strong,
-.window-app.Demon form.wod-roll-dialog .total-pool strong,
+.wod.dialog.roll-dialog.demon .total-pool strong,
+form.wod-roll-dialog.demon .total-pool strong,
+.app.dialog.demon .total-pool strong,
+.window-app.dialog.demon .total-pool strong,
+.window-app.demon form.wod-roll-dialog .total-pool strong,
 .wod.dialog.roll-dialog.demon .total-pool strong,
 form.wod-roll-dialog.demon .total-pool strong,
 .app.dialog.demon .total-pool strong,
@@ -981,10 +989,10 @@ form.wod-roll-dialog.demon .total-pool strong,
 }
 
 /* Roll Dialog - Pool summary and roll config h3 */
-.wod.roll-dialog.Demon .pool-summary h3,
-.app.dialog.Demon .pool-summary h3,
-.window-app.dialog.Demon .pool-summary h3,
-.window-app.Demon form.wod-roll-dialog .pool-summary h3,
+.wod.roll-dialog.demon .pool-summary h3,
+.app.dialog.demon .pool-summary h3,
+.window-app.dialog.demon .pool-summary h3,
+.window-app.demon form.wod-roll-dialog .pool-summary h3,
 .app.dialog.demon .pool-summary h3,
 .window-app.dialog.demon .pool-summary h3,
 .window-app.demon form.wod-roll-dialog .pool-summary h3 {
@@ -1000,10 +1008,10 @@ form.wod-roll-dialog.demon .total-pool strong,
     gap: 8px !important;
 }
 
-.wod.roll-dialog.Demon .roll-config h3,
-.app.dialog.Demon .roll-config h3,
-.window-app.dialog.Demon .roll-config h3,
-.window-app.Demon form.wod-roll-dialog .roll-config h3,
+.wod.roll-dialog.demon .roll-config h3,
+.app.dialog.demon .roll-config h3,
+.window-app.dialog.demon .roll-config h3,
+.window-app.demon form.wod-roll-dialog .roll-config h3,
 .app.dialog.demon .roll-config h3,
 .window-app.dialog.demon .roll-config h3,
 .window-app.demon form.wod-roll-dialog .roll-config h3 {
@@ -1019,10 +1027,10 @@ form.wod-roll-dialog.demon .total-pool strong,
     gap: 8px !important;
 }
 
-.wod.roll-dialog.Demon .active-effects-section h4,
-.app.dialog.Demon .active-effects-section h4,
-.window-app.dialog.Demon .active-effects-section h4,
-.window-app.Demon form.wod-roll-dialog .active-effects-section h4,
+.wod.roll-dialog.demon .active-effects-section h4,
+.app.dialog.demon .active-effects-section h4,
+.window-app.dialog.demon .active-effects-section h4,
+.window-app.demon form.wod-roll-dialog .active-effects-section h4,
 .app.dialog.demon .active-effects-section h4,
 .window-app.dialog.demon .active-effects-section h4,
 .window-app.demon form.wod-roll-dialog .active-effects-section h4 {
@@ -1034,18 +1042,18 @@ form.wod-roll-dialog.demon .total-pool strong,
     margin: 0 0 12px 0 !important;
 }
 
-.app.dialog.Demon .effects-category,
-.window-app.dialog.Demon .effects-category,
-.window-app.Demon form.wod-roll-dialog .effects-category,
+.app.dialog.demon .effects-category,
+.window-app.dialog.demon .effects-category,
+.window-app.demon form.wod-roll-dialog .effects-category,
 .app.dialog.demon .effects-category,
 .window-app.dialog.demon .effects-category,
 .window-app.demon form.wod-roll-dialog .effects-category {
     color: var(--wod-primary, #FF6347) !important;
 }
 
-.app.dialog.Demon .effect-item.optional,
-.window-app.dialog.Demon .effect-item.optional,
-.window-app.Demon form.wod-roll-dialog .effect-item.optional,
+.app.dialog.demon .effect-item.optional,
+.window-app.dialog.demon .effect-item.optional,
+.window-app.demon form.wod-roll-dialog .effect-item.optional,
 .app.dialog.demon .effect-item.optional,
 .window-app.dialog.demon .effect-item.optional,
 .window-app.demon form.wod-roll-dialog .effect-item.optional {
@@ -1053,8 +1061,8 @@ form.wod-roll-dialog.demon .total-pool strong,
 }
 
 /* Effect Manager Dialog Buttons */
-.wod.dialog.Demon form.wod-effect-manager .save-effect,
-.window-app.Demon form.wod-effect-manager .save-effect,
+.wod.dialog.demon form.wod-effect-manager .save-effect,
+.window-app.demon form.wod-effect-manager .save-effect,
 .window-app.demon form.wod-effect-manager .save-effect,
 form.wod-effect-manager.demon .save-effect,
 .wod.dialog.demon form.wod-effect-manager .save-effect {
@@ -1062,16 +1070,16 @@ form.wod-effect-manager.demon .save-effect,
     color: white !important;
 }
 
-.wod.dialog.Demon form.wod-effect-manager .save-effect:hover,
-.window-app.Demon form.wod-effect-manager .save-effect:hover,
+.wod.dialog.demon form.wod-effect-manager .save-effect:hover,
+.window-app.demon form.wod-effect-manager .save-effect:hover,
 .window-app.demon form.wod-effect-manager .save-effect:hover,
 form.wod-effect-manager.demon .save-effect:hover,
 .wod.dialog.demon form.wod-effect-manager .save-effect:hover {
     background: var(--wod-primary-dark, #8B0000) !important;
 }
 
-.wod.dialog.Demon form.wod-effect-manager .cancel-effect,
-.window-app.Demon form.wod-effect-manager .cancel-effect,
+.wod.dialog.demon form.wod-effect-manager .cancel-effect,
+.window-app.demon form.wod-effect-manager .cancel-effect,
 .window-app.demon form.wod-effect-manager .cancel-effect,
 form.wod-effect-manager.demon .cancel-effect,
 .wod.dialog.demon form.wod-effect-manager .cancel-effect {
@@ -1079,16 +1087,16 @@ form.wod-effect-manager.demon .cancel-effect,
     color: white !important;
 }
 
-.wod.dialog.Demon form.wod-effect-manager .cancel-effect:hover,
-.window-app.Demon form.wod-effect-manager .cancel-effect:hover,
+.wod.dialog.demon form.wod-effect-manager .cancel-effect:hover,
+.window-app.demon form.wod-effect-manager .cancel-effect:hover,
 .window-app.demon form.wod-effect-manager .cancel-effect:hover,
 form.wod-effect-manager.demon .cancel-effect:hover,
 .wod.dialog.demon form.wod-effect-manager .cancel-effect:hover {
     background: var(--wod-primary-dark, #8B0000) !important;
 }
 
-.wod.dialog.Demon form.wod-effect-manager .add-modifier-row,
-.window-app.Demon form.wod-effect-manager .add-modifier-row,
+.wod.dialog.demon form.wod-effect-manager .add-modifier-row,
+.window-app.demon form.wod-effect-manager .add-modifier-row,
 .window-app.demon form.wod-effect-manager .add-modifier-row,
 form.wod-effect-manager.demon .add-modifier-row,
 .wod.dialog.demon form.wod-effect-manager .add-modifier-row {
@@ -1096,8 +1104,8 @@ form.wod-effect-manager.demon .add-modifier-row,
     color: white !important;
 }
 
-.wod.dialog.Demon form.wod-effect-manager .add-modifier-row:hover,
-.window-app.Demon form.wod-effect-manager .add-modifier-row:hover,
+.wod.dialog.demon form.wod-effect-manager .add-modifier-row:hover,
+.window-app.demon form.wod-effect-manager .add-modifier-row:hover,
 .window-app.demon form.wod-effect-manager .add-modifier-row:hover,
 form.wod-effect-manager.demon .add-modifier-row:hover,
 .wod.dialog.demon form.wod-effect-manager .add-modifier-row:hover {
@@ -1105,10 +1113,10 @@ form.wod-effect-manager.demon .add-modifier-row:hover,
 }
 
 /* Effect Manager Input Focus */
-.wod.dialog.Demon form.wod-effect-manager input:focus,
-.wod.dialog.Demon form.wod-effect-manager select:focus,
-.window-app.Demon form.wod-effect-manager input:focus,
-.window-app.Demon form.wod-effect-manager select:focus,
+.wod.dialog.demon form.wod-effect-manager input:focus,
+.wod.dialog.demon form.wod-effect-manager select:focus,
+.window-app.demon form.wod-effect-manager input:focus,
+.window-app.demon form.wod-effect-manager select:focus,
 .window-app.demon form.wod-effect-manager input:focus,
 .window-app.demon form.wod-effect-manager select:focus,
 form.wod-effect-manager.demon input:focus,
@@ -1121,21 +1129,21 @@ form.wod-effect-manager.demon select:focus,
 
 /* Override dialog window header for Demon effect-manager */
 .window-app.demon.effect-manager .window-header,
-.window-app.Demon.effect-manager .window-header,
+.window-app.demon.effect-manager .window-header,
 .app.dialog.demon.effect-manager .window-header,
-.app.dialog.Demon.effect-manager .window-header {
+.app.dialog.demon.effect-manager .window-header {
     background: linear-gradient(135deg, var(--wod-primary-light, #FFD700) 0%, var(--wod-primary, #FF8C00) 50%, var(--wod-primary-dark, #000000) 100%) !important;
 }
 
 .window-app.demon.effect-manager .window-title,
-.window-app.Demon.effect-manager .window-title,
+.window-app.demon.effect-manager .window-title,
 .app.dialog.demon.effect-manager .window-title,
-.app.dialog.Demon.effect-manager .window-title {
+.app.dialog.demon.effect-manager .window-title {
     color: white !important;
 }
 
 /* Roll Dialog Buttons */
-.wod.dialog.roll-dialog.Demon button.roll-button,
+.wod.dialog.roll-dialog.demon button.roll-button,
 .wod.dialog.roll-dialog.demon button.roll-button {
     background: var(--wod-primary, #DC143C) !important;
     color: var(--wod-text-light, white) !important;
@@ -1148,7 +1156,7 @@ form.wod-effect-manager.demon select:focus,
     transition: all 0.2s ease !important;
 }
 
-.wod.dialog.roll-dialog.Demon button.cancel-button,
+.wod.dialog.roll-dialog.demon button.cancel-button,
 .wod.dialog.roll-dialog.demon button.cancel-button {
     background: var(--wod-text-alt, #FFB6C1) !important;
     color: white !important;
@@ -2297,24 +2305,24 @@ form.wod-effect-manager.demon select:focus,
    ======================================== */
 
 /* Force white backgrounds and black text for ALL demon wizard inputs */
-.app.dialog.Demon .character-wizard .form-group input[type="text"],
-.app.dialog.Demon .character-wizard .form-group select,
-.app.dialog.Demon .character-wizard .form-group textarea,
-.window-app.dialog.Demon .character-wizard .form-group input[type="text"],
-.window-app.dialog.Demon .character-wizard .form-group select,
-.window-app.dialog.Demon .character-wizard .form-group textarea,
 .app.dialog.demon .character-wizard .form-group input[type="text"],
 .app.dialog.demon .character-wizard .form-group select,
 .app.dialog.demon .character-wizard .form-group textarea,
 .window-app.dialog.demon .character-wizard .form-group input[type="text"],
 .window-app.dialog.demon .character-wizard .form-group select,
 .window-app.dialog.demon .character-wizard .form-group textarea,
-.app.character-wizard.Demon .character-wizard .form-group input[type="text"],
-.app.character-wizard.Demon .character-wizard .form-group select,
-.app.character-wizard.Demon .character-wizard .form-group textarea,
-.window-app.character-wizard.Demon .character-wizard .form-group input[type="text"],
-.window-app.character-wizard.Demon .character-wizard .form-group select,
-.window-app.character-wizard.Demon .character-wizard .form-group textarea,
+.app.dialog.demon .character-wizard .form-group input[type="text"],
+.app.dialog.demon .character-wizard .form-group select,
+.app.dialog.demon .character-wizard .form-group textarea,
+.window-app.dialog.demon .character-wizard .form-group input[type="text"],
+.window-app.dialog.demon .character-wizard .form-group select,
+.window-app.dialog.demon .character-wizard .form-group textarea,
+.app.character-wizard.demon .character-wizard .form-group input[type="text"],
+.app.character-wizard.demon .character-wizard .form-group select,
+.app.character-wizard.demon .character-wizard .form-group textarea,
+.window-app.character-wizard.demon .character-wizard .form-group input[type="text"],
+.window-app.character-wizard.demon .character-wizard .form-group select,
+.window-app.character-wizard.demon .character-wizard .form-group textarea,
 .app.character-wizard.demon .character-wizard .form-group input[type="text"],
 .app.character-wizard.demon .character-wizard .form-group select,
 .app.character-wizard.demon .character-wizard .form-group textarea,
@@ -2655,9 +2663,9 @@ form.wod-effect-manager.demon select:focus,
 .app.dialog.demon .window-content h3,
 .window-app.dialog.demon .window-content h3,
 .window-app.demon .window-content h3,
-.app.dialog.Demon.equipment-effects-dialog .window-content h3,
-.window-app.dialog.Demon.equipment-effects-dialog .window-content h3,
-.window-app.Demon.equipment-effects-dialog .window-content h3,
+.app.dialog.demon.equipment-effects-dialog .window-content h3,
+.window-app.dialog.demon.equipment-effects-dialog .window-content h3,
+.window-app.demon.equipment-effects-dialog .window-content h3,
 .app.dialog.demon.equipment-effects-dialog .window-content h3,
 .window-app.dialog.demon.equipment-effects-dialog .window-content h3,
 .window-app.demon.equipment-effects-dialog .window-content h3 {

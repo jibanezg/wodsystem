@@ -1,0 +1,208 @@
+{{!-- WoD Combat Tracker v2 (STORY-040b) — Fast, intuitive, minimum clicks --}}
+<div class="wod-combat-tracker">
+
+  {{!-- ── HEADER ──────────────────────────────────────────────────── --}}
+  <header class="tracker-header">
+    <span class="round-label">Round <strong>{{round}}</strong></span>
+    {{#if swiftMode}}<span class="swift-badge" title="Swift Mode active">⚡ Swift</span>{{/if}}
+    {{#if isGM}}
+      <span class="header-tools">
+        <button class="hdr-btn {{#if gmIntercept}}active{{/if}} gm-intercept-toggle" title="GM Intercept — pause before every roll">🔍</button>
+        <button class="hdr-btn rules-reference-btn" title="Rules Reference">📖</button>
+        <button class="hdr-btn gm-settings-btn" title="Combat Settings">⚙</button>
+      </span>
+    {{/if}}
+  </header>
+
+  {{!-- ── GM COMBAT CONTROLS ────────────────────────────────────────── --}}
+  {{#if isGM}}
+  <div class="combat-controls">
+    {{#if hasCombat}}
+      {{#unless combatStarted}}
+        <button class="ctrl-btn primary" data-control="startCombat">▶ Begin Combat</button>
+      {{else}}
+        <button class="ctrl-btn" data-control="previousTurn" title="Previous Turn">⏮</button>
+        <button class="ctrl-btn primary" data-control="nextTurn">⏭ Next Turn</button>
+        <button class="ctrl-btn danger" data-control="endCombat" title="End Encounter">⏹</button>
+      {{/unless}}
+    {{else}}
+      <span class="no-combat-hint">Create an encounter in the sidebar first</span>
+    {{/if}}
+  </div>
+  {{/if}}
+
+  {{!-- ── COMBATANT CAROUSEL ─────────────────────────────────────────── --}}
+  {{#if combatants.length}}
+  <div class="combatant-carousel">
+    {{#each combatants}}
+    <div class="combatant-slot {{#if isActive}}is-active{{/if}} {{#if defeated}}is-defeated{{/if}} {{#if isOwner}}is-mine{{/if}}"
+         data-combatant-id="{{id}}"
+         title="{{name}}{{#if isActive}} — Active Turn{{/if}}">
+
+      <div class="slot-top">
+        <img class="slot-portrait" src="{{img}}" alt="{{name}}">
+        <div class="slot-info">
+          <span class="slot-name">{{name}}{{#if isOwner}} <em class="you-tag">you</em>{{/if}}</span>
+          <span class="slot-init">{{#if initiative}}Init {{initiative}}{{else}}— no init{{/if}}</span>
+        </div>
+      </div>
+
+      {{!-- Compact health track --}}
+      <div class="health-track">
+        {{#each healthBars}}
+        <span class="health-box {{#if filled}}filled {{#if isAgg}}dmg-agg{{else if isLethal}}dmg-lethal{{else}}dmg-bashing{{/if}}{{/if}}"
+              title="{{#if isAgg}}Aggravated{{else if isLethal}}Lethal{{else if isBashing}}Bashing{{else}}Healthy{{/if}}">
+        </span>
+        {{/each}}
+      </div>
+
+      {{!-- Condition badges --}}
+      {{#if conditions.length}}
+      <div class="condition-badges">
+        {{#each conditions}}
+        <span class="cond-badge" title="{{label}}">{{icon}}</span>
+        {{/each}}
+      </div>
+      {{/if}}
+
+    </div>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{!-- ── PALETTE ──────────────────────────────────────────────────────── --}}
+  {{#if palette}}
+  <div class="action-palette {{#if palette.notMyTurn}}palette-waiting{{/if}}"
+       data-palette-combatant-id="{{palette.paletteCombatantId}}">
+
+    {{!-- Palette header --}}
+    <div class="palette-who">
+      <span>{{palette.paletteCombatantName}}</span>
+      {{#if isMyTurn}}
+        <span class="turn-badge your-turn">⚔ YOUR TURN</span>
+      {{else if palette.notMyTurn}}
+        <span class="turn-badge waiting">⏳ Not your turn</span>
+      {{/if}}
+    </div>
+
+    {{!-- Stunned banner — overrides everything --}}
+    {{#if palette.isStunned}}
+    <div class="stunned-banner">⚡ Stunned — cannot act this turn</div>
+    {{/if}}
+
+    {{!-- ── ATTACK ACTIONS ──────────────────────── --}}
+    {{#each palette.groups}}
+    {{#unless (eq id "defense")}}
+    <div class="action-group group-{{id}}">
+      <div class="group-label">{{label}}</div>
+      <div class="group-btns">
+        {{#each actions}}
+        <button class="act-btn {{#unless isValid}}act-invalid{{/unless}}"
+                data-action-id="{{actionId}}"
+                {{#if ../../palette.notMyTurn}}disabled{{/if}}
+                {{#unless ../../palette.notMyTurn}}{{#unless isValid}}disabled{{/unless}}{{/unless}}>
+          <span class="act-name">{{localize label}}</span>
+          {{#if displayPool}}
+          <span class="act-pool">{{displayPool}}d{{#if displayDiff}} / {{displayDiff}}{{/if}}</span>
+          {{/if}}
+        </button>
+        {{/each}}
+      </div>
+    </div>
+    {{/unless}}
+    {{/each}}
+
+    {{!-- ── ABORT REACTIONS (always enabled) ────── --}}
+    {{#each palette.groups}}
+    {{#if (eq id "defense")}}
+    <div class="action-group group-defense">
+      <div class="group-label">Abort Reactions <span class="abort-hint">(usable any time)</span></div>
+      <div class="group-btns">
+        {{#each actions}}
+        <button class="act-btn act-abort {{#unless isValid}}act-invalid{{/unless}}"
+                data-action-id="{{actionId}}"
+                data-is-abort-reaction="true"
+                {{#unless isValid}}disabled{{/unless}}>
+          <span class="act-name">{{localize label}}</span>
+          {{#if displayPool}}
+          <span class="act-pool">{{displayPool}}d{{#if displayDiff}} / {{displayDiff}}{{/if}}</span>
+          {{/if}}
+        </button>
+        {{/each}}
+      </div>
+    </div>
+    {{/if}}
+    {{/each}}
+
+    {{!-- ── FOOTER: Advanced options (collapsed) + End Turn ── --}}
+    <div class="palette-footer">
+      {{#unless palette.notMyTurn}}
+
+      {{!-- Advanced options expander --}}
+      <button class="toggle-btn toggle-advanced">
+        {{#if palette.showAdvanced}}▲ Options{{else}}▼ Options{{/if}}
+      </button>
+
+      {{#if palette.showAdvanced}}
+      <div class="advanced-options">
+        <label>Position:
+          <select class="position-select">
+            <option value="normal">Normal</option>
+            <option value="flank">Flank</option>
+            <option value="rear">Rear</option>
+          </select>
+        </label>
+        <label>Opponents:
+          <input type="number" class="opponents-spinner" min="1" value="{{palette.numOpponents}}" style="width:3em">
+        </label>
+        <label>Fire Mode:
+          <select class="fire-mode-select">
+            <option value="single">Single</option>
+            <option value="burst">Burst</option>
+            <option value="auto">Auto</option>
+          </select>
+        </label>
+
+        {{!-- Split action expander --}}
+        <button class="toggle-btn toggle-split">
+          {{#if palette.showSplit}}▲ Single Action{{else}}▼ Split Action{{/if}}
+        </button>
+        {{#if palette.showSplit}}
+        <div class="split-controls">
+          <label>Actions:
+            <select class="split-action-select">
+              <option value="1" {{#if (eq palette.declaredActionCount 1)}}selected{{/if}}>1</option>
+              <option value="2" {{#if (eq palette.declaredActionCount 2)}}selected{{/if}}>2</option>
+              <option value="3" {{#if (eq palette.declaredActionCount 3)}}selected{{/if}}>3</option>
+            </select>
+          </label>
+          {{#if palette.showAllocation}}
+          <div class="split-alloc">
+            Distribute {{palette.splitData.basePool}} dice:
+            {{#each palette.allocation}}
+            <label>Action {{math @index "+" 1}}:
+              <input type="number" class="allocation-spinner" min="1" value="{{this}}" data-index="{{@index}}" style="width:3em">
+            </label>
+            {{/each}}
+          </div>
+          {{/if}}
+        </div>
+        {{/if}}
+      </div>
+      {{/if}}
+
+      <button class="end-turn-btn">✓ End Turn</button>
+      {{else}}
+      <span class="waiting-label">Waiting for your turn…</span>
+      {{/unless}}
+    </div>
+
+  </div>
+  {{else if hasCombat}}
+  <div class="palette-empty">
+    {{#if isGM}}Click a combatant slot above to control their actions.
+    {{else}}No active combatant assigned to you.{{/if}}
+  </div>
+  {{/if}}
+
+</div>

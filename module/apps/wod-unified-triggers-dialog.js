@@ -207,10 +207,8 @@ export class WodUnifiedTriggersDialog extends Dialog {
                 // Open the trigger config dialog for this document
                 this._openTriggerConfigDialog();
             });
-        } else {
-            console.warn('Could not find add trigger button');
         }
-        
+
         // Trigger action buttons (edit, delete, etc.)
         dialogElement.find('.trigger-action').off('click.unifiedAction').on('click.unifiedAction', (event) => {
             event.preventDefault();
@@ -255,20 +253,14 @@ export class WodUnifiedTriggersDialog extends Dialog {
         // Target the beautiful circular green button
         const $button = contentElement.find('.wod-add-trigger-btn');
         
-        console.log('WoD Unified Triggers Dialog | Document type:', this.documentType);
-        console.log('WoD Unified Triggers Dialog | Found add trigger buttons:', $button.length);
-        
         if ($button.length) {
             $button.off('click.unifiedTrigger').on('click.unifiedTrigger', (event) => {
-                console.log('WoD Unified Triggers Dialog | Add trigger button clicked for:', this.documentType);
                 event.preventDefault();
                 event.stopPropagation();
 
                 // Open the trigger config dialog for this document
                 this._openTriggerConfigDialog();
             });
-        } else {
-            console.warn('WoD Unified Triggers Dialog | Could not find add trigger button for:', this.documentType);
         }
 
         // Add click listeners for trigger edit, copy, and delete buttons
@@ -310,7 +302,6 @@ export class WodUnifiedTriggersDialog extends Dialog {
                     title: triggerId ? `Edit Trigger - ${this._getDocumentTitle()}` : `Add Trigger - ${this._getDocumentTitle()}`,
                     documentType: this.documentType,
                     onClose: () => {
-                        console.log('WoD Unified Triggers Dialog | Config dialog closed by user, refreshing content');
                         // Refresh the dialog content using the same pattern as scene dialog
                         this._refreshDialogContent();
                     }
@@ -371,8 +362,6 @@ export class WodUnifiedTriggersDialog extends Dialog {
                     const trigger = triggers.find(t => t.id === triggerId);
                     if (trigger) {
                         this._openTriggerConfigDialog(triggerId);
-                    } else {
-                        console.warn('Trigger not found for ID:', triggerId);
                     }
                 } else {
                     this._openTriggerConfigDialog();
@@ -393,9 +382,7 @@ export class WodUnifiedTriggersDialog extends Dialog {
                     });
                     
                     if (confirmed) {
-                        console.log(`WoD Unified | Delete: triggerId=${triggerId}, before=${triggers.length}, triggerIds=`, triggers.map(t => t?.id));
                         const next = triggers.filter(t => t?.id !== triggerId);
-                        console.log(`WoD Unified | Delete: after=${next.length}`);
                         // Use unsetFlag + setFlag for safe array replacement
                         const flagPath = this._getFlagPath();
                         await this.document.unsetFlag('wodsystem', flagPath);
@@ -437,7 +424,6 @@ export class WodUnifiedTriggersDialog extends Dialog {
             }
 
             default:
-                console.warn(`WoD Unified Triggers Dialog | Unknown action: ${action}`);
         }
     }
     

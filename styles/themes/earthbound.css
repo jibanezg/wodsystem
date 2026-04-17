@@ -6,6 +6,14 @@
  * Demon: The Fallen - Earthbounds
  */
 
+/* Dialog-scope variables — sets theme colors for dialogs opened by earthbound actors */
+.app.dialog.earthbound,
+.window-app.dialog.earthbound,
+.window-app.earthbound.effect-manager {
+    --wod-dialog-primary: #4A3728;
+    --wod-dialog-primary-dark: #2E221A;
+}
+
 /* Color variables for earthbound actor sheets (lowercase) */
 .wod.sheet.actor.earthbound {
     /* Input Colors - White backgrounds with theme accents */
@@ -62,14 +70,14 @@
 }
 
 /* FoundryVTT Window Chrome - Earthbound Theme - MAXIMUM SPECIFICITY */
-.window-app.Earthbound .window-header,
-.app.window-app.Earthbound .window-header,
 .window-app.earthbound .window-header,
 .app.window-app.earthbound .window-header,
-.wod.dialog.roll-dialog.Earthbound .window-header,
-.app.dialog.Earthbound .window-header,
-.window-app.dialog.Earthbound .window-header,
-.window-app.Earthbound .window-header,
+.window-app.earthbound .window-header,
+.app.window-app.earthbound .window-header,
+.wod.dialog.roll-dialog.earthbound .window-header,
+.app.dialog.earthbound .window-header,
+.window-app.dialog.earthbound .window-header,
+.window-app.earthbound .window-header,
 .wod.dialog.roll-dialog.earthbound .window-header,
 .app.dialog.earthbound .window-header,
 .window-app.dialog.earthbound .window-header,
@@ -79,14 +87,14 @@
     border-bottom: 2px solid var(--wod-primary) !important;
 }
 
-.window-app.Earthbound .window-title,
-.app.window-app.Earthbound .window-title,
 .window-app.earthbound .window-title,
 .app.window-app.earthbound .window-title,
-.wod.dialog.roll-dialog.Earthbound .window-title,
-.app.dialog.Earthbound .window-title,
-.window-app.dialog.Earthbound .window-title,
-.window-app.Earthbound .window-title,
+.window-app.earthbound .window-title,
+.app.window-app.earthbound .window-title,
+.wod.dialog.roll-dialog.earthbound .window-title,
+.app.dialog.earthbound .window-title,
+.window-app.dialog.earthbound .window-title,
+.window-app.earthbound .window-title,
 .wod.dialog.roll-dialog.earthbound .window-title,
 .app.dialog.earthbound .window-title,
 .window-app.dialog.earthbound .window-title,
@@ -95,14 +103,14 @@
     font-weight: bold !important;
 }
 
-.window-app.Earthbound .window-header .window-close,
-.app.window-app.Earthbound .window-header .window-close,
 .window-app.earthbound .window-header .window-close,
 .app.window-app.earthbound .window-header .window-close,
-.wod.dialog.roll-dialog.Earthbound .window-header .window-close,
-.app.dialog.Earthbound .window-header .window-close,
-.window-app.dialog.Earthbound .window-header .window-close,
-.window-app.Earthbound .window-header .window-close,
+.window-app.earthbound .window-header .window-close,
+.app.window-app.earthbound .window-header .window-close,
+.wod.dialog.roll-dialog.earthbound .window-header .window-close,
+.app.dialog.earthbound .window-header .window-close,
+.window-app.dialog.earthbound .window-header .window-close,
+.window-app.earthbound .window-header .window-close,
 .wod.dialog.roll-dialog.earthbound .window-header .window-close,
 .app.dialog.earthbound .window-header .window-close,
 .window-app.dialog.earthbound .window-header .window-close,
@@ -112,14 +120,14 @@
     color: #ffffff !important;
 }
 
-.window-app.Earthbound .window-header .window-close:hover,
-.app.window-app.Earthbound .window-header .window-close:hover,
 .window-app.earthbound .window-header .window-close:hover,
 .app.window-app.earthbound .window-header .window-close:hover,
-.wod.dialog.roll-dialog.Earthbound .window-header .window-close:hover,
-.app.dialog.Earthbound .window-header .window-close:hover,
-.window-app.dialog.Earthbound .window-header .window-close:hover,
-.window-app.Earthbound .window-header .window-close:hover,
+.window-app.earthbound .window-header .window-close:hover,
+.app.window-app.earthbound .window-header .window-close:hover,
+.wod.dialog.roll-dialog.earthbound .window-header .window-close:hover,
+.app.dialog.earthbound .window-header .window-close:hover,
+.window-app.dialog.earthbound .window-header .window-close:hover,
+.window-app.earthbound .window-header .window-close:hover,
 .wod.dialog.roll-dialog.earthbound .window-header .window-close:hover,
 .app.dialog.earthbound .window-header .window-close:hover,
 .window-app.dialog.earthbound .window-header .window-close:hover,
@@ -1486,10 +1494,10 @@ div.wod-autocomplete-dropdown div.autocomplete-item.highlighted span.autocomplet
     overflow: hidden !important;
 }
 
-.wod.sheet.actor.earthbound .Earthbound-column-1,
-.wod.sheet.actor.earthbound .Earthbound-column-2,
-.wod.sheet.actor.earthbound .Demon-column-1,
-.wod.sheet.actor.earthbound .Demon-column-2 {
+.wod.sheet.actor.earthbound .earthbound-column-1,
+.wod.sheet.actor.earthbound .earthbound-column-2,
+.wod.sheet.actor.earthbound .demon-column-1,
+.wod.sheet.actor.earthbound .demon-column-2 {
     display: flex !important;
     flex-direction: column !important;
     gap: 10px !important;
@@ -1874,7 +1882,7 @@ font-size: 0.85em !important;
 }
 
 /* Color variables for Earthbound dialogs */
-.wod.dialog.Earthbound {
+.wod.dialog.earthbound {
     /* Primary Colors - Phantasmagorical/Corruption */
     --wod-primary: #2F5F3F;
     --wod-primary-dark: #000000;
@@ -2062,8 +2070,8 @@ form.wod.sheet.actor.earthbound .sheet-header {
     font-weight: bold !important;
 }
 
-.app.window-app.wod.sheet.actor.demon.earthbound .Demon-column-1,
-.app.window-app.wod.sheet.actor.demon.earthbound .Demon-column-2 {
+.app.window-app.wod.sheet.actor.demon.earthbound .demon-column-1,
+.app.window-app.wod.sheet.actor.demon.earthbound .demon-column-2 {
     display: flex !important;
     flex-direction: column !important;
     gap: 10px !important;
@@ -2369,10 +2377,10 @@ form.wod.sheet.actor.earthbound .sheet-header {
     border-radius: 0;
 }
 
-.wod.sheet.actor.demon.earthbound .Demon-column-1,
-.wod.sheet.actor.demon.earthbound .Demon-column-2,
-.wod.sheet.actor.earthbound .Demon-column-1,
-.wod.sheet.actor.earthbound .Demon-column-2 {
+.wod.sheet.actor.demon.earthbound .demon-column-1,
+.wod.sheet.actor.demon.earthbound .demon-column-2,
+.wod.sheet.actor.earthbound .demon-column-1,
+.wod.sheet.actor.earthbound .demon-column-2 {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -2545,10 +2553,10 @@ form.wod.sheet.actor.earthbound .sheet-header {
    ======================================== */
 
 /* Window header styling - Override hardcoded blue colors */
-.wod.dialog.roll-dialog.Earthbound .window-header,
-.app.dialog.Earthbound .window-header,
-.window-app.dialog.Earthbound .window-header,
-.window-app.Earthbound .window-header,
+.wod.dialog.roll-dialog.earthbound .window-header,
+.app.dialog.earthbound .window-header,
+.window-app.dialog.earthbound .window-header,
+.window-app.earthbound .window-header,
 .wod.dialog.roll-dialog.earthbound .window-header,
 .app.dialog.earthbound .window-header,
 .window-app.dialog.earthbound .window-header,
@@ -2558,10 +2566,10 @@ form.wod.sheet.actor.earthbound .sheet-header {
     border-bottom: 2px solid var(--wod-primary) !important;
 }
 
-.wod.dialog.roll-dialog.Earthbound .window-title,
-.app.dialog.Earthbound .window-title,
-.window-app.dialog.Earthbound .window-title,
-.window-app.Earthbound .window-title,
+.wod.dialog.roll-dialog.earthbound .window-title,
+.app.dialog.earthbound .window-title,
+.window-app.dialog.earthbound .window-title,
+.window-app.earthbound .window-title,
 .wod.dialog.roll-dialog.earthbound .window-title,
 .app.dialog.earthbound .window-title,
 .window-app.dialog.earthbound .window-title,
@@ -2570,15 +2578,15 @@ form.wod.sheet.actor.earthbound .sheet-header {
 }
 
 /* Override window-content h3 and h4 hardcoded blue colors */
-.app.dialog.Earthbound .window-content h3,
-.window-app.dialog.Earthbound .window-content h3,
-.window-app.Earthbound .window-content h3,
 .app.dialog.earthbound .window-content h3,
 .window-app.dialog.earthbound .window-content h3,
 .window-app.earthbound .window-content h3,
-.app.dialog.Earthbound.equipment-effects-dialog .window-content h3,
-.window-app.dialog.Earthbound.equipment-effects-dialog .window-content h3,
-.window-app.Earthbound.equipment-effects-dialog .window-content h3,
+.app.dialog.earthbound .window-content h3,
+.window-app.dialog.earthbound .window-content h3,
+.window-app.earthbound .window-content h3,
+.app.dialog.earthbound.equipment-effects-dialog .window-content h3,
+.window-app.dialog.earthbound.equipment-effects-dialog .window-content h3,
+.window-app.earthbound.equipment-effects-dialog .window-content h3,
 .app.dialog.earthbound.equipment-effects-dialog .window-content h3,
 .window-app.dialog.earthbound.equipment-effects-dialog .window-content h3,
 .window-app.earthbound.equipment-effects-dialog .window-content h3 {
@@ -2586,9 +2594,9 @@ form.wod.sheet.actor.earthbound .sheet-header {
     color: white !important;
 }
 
-.app.dialog.Earthbound .window-content h4,
-.window-app.dialog.Earthbound .window-content h4,
-.window-app.Earthbound .window-content h4,
+.app.dialog.earthbound .window-content h4,
+.window-app.dialog.earthbound .window-content h4,
+.window-app.earthbound .window-content h4,
 .app.dialog.earthbound .window-content h4,
 .window-app.dialog.earthbound .window-content h4,
 .window-app.earthbound .window-content h4 {
@@ -2598,11 +2606,11 @@ form.wod.sheet.actor.earthbound .sheet-header {
 /* Effect manager section headers - removed gradient styling, handled by status-effect-manager.css */
 
 /* Roll Dialog - Trait chips and total pool */
-.wod.dialog.roll-dialog.Earthbound .trait-chip,
-form.wod-roll-dialog.Earthbound .trait-chip,
-.app.dialog.Earthbound .trait-chip,
-.window-app.dialog.Earthbound .trait-chip,
-.window-app.Earthbound form.wod-roll-dialog .trait-chip,
+.wod.dialog.roll-dialog.earthbound .trait-chip,
+form.wod-roll-dialog.earthbound .trait-chip,
+.app.dialog.earthbound .trait-chip,
+.window-app.dialog.earthbound .trait-chip,
+.window-app.earthbound form.wod-roll-dialog .trait-chip,
 .wod.dialog.roll-dialog.earthbound .trait-chip,
 form.wod-roll-dialog.earthbound .trait-chip,
 .app.dialog.earthbound .trait-chip,
@@ -2611,11 +2619,11 @@ form.wod-roll-dialog.earthbound .trait-chip,
     background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
 }
 
-.wod.dialog.roll-dialog.Earthbound .total-pool strong,
-form.wod-roll-dialog.Earthbound .total-pool strong,
-.app.dialog.Earthbound .total-pool strong,
-.window-app.dialog.Earthbound .total-pool strong,
-.window-app.Earthbound form.wod-roll-dialog .total-pool strong,
+.wod.dialog.roll-dialog.earthbound .total-pool strong,
+form.wod-roll-dialog.earthbound .total-pool strong,
+.app.dialog.earthbound .total-pool strong,
+.window-app.dialog.earthbound .total-pool strong,
+.window-app.earthbound form.wod-roll-dialog .total-pool strong,
 .wod.dialog.roll-dialog.earthbound .total-pool strong,
 form.wod-roll-dialog.earthbound .total-pool strong,
 .app.dialog.earthbound .total-pool strong,
@@ -2625,10 +2633,10 @@ form.wod-roll-dialog.earthbound .total-pool strong,
 }
 
 /* Roll Dialog - Pool summary and roll config h3 */
-.wod.roll-dialog.Earthbound .pool-summary h3,
-.app.dialog.Earthbound .pool-summary h3,
-.window-app.dialog.Earthbound .pool-summary h3,
-.window-app.Earthbound form.wod-roll-dialog .pool-summary h3,
+.wod.roll-dialog.earthbound .pool-summary h3,
+.app.dialog.earthbound .pool-summary h3,
+.window-app.dialog.earthbound .pool-summary h3,
+.window-app.earthbound form.wod-roll-dialog .pool-summary h3,
 .app.dialog.earthbound .pool-summary h3,
 .window-app.dialog.earthbound .pool-summary h3,
 .window-app.earthbound form.wod-roll-dialog .pool-summary h3 {
@@ -2644,10 +2652,10 @@ form.wod-roll-dialog.earthbound .total-pool strong,
     gap: 8px !important;
 }
 
-.wod.roll-dialog.Earthbound .roll-config h3,
-.app.dialog.Earthbound .roll-config h3,
-.window-app.dialog.Earthbound .roll-config h3,
-.window-app.Earthbound form.wod-roll-dialog .roll-config h3,
+.wod.roll-dialog.earthbound .roll-config h3,
+.app.dialog.earthbound .roll-config h3,
+.window-app.dialog.earthbound .roll-config h3,
+.window-app.earthbound form.wod-roll-dialog .roll-config h3,
 .app.dialog.earthbound .roll-config h3,
 .window-app.dialog.earthbound .roll-config h3,
 .window-app.earthbound form.wod-roll-dialog .roll-config h3 {
@@ -2663,10 +2671,10 @@ form.wod-roll-dialog.earthbound .total-pool strong,
     gap: 8px !important;
 }
 
-.wod.roll-dialog.Earthbound .active-effects-section h4,
-.app.dialog.Earthbound .active-effects-section h4,
-.window-app.dialog.Earthbound .active-effects-section h4,
-.window-app.Earthbound form.wod-roll-dialog .active-effects-section h4,
+.wod.roll-dialog.earthbound .active-effects-section h4,
+.app.dialog.earthbound .active-effects-section h4,
+.window-app.dialog.earthbound .active-effects-section h4,
+.window-app.earthbound form.wod-roll-dialog .active-effects-section h4,
 .app.dialog.earthbound .active-effects-section h4,
 .window-app.dialog.earthbound .active-effects-section h4,
 .window-app.earthbound form.wod-roll-dialog .active-effects-section h4 {
@@ -2678,18 +2686,18 @@ form.wod-roll-dialog.earthbound .total-pool strong,
     margin: 0 0 12px 0 !important;
 }
 
-.app.dialog.Earthbound .effects-category,
-.window-app.dialog.Earthbound .effects-category,
-.window-app.Earthbound form.wod-roll-dialog .effects-category,
+.app.dialog.earthbound .effects-category,
+.window-app.dialog.earthbound .effects-category,
+.window-app.earthbound form.wod-roll-dialog .effects-category,
 .app.dialog.earthbound .effects-category,
 .window-app.dialog.earthbound .effects-category,
 .window-app.earthbound form.wod-roll-dialog .effects-category {
     color: var(--wod-primary, #8B0000) !important;
 }
 
-.app.dialog.Earthbound .effect-item.optional,
-.window-app.dialog.Earthbound .effect-item.optional,
-.window-app.Earthbound form.wod-roll-dialog .effect-item.optional,
+.app.dialog.earthbound .effect-item.optional,
+.window-app.dialog.earthbound .effect-item.optional,
+.window-app.earthbound form.wod-roll-dialog .effect-item.optional,
 .app.dialog.earthbound .effect-item.optional,
 .window-app.dialog.earthbound .effect-item.optional,
 .window-app.earthbound form.wod-roll-dialog .effect-item.optional {
@@ -2697,8 +2705,8 @@ form.wod-roll-dialog.earthbound .total-pool strong,
 }
 
 /* Effect Manager Dialog Buttons */
-.wod.dialog.Earthbound form.wod-effect-manager .save-effect,
-.window-app.Earthbound form.wod-effect-manager .save-effect,
+.wod.dialog.earthbound form.wod-effect-manager .save-effect,
+.window-app.earthbound form.wod-effect-manager .save-effect,
 .window-app.earthbound form.wod-effect-manager .save-effect,
 form.wod-effect-manager.earthbound .save-effect,
 .wod.dialog.earthbound form.wod-effect-manager .save-effect {
@@ -2706,16 +2714,16 @@ form.wod-effect-manager.earthbound .save-effect,
     color: white !important;
 }
 
-.wod.dialog.Earthbound form.wod-effect-manager .save-effect:hover,
-.window-app.Earthbound form.wod-effect-manager .save-effect:hover,
+.wod.dialog.earthbound form.wod-effect-manager .save-effect:hover,
+.window-app.earthbound form.wod-effect-manager .save-effect:hover,
 .window-app.earthbound form.wod-effect-manager .save-effect:hover,
 form.wod-effect-manager.earthbound .save-effect:hover,
 .wod.dialog.earthbound form.wod-effect-manager .save-effect:hover {
     background: var(--wod-primary-dark, #1A0000) !important;
 }
 
-.wod.dialog.Earthbound form.wod-effect-manager .cancel-effect,
-.window-app.Earthbound form.wod-effect-manager .cancel-effect,
+.wod.dialog.earthbound form.wod-effect-manager .cancel-effect,
+.window-app.earthbound form.wod-effect-manager .cancel-effect,
 .window-app.earthbound form.wod-effect-manager .cancel-effect,
 form.wod-effect-manager.earthbound .cancel-effect,
 .wod.dialog.earthbound form.wod-effect-manager .cancel-effect {
@@ -2723,16 +2731,16 @@ form.wod-effect-manager.earthbound .cancel-effect,
     color: white !important;
 }
 
-.wod.dialog.Earthbound form.wod-effect-manager .cancel-effect:hover,
-.window-app.Earthbound form.wod-effect-manager .cancel-effect:hover,
+.wod.dialog.earthbound form.wod-effect-manager .cancel-effect:hover,
+.window-app.earthbound form.wod-effect-manager .cancel-effect:hover,
 .window-app.earthbound form.wod-effect-manager .cancel-effect:hover,
 form.wod-effect-manager.earthbound .cancel-effect:hover,
 .wod.dialog.earthbound form.wod-effect-manager .cancel-effect:hover {
     background: var(--wod-primary-dark, #1A0000) !important;
 }
 
-.wod.dialog.Earthbound form.wod-effect-manager .add-modifier-row,
-.window-app.Earthbound form.wod-effect-manager .add-modifier-row,
+.wod.dialog.earthbound form.wod-effect-manager .add-modifier-row,
+.window-app.earthbound form.wod-effect-manager .add-modifier-row,
 .window-app.earthbound form.wod-effect-manager .add-modifier-row,
 form.wod-effect-manager.earthbound .add-modifier-row,
 .wod.dialog.earthbound form.wod-effect-manager .add-modifier-row {
@@ -2740,8 +2748,8 @@ form.wod-effect-manager.earthbound .add-modifier-row,
     color: white !important;
 }
 
-.wod.dialog.Earthbound form.wod-effect-manager .add-modifier-row:hover,
-.window-app.Earthbound form.wod-effect-manager .add-modifier-row:hover,
+.wod.dialog.earthbound form.wod-effect-manager .add-modifier-row:hover,
+.window-app.earthbound form.wod-effect-manager .add-modifier-row:hover,
 .window-app.earthbound form.wod-effect-manager .add-modifier-row:hover,
 form.wod-effect-manager.earthbound .add-modifier-row:hover,
 .wod.dialog.earthbound form.wod-effect-manager .add-modifier-row:hover {
@@ -2749,10 +2757,10 @@ form.wod-effect-manager.earthbound .add-modifier-row:hover,
 }
 
 /* Effect Manager Input Focus */
-.wod.dialog.Earthbound form.wod-effect-manager input:focus,
-.wod.dialog.Earthbound form.wod-effect-manager select:focus,
-.window-app.Earthbound form.wod-effect-manager input:focus,
-.window-app.Earthbound form.wod-effect-manager select:focus,
+.wod.dialog.earthbound form.wod-effect-manager input:focus,
+.wod.dialog.earthbound form.wod-effect-manager select:focus,
+.window-app.earthbound form.wod-effect-manager input:focus,
+.window-app.earthbound form.wod-effect-manager select:focus,
 .window-app.earthbound form.wod-effect-manager input:focus,
 .window-app.earthbound form.wod-effect-manager select:focus,
 form.wod-effect-manager.earthbound input:focus,
@@ -2765,21 +2773,21 @@ form.wod-effect-manager.earthbound select:focus,
 
 /* Override dialog window header for Earthbound effect-manager */
 .window-app.earthbound.effect-manager .window-header,
-.window-app.Earthbound.effect-manager .window-header,
+.window-app.earthbound.effect-manager .window-header,
 .app.dialog.earthbound.effect-manager .window-header,
-.app.dialog.Earthbound.effect-manager .window-header {
+.app.dialog.earthbound.effect-manager .window-header {
     background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
 }
 
 .window-app.earthbound.effect-manager .window-title,
-.window-app.Earthbound.effect-manager .window-title,
+.window-app.earthbound.effect-manager .window-title,
 .app.dialog.earthbound.effect-manager .window-title,
-.app.dialog.Earthbound.effect-manager .window-title {
+.app.dialog.earthbound.effect-manager .window-title {
     color: white !important;
 }
 
 /* Roll Dialog Buttons */
-.wod.dialog.roll-dialog.Earthbound button.roll-button,
+.wod.dialog.roll-dialog.earthbound button.roll-button,
 .wod.dialog.roll-dialog.earthbound button.roll-button {
     background: var(--wod-primary, #8B0000) !important;
     color: var(--wod-text-light, white) !important;
@@ -2792,7 +2800,7 @@ form.wod-effect-manager.earthbound select:focus,
     transition: all 0.2s ease !important;
 }
 
-.wod.dialog.roll-dialog.Earthbound button.cancel-button,
+.wod.dialog.roll-dialog.earthbound button.cancel-button,
 .wod.dialog.roll-dialog.earthbound button.cancel-button {
     background: var(--wod-text-alt, #B8860B) !important;
     color: white !important;

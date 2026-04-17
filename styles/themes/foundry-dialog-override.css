@@ -12,7 +12,7 @@
 .app.dialog:not(.create-actor),
 .window-app.dialog:not(.create-actor) {
     background: white !important;
-    border: 2px solid #4682B4 !important;
+    border: 2px solid var(--wod-dialog-primary, #4682B4) !important;
     border-radius: 8px !important;
     max-width: 540px !important;
     width: 100% !important;
@@ -37,7 +37,7 @@
 
 .app.dialog .window-header,
 .window-app.dialog .window-header {
-    background: linear-gradient(135deg, #4682B4 0%, #2F4F6F 100%) !important;
+    background: linear-gradient(135deg, var(--wod-dialog-primary, #4682B4) 0%, var(--wod-dialog-primary-dark, #2F4F6F) 100%) !important;
     color: white !important;
     padding: 10px 12px !important;
     border-radius: 6px 6px 0 0 !important;
@@ -318,7 +318,7 @@ form.wod-roll-dialog .checkbox-group label {
 form.wod-roll-dialog .roll-button,
 form.wod-effect-manager .save-effect,
 form.wod-st-approval-dialog .approve-button {
-    background: #28a745 !important;
+    background: var(--wod-dialog-success, #28a745) !important;
     color: white !important;
 }
 
@@ -375,7 +375,7 @@ form.wod-st-approval-dialog .deny-button:hover {
 /* Section headers inside content */
 .app.dialog .window-content h3,
 .window-app.dialog .window-content h3 {
-    background: linear-gradient(135deg, #4682B4 0%, #2F4F6F 100%) !important;
+    background: linear-gradient(135deg, var(--wod-dialog-primary, #4682B4) 0%, var(--wod-dialog-primary-dark, #2F4F6F) 100%) !important;
     color: white !important;
     padding: 8px 12px !important;
     margin: 0 0 12px 0 !important;
@@ -459,7 +459,7 @@ form.wod-roll-dialog .pool-breakdown {
 form.wod-roll-dialog .trait-chip {
     display: inline-block !important;
     visibility: visible !important;
-    background: linear-gradient(135deg, #4682B4 0%, #2F4F6F 100%) !important;
+    background: linear-gradient(135deg, var(--wod-dialog-primary, #4682B4) 0%, var(--wod-dialog-primary-dark, #2F4F6F) 100%) !important;
     color: white !important;
     padding: 6px 14px !important;
     border-radius: 16px !important;
@@ -486,7 +486,7 @@ form.wod-roll-dialog .total-pool {
 .app.dialog .total-pool strong,
 .window-app.dialog .total-pool strong,
 form.wod-roll-dialog .total-pool strong {
-    color: #4682B4 !important;
+    color: var(--wod-dialog-primary, #4682B4) !important;
     font-size: 1.3em !important;
     font-weight: 700 !important;
 }
@@ -567,7 +567,7 @@ form.wod-roll-dialog .effects-category {
     align-items: center !important;
     gap: 8px !important;
     font-weight: 600 !important;
-    color: #4682B4 !important;
+    color: var(--wod-dialog-primary, #4682B4) !important;
     margin-bottom: 10px !important;
     font-size: 0.9em !important;
     text-transform: uppercase !important;
@@ -600,7 +600,7 @@ form.wod-roll-dialog .effect-item.mandatory {
 .window-app.dialog .effect-item.optional,
 form.wod-roll-dialog .effect-item.optional {
     background: #f0f8ff !important;
-    border-left: 3px solid #4682B4 !important;
+    border-left: 3px solid var(--wod-dialog-primary, #4682B4) !important;
 }
 
 .app.dialog .effect-item i,
@@ -651,7 +651,7 @@ form.wod-roll-dialog .approval-note {
     margin: 10px 0 0 0 !important;
     padding: 8px 10px !important;
     background: #e7f3ff !important;
-    border-left: 3px solid #4682B4 !important;
+    border-left: 3px solid var(--wod-dialog-primary, #4682B4) !important;
     border-radius: 3px !important;
     font-size: 0.8em !important;
     color: #666 !important;
@@ -781,7 +781,7 @@ form.wod-effect-manager .add-modifier-row {
     width: 24px !important;
     height: 24px !important;
     padding: 0 !important;
-    background: #28a745 !important;
+    background: var(--wod-dialog-success, #28a745) !important;
     color: white !important;
     border: none !important;
     border-radius: 50% !important;
@@ -847,12 +847,12 @@ form.wod-st-approval-dialog .dialog-content {
 }
 
 form.wod-st-approval-dialog h2 {
-    color: #4682B4 !important;
+    color: var(--wod-dialog-primary, #4682B4) !important;
     font-size: 1.3em !important;
     font-weight: 600 !important;
     margin: 0 0 16px 0 !important;
     padding-bottom: 12px !important;
-    border-bottom: 2px solid #4682B4 !important;
+    border-bottom: 2px solid var(--wod-dialog-primary, #4682B4) !important;
 }
 
 form.wod-st-approval-dialog .request-info {
@@ -861,7 +861,7 @@ form.wod-st-approval-dialog .request-info {
     margin-bottom: 16px !important;
     padding: 12px !important;
     background: #e7f3ff !important;
-    border-left: 4px solid #4682B4 !important;
+    border-left: 4px solid var(--wod-dialog-primary, #4682B4) !important;
     border-radius: 4px !important;
 }
 
@@ -882,7 +882,7 @@ form.wod-st-approval-dialog .effect-item {
 }
 
 form.wod-st-approval-dialog .effect-item:hover {
-    border-color: #4682B4 !important;
+    border-color: var(--wod-dialog-primary, #4682B4) !important;
     box-shadow: 0 2px 8px rgba(70, 130, 180, 0.15) !important;
 }
 

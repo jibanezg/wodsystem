@@ -422,7 +422,6 @@ export class WodEffectEditor extends FormApplication {
                         try {
                             return originalUpdatePosition.apply(this, args);
                         } catch (error) {
-                            console.warn('FilePicker _updatePosition error, using fallback:', error);
                             return;
                         }
                     };
@@ -430,7 +429,6 @@ export class WodEffectEditor extends FormApplication {
                 
                 filePicker.render(true);
             } catch (error) {
-                console.warn('FilePicker failed, using prompt fallback:', error);
                 fallbackPrompt();
             }
         });

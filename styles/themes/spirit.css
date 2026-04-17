@@ -6,6 +6,14 @@
  * Mage: The Ascension - Spirits
  */
 
+/* Dialog-scope variables — sets theme colors for dialogs opened by spirit actors */
+.app.dialog.spirit,
+.window-app.dialog.spirit,
+.window-app.spirit.effect-manager {
+    --wod-dialog-primary: #2E8B57;
+    --wod-dialog-primary-dark: #1B5E3C;
+}
+
 /* Color variables for spirit actor sheets (lowercase) */
 .wod.sheet.actor.spirit {
     /* Primary Colors - Silver/Blue (ethereal/otherworldly) - Enhanced gradient */
@@ -59,7 +67,7 @@
 }
 
 /* Color variables for Spirit dialogs (capital S - Foundry auto-capitalizes) */
-.wod.dialog.Spirit {
+.wod.dialog.spirit {
     /* Primary Colors - Silver/Blue (ethereal/otherworldly) - Enhanced gradient */
     --wod-primary: #4A90E2;
     --wod-primary-dark: #000000;

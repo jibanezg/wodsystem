@@ -1,0 +1,19 @@
+{
+  "name": "wodsystem",
+  "version": "1.0.0",
+  "description": "A Foundry VTT game system built to deliver the full **World of Darkness 20th Anniversary Edition** experience at the table. The goal is a living, growing platform — accurate to WoD rules, deeply integrated with Foundry's canvas and document layers, and extensible enough to support the full breadth of the setting as the system matures.",
+  "type": "module",
+  "main": "wodsystem.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "vitest": "^4.1.4"
+  }
+}

@@ -309,7 +309,7 @@
 .wod.sheet.actor.technocrat .add-device,
 .wod.sheet.actor.technocrat .add-enhancement,
 .wod.sheet.actor.technocrat .floating-add-bg,
-.wod.sheet.actor.Mortal .floating-add-bg {
+.wod.sheet.actor.mortal .floating-add-bg {
     background: linear-gradient(135deg, var(--wod-success, #28a745) 0%, #218838 100%) !important;
     color: white !important;
     border: none !important;
@@ -377,7 +377,7 @@
 .wod.sheet.actor.technocrat .add-device:hover,
 .wod.sheet.actor.technocrat .add-enhancement:hover,
 .wod.sheet.actor.technocrat .floating-add-bg:hover,
-.wod.sheet.actor.Mortal .floating-add-bg:hover {
+.wod.sheet.actor.mortal .floating-add-bg:hover {
     transform: scale(1.1) !important;
     box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3) !important;
 }
@@ -806,7 +806,7 @@
 /* Backgrounds expanded - remove borders, apply card style */
 .wod.sheet.actor .bg-category-section,
 .wod.sheet.actor.technocrat .bg-category-section,
-.wod.sheet.actor.Mortal .bg-category-section {
+.wod.sheet.actor.mortal .bg-category-section {
     border: none !important;
     margin-bottom: 10px !important;
 }
@@ -814,7 +814,7 @@
 /* Background category header - remove double background issue */
 .wod.sheet.actor .bg-category-header,
 .wod.sheet.actor.technocrat .bg-category-header,
-.wod.sheet.actor.Mortal .bg-category-header {
+.wod.sheet.actor.mortal .bg-category-header {
     background: none !important;
     padding: 0 !important;
     margin: 0 !important;
@@ -822,14 +822,14 @@
 
 .wod.sheet.actor .bg-category-header:hover,
 .wod.sheet.actor.technocrat .bg-category-header:hover,
-.wod.sheet.actor.Mortal .bg-category-header:hover {
+.wod.sheet.actor.mortal .bg-category-header:hover {
     background: none !important;
 }
 
 /* Background mini cards - no borders, clean card style like Equipment */
 .wod.sheet.actor .bg-card-mini,
 .wod.sheet.actor.technocrat .bg-card-mini,
-.wod.sheet.actor.Mortal .bg-card-mini {
+.wod.sheet.actor.mortal .bg-card-mini {
     background: #ffffff !important;
     border: none !important;
     border-left: 3px solid var(--wod-primary) !important;
@@ -841,7 +841,7 @@
 
 .wod.sheet.actor .bg-card-mini:hover,
 .wod.sheet.actor.technocrat .bg-card-mini:hover,
-.wod.sheet.actor.Mortal .bg-card-mini:hover {
+.wod.sheet.actor.mortal .bg-card-mini:hover {
     transform: translateX(3px) !important;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.12) !important;
     border-left-width: 4px !important;
@@ -850,7 +850,7 @@
 /* Background card header - no border */
 .wod.sheet.actor .bg-card-mini-header,
 .wod.sheet.actor.technocrat .bg-card-mini-header,
-.wod.sheet.actor.Mortal .bg-card-mini-header {
+.wod.sheet.actor.mortal .bg-card-mini-header {
     border-bottom: none !important;
 }
 

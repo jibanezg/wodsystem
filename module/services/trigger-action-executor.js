@@ -92,7 +92,6 @@ export class TriggerActionExecutor {
      */
     async executeAction(action, trigger, context) {
         if (!action || !action.type) {
-            console.warn('WoD ActionExecutor | Invalid action:', action);
             return false;
         }
         
@@ -100,9 +99,6 @@ export class TriggerActionExecutor {
             // Handle action delay
             const actionDelay = action.delay || 0;
             if (actionDelay > 0) {
-                if (this._debugMode) {
-                    console.log(`WoD ActionExecutor | Delaying action "${action.type}" by ${actionDelay}s`);
-                }
                 await new Promise(resolve => setTimeout(resolve, actionDelay * 1000));
             }
             
@@ -112,22 +108,16 @@ export class TriggerActionExecutor {
             // Get handler
             const handler = this._actionHandlers.get(action.type);
             if (!handler) {
-                console.warn(`WoD ActionExecutor | No handler for action type: ${action.type}`);
                 return false;
             }
             
             // Handle multi-target execution
             if (Array.isArray(targets)) {
-                if (this._debugMode) {
-                    console.log(`WoD ActionExecutor | Executing action "${action.type}" on ${targets.length} targets`);
-                }
-                
                 let allSuccess = true;
                 for (const target of targets) {
                     try {
                         await handler(action, { ...context, resolvedTarget: target });
                     } catch (err) {
-                        console.warn(`WoD ActionExecutor | Failed to execute on target ${target?.id}:`, err);
                         allSuccess = false;
                     }
                 }
@@ -135,13 +125,6 @@ export class TriggerActionExecutor {
             }
             
             // Single target execution
-            if (this._debugMode) {
-                console.log(`WoD ActionExecutor | Executing action "${action.type}"`, {
-                    target: targets?.id || 'none',
-                    action: action
-                });
-            }
-            
             await handler(action, { ...context, resolvedTarget: targets });
             return true;
             
@@ -173,10 +156,6 @@ export class TriggerActionExecutor {
             } else {
                 results.failed++;
             }
-        }
-        
-        if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Execution complete:`, results);
         }
         
         return results;
@@ -297,7 +276,6 @@ export class TriggerActionExecutor {
                     return null;
             }
         } catch (error) {
-            console.warn(`WoD ActionExecutor | Failed to resolve specific target:`, error);
             return null;
         }
     }
@@ -333,7 +311,6 @@ export class TriggerActionExecutor {
                     return [];
             }
         } catch (error) {
-            console.warn(`WoD ActionExecutor | Failed to resolve all targets:`, error);
             return [];
         }
     }
@@ -361,13 +338,11 @@ export class TriggerActionExecutor {
         }
         
         if (!wall) {
-            console.warn('WoD ActionExecutor | Door action: No valid wall target');
             return;
         }
         
         // Verify target is actually a door
         if (!wall.door || wall.door === 0) {
-            console.warn('WoD ActionExecutor | Door action: Target wall is not a door');
             return;
         }
         
@@ -390,7 +365,6 @@ export class TriggerActionExecutor {
         await wall.update({ ds: doorState });
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Door "${wall.id}" set to state: ${state}`);
         }
     }
     
@@ -419,7 +393,6 @@ export class TriggerActionExecutor {
         // Get effect name from action - support both effectId and effectName
         const effectName = action.effectId || action.effectName || action.parameters?.effectName;
         if (!effectName) {
-            console.warn('WoD ActionExecutor | Effect action: No effect name specified');
             return;
         }
         
@@ -442,7 +415,6 @@ export class TriggerActionExecutor {
             if (!doc) doc = context.actor || context.document;
             
             if (!doc) {
-                console.warn('WoD ActionExecutor | Effect action: No valid target document');
                 return;
             }
             
@@ -471,7 +443,6 @@ export class TriggerActionExecutor {
             
             if (this._debugMode) {
                 const docLabel = doc.name || doc.id;
-                console.log(`WoD ActionExecutor | Effect "${effectName}" ${action.type} on "${docLabel}"`);
             }
             return;
         }
@@ -485,13 +456,11 @@ export class TriggerActionExecutor {
         if (!actor) actor = context.actor;
         
         if (!actor) {
-            console.warn('WoD ActionExecutor | Effect action: No valid actor target');
             return;
         }
         
         const coreEffectsManager = game.wod?.coreEffectsManager;
         if (!coreEffectsManager) {
-            console.warn('WoD ActionExecutor | CoreEffectsManager not available');
             return;
         }
         
@@ -508,7 +477,6 @@ export class TriggerActionExecutor {
         }
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Effect "${effectName}" ${action.type} on actor "${actor.name}"`);
         }
     }
     
@@ -536,7 +504,6 @@ export class TriggerActionExecutor {
         if (!tile && action.target?.elementId && canvas?.scene) {
             tile = canvas.scene.tiles?.get(action.target.elementId) || null;
             if (this._debugMode && tile) {
-                console.log(`WoD ActionExecutor | Tile resolved via direct ID lookup: ${action.target.elementId}`);
             }
         }
         // Fallback: legacy tileId field
@@ -553,13 +520,6 @@ export class TriggerActionExecutor {
         }
         
         if (!tile) {
-            console.warn('WoD ActionExecutor | Tile asset action: No valid tile target found.', {
-                useCurrentTile: action.useCurrentTile,
-                resolvedTarget: context.resolvedTarget?.documentName,
-                targetElementId: action.target?.elementId,
-                triggerHost: context.triggerHost?.documentName,
-                document: context.document?.documentName
-            });
             return;
         }
         
@@ -569,7 +529,6 @@ export class TriggerActionExecutor {
         await tile.update({ 'texture.src': newImg });
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Tile "${tile.id}" asset changed to: ${newImg || '(blank)'}`);
         }
     }
     
@@ -597,7 +556,6 @@ export class TriggerActionExecutor {
         await ChatMessage.create(messageData);
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Chat message sent`);
         }
     }
     
@@ -612,7 +570,6 @@ export class TriggerActionExecutor {
         ui.notifications[type]?.(message);
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Notification (${type}): ${message}`);
         }
     }
     
@@ -624,7 +581,6 @@ export class TriggerActionExecutor {
     async _executeRegionBehaviorAction(action, context) {
         const behaviorId = action.behaviorId;
         if (!behaviorId) {
-            console.warn('WoD ActionExecutor | Region behavior action: No behavior ID specified');
             return;
         }
         
@@ -657,7 +613,6 @@ export class TriggerActionExecutor {
         }
         
         if (regions.length === 0) {
-            console.warn('WoD ActionExecutor | Region behavior action: No valid region(s) found');
             return;
         }
         
@@ -665,7 +620,6 @@ export class TriggerActionExecutor {
             const behavior = region.behaviors?.get(behaviorId);
             if (!behavior) {
                 if (this._debugMode) {
-                    console.log(`WoD ActionExecutor | Behavior "${behaviorId}" not found on region "${region.name || region.id}", skipping`);
                 }
                 continue;
             }
@@ -692,11 +646,9 @@ export class TriggerActionExecutor {
                 // when a RegionBehavior is updated without a triggering token, because they
                 // expect event.data.token to be defined. That is a bug in those modules.
                 // Log a warning and continue so our action chain is not interrupted.
-                console.warn(`WoD ActionExecutor | Region behavior "${behavior.name}" update raised a non-fatal error (likely a third-party module script incompatibility): ${err?.message ?? err}`);
             }
 
             if (this._debugMode) {
-                console.log(`WoD ActionExecutor | Region behavior "${behavior.name}" on region "${region.name || region.id}" set to ${newDisabled ? 'disabled' : 'enabled'}`);
             }
         }
     }
@@ -725,7 +677,6 @@ export class TriggerActionExecutor {
         }
         
         if (!tile) {
-            console.warn('WoD ActionExecutor | Tile visibility action: No valid tile target');
             return;
         }
         
@@ -747,7 +698,6 @@ export class TriggerActionExecutor {
         await tile.update({ hidden: newHidden });
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Tile "${tile.id}" visibility set to ${newHidden ? 'hidden' : 'visible'}`);
         }
     }
     
@@ -768,7 +718,6 @@ export class TriggerActionExecutor {
         }
         
         if (!light) {
-            console.warn('WoD ActionExecutor | Light action: No valid light target');
             return;
         }
         
@@ -790,7 +739,6 @@ export class TriggerActionExecutor {
         await light.update({ hidden: newHidden });
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Light "${light.id}" set to ${newHidden ? 'hidden/disabled' : 'visible/enabled'}`);
         }
     }
     
@@ -810,7 +758,6 @@ export class TriggerActionExecutor {
         }
         
         if (!macro) {
-            console.warn('WoD ActionExecutor | Macro action: Macro not found');
             return;
         }
         
@@ -825,7 +772,6 @@ export class TriggerActionExecutor {
         }
         
         if (this._debugMode) {
-            console.log(`WoD ActionExecutor | Macro "${macro.name}" executed`);
         }
     }
 }

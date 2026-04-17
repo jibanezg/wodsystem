@@ -1,0 +1,18 @@
+{{!-- WodStuntPickerDialog — Cinematic Stunt Picker (STORY-042) --}}
+<div class="wod-stunt-picker">
+  <div class="picker-header">
+    <span>Choose a Cinematic Stunt for <strong>{{actorName}}</strong></span>
+    <small>Click to confirm</small>
+  </div>
+
+  <div class="stunt-rows">
+    {{#each rows}}
+    <div class="stunt-row" data-stunt-id="{{id}}" title="{{description}}">
+      <span class="stunt-index">{{index}}</span>
+      <span class="stunt-label">{{label}}</span>
+      <span class="stunt-pool">Pool: {{pool}} diff {{difficulty}}</span>
+      {{#each specialEffects}}<span class="stunt-effect">{{this}}</span>{{/each}}
+    </div>
+    {{/each}}
+  </div>
+</div>

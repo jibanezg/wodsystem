@@ -1,0 +1,31 @@
+<!-- WodHazardToxinWizardDialog — Hazard & Toxin Wizard (STORY-056) -->
+<div class="wod-hazard-toxin-wizard" data-step="1">
+
+  <!-- Step 1: Category -->
+  <div class="wizard-step" data-step="1">
+    <h3>Apply Hazard or Toxin</h3>
+    <div class="category-buttons">
+      <button class="category-btn" data-category="hazard">💥 Environmental Hazard</button>
+      <button class="category-btn" data-category="toxin">☠️ Toxin / Drug</button>
+    </div>
+  </div>
+
+  <!-- Step 2: Type selection (rendered by JS from registry data) -->
+  <div class="wizard-step hidden" data-step="2">
+    <h3 class="step-title"></h3>
+    <div class="type-list"></div>
+    <button class="btn-back">← Back</button>
+  </div>
+
+  <!-- Step 3: Configure & select targets (rendered by JS) -->
+  <div class="wizard-step hidden" data-step="3">
+    <h3 class="step-title"></h3>
+    <div class="params-form"></div>
+    <div class="combatant-selection"></div>
+    <div class="wizard-buttons">
+      <button class="btn-back">← Back</button>
+      <button class="btn-apply">Apply</button>
+    </div>
+  </div>
+
+</div>

@@ -1207,9 +1207,115 @@
         "Time": "Time",
         "Data": "Data"
       }
+    },
+
+    "Combat": {
+      "Round": "Round",
+      "TurnLocked": "It is not your turn",
+      "YourTurn": "Your turn",
+      "AutoReroll": "Auto Re-roll Initiative",
+      "GmIntercept": "GM Intercept",
+      "GmInterceptHint": "When active, GM reviews and confirms each roll before it fires",
+      "Action": {
+        "AttackMelee": "Attack (Melee)",
+        "AttackCqc": "Attack (CQC)",
+        "AttackRanged": "Attack (Ranged)",
+        "Dodge": "Dodge",
+        "Block": "Block",
+        "Parry": "Parry",
+        "DesperateDefense": "Desperate Defense",
+        "CastEffect": "Cast Effect",
+        "Countermagick": "Countermagick",
+        "SpiritAttack": "Spirit Attack",
+        "Move": "Move",
+        "Pass": "Pass"
+      }
+    },
+
+    "Effects": {
+      "WoundPenalty": "Wound Penalty"
+    },
+
+    "Settings": {
+      "swiftMode": {
+        "Name": "Swift as a Sword Blow",
+        "Hint": "Damage = net successes + weapon rating; soak = static values. No dice."
+      },
+      "autoRerollInitiative": {
+        "Name": "Auto Re-roll Initiative",
+        "Hint": "Automatically re-roll initiative for all combatants at the start of each round."
+      },
+      "timerEnabled": {
+        "Name": "Turn Timer",
+        "Hint": "Enable a countdown timer per turn during combat. Auto-passes on expiry."
+      },
+      "timerDuration": {
+        "Name": "Turn Timer Duration (seconds)",
+        "Hint": "How many seconds each player has per turn (15–300)."
+      },
+      "defenseTimeout": {
+        "Name": "Defense Response Timeout (seconds)",
+        "Hint": "How long a defender has to declare a reaction. 0 = no timeout."
+      },
+      "cinematicDamage": {
+        "Name": "Cinematic Damage",
+        "Hint": "All humans may soak lethal damage at difficulty 8, even without armor. Does not apply to aggravated damage."
+      },
+      "weaponLengthEnabled": {
+        "Name": "Weapon Length",
+        "Hint": "Shorter weapon wielders lose 1 die in H2H combat against longer weapons."
+      },
+      "stuntsEnabled": {
+        "Name": "Stunts",
+        "Hint": "Enable cinematic stunt maneuvers (Hero Landing, Jackie Chan, etc.). ST discretion."
+      },
+      "knockoutRules": {
+        "Name": "Knockout Rules",
+        "Hint": "Bashing to Incapacitated + KO intent triggers unconscious state with R39 recovery rules."
+      },
+      "mookRules": {
+        "Name": "Mook Rules",
+        "Hint": "Unnamed combatants are defeated at 4 health levels of damage. General Action Rolls available."
+      },
+      "drunkenStyleEnabled": {
+        "Name": "Drunken Style / Broken Rhythm School",
+        "Hint": "MA/Do 3+ with specialty: +2 own attack diff / +3 opponent defense diff when winning initiative."
+      },
+      "standoffEnabled": {
+        "Name": "Mexican Standoff",
+        "Hint": "GM can declare a standoff scene with escalating Willpower challenges."
+      },
+      "patchEmUpEnabled": {
+        "Name": "Patch 'Em Up",
+        "Hint": "Medicine 3+ can temporarily heal lethal damage. Long-term recovery time doubled per patch."
+      },
+      "hollywoodReality": {
+        "Name": "Hollywood Reality",
+        "Hint": "ST may rule normally vulgar Effects as coincidental when they fit cinematic tropes."
+      },
+      "advancedCountermagickEnabled": {
+        "Name": "Advanced Countermagick",
+        "Hint": "Enables Protective Countermagick, Anti-Magick, and Unweaving."
+      },
+      "magickDodgeEnabled": {
+        "Name": "Magick Dodge",
+        "Hint": "Mages with 2+ dots in Entropy/Forces/Life/Matter/Time can reflexively dodge explosions."
+      },
+      "spatialAwarenessEnabled": {
+        "Name": "Spatial Awareness",
+        "Hint": "Auto-detect flanking, cover, range, and elevation conditions from token positions."
+      },
+      "tokenFacingEnabled": {
+        "Name": "Token Facing",
+        "Hint": "Flanking and rear attack detection uses token rotation for facing."
+      },
+      "psychologicalAftermath": {
+        "Name": "Psychological Aftermath",
+        "Hint": "GM notification and optional Willpower roll when a character causes incapacitation or death."
+      }
     }
   },
-  
+
   "TYPES": {
     "Actor": {
       "Mortal": "Mortal",

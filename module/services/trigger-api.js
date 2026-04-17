@@ -132,7 +132,6 @@ export class TriggerAPI {
      * Get scope types - returns document types for backward compatibility
      */
     getScopeTypes() {
-        console.warn('TriggerAPI.getScopeTypes() is deprecated. Use getDocumentTypes() instead.');
         return this._registry.getDocumentTypes();
     }
     
@@ -140,7 +139,6 @@ export class TriggerAPI {
      * @deprecated Use getDocumentType() instead
      */
     getScopeType(typeId) {
-        console.warn('TriggerAPI.getScopeType() is deprecated. Use getDocumentType() instead.');
         return this._registry.getDocumentType(typeId);
     }
     

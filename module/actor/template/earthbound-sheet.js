@@ -172,7 +172,6 @@ export class EarthboundSheet extends DemonSheet {
     _onFormTypeChange(event) {
         // Since we removed the radio buttons, this is always custom form
         // The preset functionality can be re-enabled later if needed
-        console.log('Custom form mode active');
     }
     
     /**
@@ -693,15 +692,6 @@ export class EarthboundSheet extends DemonSheet {
             'Thralls',
             'Worship'
         ]);
-
-        // Debug logging to check what's happening
-        console.log('Earthbound tooltip check:', {
-            backgroundName: background?.name,
-            availableTo: background?.availableTo,
-            earthboundModification: background?.earthboundModification,
-            modification: background?.modification,
-            fullBackground: background
-        });
 
         const shouldAdd = background?.availableTo === 'earthbound' || earthboundOnlyNames.has(background?.name);
         if (!shouldAdd) return;

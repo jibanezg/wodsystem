@@ -187,7 +187,6 @@ export class EffectAutocomplete {
             this.currentEffects.add(effectData.name.toLowerCase());
         }
         
-        console.log(`WoD EffectAutocomplete | Loaded ${allEffects.size} effects into trie:`, Array.from(allEffects.keys()));
     }
     
     /**
@@ -300,7 +299,6 @@ export class EffectAutocomplete {
             }
         } catch (error) {
             // Ignore focus-related errors
-            console.warn('WoD EffectAutocomplete | Focus error in keydown handler:', error);
             return;
         }
         

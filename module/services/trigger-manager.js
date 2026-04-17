@@ -14,7 +14,6 @@ import { TriggerActionExecutor } from './trigger-action-executor.js';
  */
 export class TriggerManager {
     constructor() {
-        console.log('[TRIGGER] TriggerManager constructor starting...');
         try {
             // Token state tracking for movement detection
             this._tokenState = new Map(); // tokenUuid -> {x,y,width,height, sceneId, tiles:Set, regions:Set}
@@ -58,7 +57,6 @@ export class TriggerManager {
             this._actionExecutor = TriggerActionExecutor.getInstance();
             
             this.initialize();
-            console.log('[TRIGGER] TriggerManager initialized successfully');
         } catch (error) {
             console.error('[TRIGGER] TriggerManager initialization failed:', error);
         }
@@ -190,10 +188,8 @@ export class TriggerManager {
         // ==================== Region Entry/Exit Events (Foundry v12 native) ====================
         // These are far more reliable than manual bounds-based computation.
         Hooks.on('tokenEnterRegion', (arg0, arg1) => {
-            console.log(`[TRIGGER] tokenEnterRegion FIRED — canvas.ready=${canvas.ready}`);
             try {
                 if (!canvas.ready) {
-                    console.log(`[TRIGGER] tokenEnterRegion blocked (canvas not ready)`);
                     return;
                 }
                 let tokenRaw = arg0, regionRaw = arg1;
@@ -207,7 +203,6 @@ export class TriggerManager {
                 const dedupKey = `enter:${regionDoc.id}:${tokenDoc?.id}`;
                 const recent = this._recentRegionTransitions.get(dedupKey);
                 if (recent && (Date.now() - recent) < 500) {
-                    console.log(`[TRIGGER] tokenEnterRegion dedup — already fired by movement detection`);
                     return;
                 }
                 this._fireEvent('onEnter', regionDoc, {
@@ -234,7 +229,6 @@ export class TriggerManager {
                 const dedupKey = `exit:${regionDoc.id}:${tokenDoc?.id}`;
                 const recent = this._recentRegionTransitions.get(dedupKey);
                 if (recent && (Date.now() - recent) < 500) {
-                    console.log(`[TRIGGER] tokenExitRegion dedup — already fired by movement detection`);
                     return;
                 }
                 this._fireEvent('onExit', regionDoc, {
@@ -262,7 +256,6 @@ export class TriggerManager {
                 // Skip the snapshot; updateToken will see no pair and do a silent update.
                 if (!canvas.ready) return;
                 const snap = this._computeTokenState(tokenDoc);
-                console.log(`[WOD TRIGGER] preUpdateToken: "${tokenDoc.name}" moving to (${changes.x ?? tokenDoc.x}, ${changes.y ?? tokenDoc.y}) — regions in snapshot: [${Array.from(snap.regions).join(',')}]`);
                 this._preMoveSnapshot.set(tokenDoc.uuid, snap);
             } catch (error) {
                 console.error('WoD TriggerManager | Error in preUpdateToken:', error);
@@ -282,7 +275,6 @@ export class TriggerManager {
         // ==================== Canvas/Scene Events ====================
         Hooks.on('canvasReady', () => {
             try {
-                console.log(`[TRIGGER] canvasReady fired — canvas.ready=${canvas.ready}`);
                 this._primeInitialTokenState();
             }
             catch (error) { console.error('WoD TriggerManager | Error priming token state:', error); }
@@ -300,7 +292,6 @@ export class TriggerManager {
         for (const tokenDoc of canvas.scene.tokens) {
             const state = this._computeTokenState(tokenDoc);
             this._tokenState.set(tokenDoc.uuid, state);
-            console.log(`[TRIGGER] Token "${tokenDoc.name}" at (${tokenDoc.x},${tokenDoc.y}) is in regions: [${Array.from(state.regions).join(', ')}]`);
         }
     }
 
@@ -327,7 +318,6 @@ export class TriggerManager {
         };
         
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | _fireEvent: ${eventType} on ${documentType} ${sourceDoc.id || sourceDoc.name || 'unknown'}`);
         }
         
         // 1. Process triggers on the source document itself
@@ -365,7 +355,6 @@ export class TriggerManager {
      */
     async _processTriggers(doc, eventType, context) {
         const triggers = doc.getFlag('wodsystem', 'triggers') || [];
-        console.log(`[WOD TRIGGER] _processTriggers: doc="${doc?.name || doc?.id}" (${doc?.documentName}) event=${eventType} triggerCount=${triggers.length}`);
         if (!Array.isArray(triggers) || triggers.length === 0) return;
 
         for (const trigger of triggers) {
@@ -373,23 +362,19 @@ export class TriggerManager {
 
             // Step 1: Check event match
             const eventMatch = this._matchesEvent(trigger, eventType, context);
-            console.log(`[WOD TRIGGER] Trigger "${trigger.name}" eventMatch=${eventMatch} (scopeType=${trigger.trigger?.scope?.type} execEvent=${trigger.trigger?.execution?.event})`);
             if (!eventMatch) continue;
 
             // Step 2: Check target filter
             const targetMatch = this._matchesTargetFilter(trigger, context);
-            console.log(`[WOD TRIGGER] Trigger "${trigger.name}" targetMatch=${targetMatch} (filterType=${trigger.trigger?.targetFilter?.type} actor=${context.actor?.name})`);
             if (!targetMatch) continue;
 
             // Step 3: Evaluate conditions
             const conditions = trigger.trigger?.conditions || trigger.conditions || [];
             if (conditions.length > 0) {
                 const result = this._conditionEvaluator.evaluateConditions(conditions, context);
-                console.log(`[WOD TRIGGER] Trigger "${trigger.name}" conditionsPass=${result.passed}`);
                 if (!result.passed) continue;
             }
 
-            console.log(`[WOD TRIGGER] Trigger "${trigger.name}" executing...`);
             // Step 4: Execute
             await this._executeTrigger(trigger, context);
         }
@@ -510,7 +495,6 @@ export class TriggerManager {
                 const triggeringId = context.wall?.id || context.document?.id || context.token?.id || context.actor?.id || '';
                 if (!allowedIds.includes(triggeringId)) {
                     if (this._debugMode) {
-                        console.log(`WoD TriggerManager | Target filter ID mismatch: triggering="${triggeringId}" not in allowed=[${allowedIds.join(',')}]`);
                     }
                     return false;
                 }
@@ -588,7 +572,6 @@ export class TriggerManager {
         // would immediately re-consume the count we just reset.
         // The _resettingTriggers set is active for 500ms after setFlag so we can ignore it.
         if (this._resettingTriggers.has(trigger.id)) {
-            console.log(`[TRIGGER COUNT] "${trigger.name}" suppressed (reset in progress)`);
             return;
         }
 
@@ -601,20 +584,16 @@ export class TriggerManager {
                 const trackingKey = `${trigger.id}:${actorId}`;
                 const persistence = trigger.roll.executionPersistence || 'persistent';
                 const currentCount = await this._getExecutionCount(trackingKey, persistence, context);
-                console.log(`[TRIGGER COUNT] "${trigger.name}" key=${trackingKey} count=${currentCount}/${maxExec} persistence=${persistence}`);
                 if (currentCount >= maxExec) {
-                    console.log(`[TRIGGER COUNT] "${trigger.name}" maxExecutions reached (${currentCount}/${maxExec}) — skipping`);
                     return; // Skip entire trigger execution
                 }
                 await this._incrementExecutionCount(trackingKey, persistence, context, currentCount);
             }
 
             const rollActor = this._resolveRollActor(trigger.roll, context);
-            console.log(`[WOD TRIGGER] rollActor resolved: ${rollActor?.name || 'NULL'} (source=${trigger.roll.source || 'triggeringEntity'})`);
             if (rollActor) {
                 rollPassed = await this._executeRoll(rollActor, trigger.roll);
             } else {
-                console.warn(`[WOD TRIGGER] Roll skipped: no valid actor for source "${trigger.roll.source || 'triggeringEntity'}"`);
                 rollPassed = false;
             }
         }
@@ -641,7 +620,6 @@ export class TriggerManager {
      * @param {string|null} actorId - If provided, only reset for that actor. If null, reset for all actors.
      */
     async resetTriggerExecutions(triggerId, doc, actorId = null) {
-        console.log(`[TRIGGER RESET] Starting reset: triggerId=${triggerId} docId=${doc?.id} actorId=${actorId || 'ALL'}`);
         
         // Set runtime Map entries to 0 (NOT delete).
         // After reset, the runtime Map is the authoritative source for this session.
@@ -672,12 +650,10 @@ export class TriggerManager {
                 }
             }
         }
-        console.log(`[TRIGGER RESET] Runtime set to 0 for: [${clearedRuntime.join(', ')}]`);
 
         // Clear from persistent flags
         if (doc) {
             const counts = foundry.utils.duplicate(doc.getFlag('wodsystem', 'triggerExecutions') || {});
-            console.log(`[TRIGGER RESET] Current flags before reset:`, Object.keys(counts));
             let clearedFlags = [];
             if (actorId) {
                 const key = `${triggerId}:${actorId}`;
@@ -702,16 +678,11 @@ export class TriggerManager {
             await doc.setFlag('wodsystem', 'triggerExecutions', counts);
             setTimeout(() => {
                 this._resettingTriggers.delete(triggerId);
-                console.log(`[TRIGGER RESET] Suppression window ended for trigger ${triggerId}`);
             }, 500);
 
-            console.log(`[TRIGGER RESET] Cleared from flags: [${clearedFlags.join(', ')}]`);
-            console.log(`[TRIGGER RESET] Final flags after reset:`, Object.keys(counts));
         } else {
-            console.log(`[TRIGGER RESET] WARNING: No document provided to clear persistent flags`);
         }
 
-        console.log(`[TRIGGER RESET] Reset complete for trigger ${triggerId}`);
     }
 
     /**
@@ -724,7 +695,6 @@ export class TriggerManager {
     async _getExecutionCount(trackingKey, persistence, context) {
         if (persistence === 'session') {
             const count = this._executionCounts.get(trackingKey) || 0;
-            console.log(`[TRIGGER COUNT] read key=${trackingKey} count=${count} source=session-memory`);
             return count;
         }
 
@@ -735,19 +705,16 @@ export class TriggerManager {
         // On a fresh page load the runtime Map is empty, so we fall through to flags.
         const memCount = this._executionCounts.get(trackingKey);
         if (memCount !== undefined) {
-            console.log(`[TRIGGER COUNT] read key=${trackingKey} count=${memCount} source=session-memory`);
             return memCount;
         }
 
         // First access this session — load from flags
         const doc = context.triggerHost || context.document;
         if (!doc) {
-            console.log(`[TRIGGER COUNT] read key=${trackingKey} count=0 source=no-doc`);
             return 0;
         }
         const counts = doc.getFlag('wodsystem', 'triggerExecutions') || {};
         const count = counts[trackingKey] || 0;
-        console.log(`[TRIGGER COUNT] read key=${trackingKey} count=${count} source=flags docId=${doc.id}`);
         return count;
     }
 
@@ -768,10 +735,8 @@ export class TriggerManager {
                 const counts = foundry.utils.duplicate(doc.getFlag('wodsystem', 'triggerExecutions') || {});
                 counts[trackingKey] = newCount;
                 await doc.setFlag('wodsystem', 'triggerExecutions', counts);
-                console.log(`[TRIGGER COUNT] wrote key=${trackingKey} newCount=${newCount} to flags docId=${doc.id}`);
             }
         } else {
-            console.log(`[TRIGGER COUNT] wrote key=${trackingKey} newCount=${newCount} to session-memory`);
         }
     }
 
@@ -797,7 +762,6 @@ export class TriggerManager {
                 if (host?.actor) return host.actor;
                 // If host is not an actor (region, tile, etc.), fall back to triggering entity
                 if (this._debugMode) {
-                    console.log(`WoD TriggerManager | Roll source "triggerHost" is not an actor (${host?.documentName}), falling back to triggering entity`);
                 }
                 return context.actor || context.token?.actor || null;
             }
@@ -806,12 +770,10 @@ export class TriggerManager {
                 // A specific actor chosen by the GM
                 const actorId = rollConfig.specificActorId;
                 if (!actorId) {
-                    console.warn('WoD TriggerManager | Roll source "specificActor" but no actor ID configured');
                     return null;
                 }
                 const actor = game.actors?.get(actorId);
                 if (!actor) {
-                    console.warn(`WoD TriggerManager | Specific roll actor "${actorId}" not found`);
                     return null;
                 }
                 return actor;
@@ -883,7 +845,6 @@ export class TriggerManager {
         if (changes.x === undefined && changes.y === undefined) return;
 
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | Token movement: ${tokenDoc.name}`);
         }
 
         const tokenUuid = tokenDoc.uuid;
@@ -917,8 +878,8 @@ export class TriggerManager {
         const exitedTiles = this._setDiff(actualPrevState.tiles, nextState.tiles);
         
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | MOVEMENT: from (${actualPrevState.rect.x}, ${actualPrevState.rect.y}) to (${nextState.rect.x}, ${nextState.rect.y})`);
-            console.log(`WoD TriggerManager | TILES: entered=[${Array.from(enteredTiles).join(', ')}] exited=[${Array.from(exitedTiles).join(', ')}]`);
+;
+;
         }
 
         for (const tileId of enteredTiles) {
@@ -944,7 +905,7 @@ export class TriggerManager {
         const enteredRegions = this._setDiff(nextState.regions, snapshot.regions);
         const exitedRegions = this._setDiff(snapshot.regions, nextState.regions);
 
-        console.log(`[WOD TRIGGER] REGIONS: entered=[${Array.from(enteredRegions).join(', ')}] exited=[${Array.from(exitedRegions).join(', ')}] (snapshot=${Array.from(snapshot.regions)} → next=${Array.from(nextState.regions)})`);
+;
 
         for (const regionId of enteredRegions) {
             const regionDoc = canvas.scene.regions?.get(regionId);
@@ -966,7 +927,7 @@ export class TriggerManager {
             const effects = tokenDoc.actor.effects;
             if (effects.size > 0) {
                 if (this._debugMode) {
-                    console.log(`WoD TriggerManager | Token has ${effects.size} effects, checking nearby tiles`);
+;
                 }
                 
                 // Get all tiles the token is currently on/near
@@ -979,7 +940,7 @@ export class TriggerManager {
                         const tileDoc = canvas.scene.tiles.get(tileId);
                         if (tileDoc) {
                             if (this._debugMode) {
-                                console.log(`WoD TriggerManager | Checking onEffect trigger for tile ${tileId} with effect ${effect.name}`);
+;
                             }
                             this._fireEvent('onEffect', tileDoc, { token: tokenDoc, actor: tokenDoc?.actor, effect });
                         }
@@ -990,7 +951,7 @@ export class TriggerManager {
         
         // Check proximity-based triggers
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | Checking proximity triggers for token ${tokenDoc.name}`);
+;
         }
         this._checkProximityTriggers(tokenDoc);
 
@@ -1006,7 +967,7 @@ export class TriggerManager {
         if (!canvas?.scene) return;
         
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | _checkProximityTriggers called for token ${tokenDoc.name}`);
+;
         }
         
         const tokenRect = this._getTokenRect(tokenDoc);
@@ -1026,22 +987,11 @@ export class TriggerManager {
             
             tilesWithTriggers++;
             if (this._debugMode) {
-                console.log(`WoD TriggerManager | Found ${triggers.length} triggers on tile ${tile.id}`);
+;
             }
             
             for (const trigger of triggers) {
                 if (!trigger || trigger.enabled === false) continue;
-                
-                if (this._debugMode) {
-                    console.log(`WoD TriggerManager | Checking trigger:`, {
-                        id: trigger.id,
-                        name: trigger.name,
-                        enabled: trigger.enabled,
-                        scopeType: trigger.trigger?.scope?.type,
-                        executionMode: trigger.trigger?.execution?.mode,
-                        conditions: trigger.trigger?.conditions
-                    });
-                }
                 
                 // Check if this is a proximity scope trigger
                 const scopeType = trigger.trigger?.scope?.type;
@@ -1059,24 +1009,7 @@ export class TriggerManager {
                 const isWithinProximity = proximityResult.isWithin;
                 const actualDistance = proximityResult.distance;
                 
-                if (this._debugMode) {
-                    console.log(`WoD TriggerManager | Proximity check:`, {
-                        tokenId: trigger.id,
-                        triggerName: trigger.name,
-                        tokenCenter,
-                        tilePosition: { x: tile.x, y: tile.y },
-                        distance,
-                        unit,
-                        shape,
-                        actualDistance,
-                        isWithinProximity
-                    });
-                }
-                
                 if (isWithinProximity) {
-                    if (this._debugMode) {
-                        console.log(`WoD TriggerManager | Token within proximity of tile ${tile.id} at distance ${actualDistance} ${unit}`);
-                    }
                     
                     // Get execution mode to determine how to handle the trigger
                     const execution = trigger.trigger?.execution || {};
@@ -1164,7 +1097,7 @@ export class TriggerManager {
                     
                     if (isWithinProximity) {
                         if (this._debugMode) {
-                            console.log(`WoD TriggerManager | Token within proximity of region ${region.id}`);
+;
                         }
                         
                         // Get execution mode to determine how to handle the trigger
@@ -1183,7 +1116,7 @@ export class TriggerManager {
         }
         
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | Proximity check complete: ${totalTilesChecked} tiles checked, ${tilesWithTriggers} with triggers`);
+;
         }
     }
     
@@ -1608,7 +1541,7 @@ export class TriggerManager {
             
             if (matchingActors.length === 0) {
                 if (this._debugMode) {
-                    console.log(`WoD TriggerManager | Trigger "${trigger.name}" match=all: no matching actors in scene, returning false`);
+;
                 }
                 return false; // Require at least 1 matching target
             }
@@ -1626,7 +1559,7 @@ export class TriggerManager {
                     const result = this._conditionEvaluator.evaluateConditions(conditions, actorContext);
                     if (!result.passed) {
                         if (this._debugMode) {
-                            console.log(`WoD TriggerManager | Trigger "${trigger.name}" match=all: actor "${actor.name}" (${actor.type}) FAILED conditions`);
+;
                         }
                         return false;
                     }
@@ -1634,7 +1567,7 @@ export class TriggerManager {
             }
             
             if (this._debugMode) {
-                console.log(`WoD TriggerManager | Trigger "${trigger.name}" match=all: ALL ${matchingActors.length} actors passed conditions`);
+;
             }
             return true;
         } else {
@@ -1696,7 +1629,7 @@ export class TriggerManager {
                 const triggerHostId = context.triggerHost?.id;
                 const triggeringId = context.document?.id || context.token?.id || context.actor?.id || '';
                 if (this._debugMode) {
-                    console.log(`WoD TriggerManager | Self target check: host=${triggerHostId}, triggering=${triggeringId}, match=${triggerHostId === triggeringId}`);
+;
                 }
                 return triggerHostId === triggeringId;
             }
@@ -1811,7 +1744,7 @@ export class TriggerManager {
     async _executeRoll(actor, rollConfig) {
         if (!actor) return false;
 
-        console.log(`[WOD TRIGGER] _executeRoll: actor=${actor.name} type=${rollConfig.type} attr=${rollConfig.attribute} ability=${rollConfig.ability} poolName=${rollConfig.poolName}`);
+;
 
         const difficulty = Number(rollConfig.difficulty ?? 6);
         const successThreshold = Number(rollConfig.successThreshold ?? 1);
@@ -1825,7 +1758,7 @@ export class TriggerManager {
             const ability = rollConfig.ability;
 
             if (!attribute || !ability) {
-                console.warn(`[WOD TRIGGER] _executeRoll: missing attribute="${attribute}" or ability="${ability}"`);
+;
                 ui.notifications?.warn('WoD TriggerManager | Roll missing attribute or ability');
                 return false;
             }
@@ -1839,7 +1772,7 @@ export class TriggerManager {
         } else if (rollConfig.type === 'single') {
             const poolNameConfig = rollConfig.poolName || '';
             if (!poolNameConfig) {
-                console.warn(`[WOD TRIGGER] _executeRoll: single roll missing poolName`);
+;
                 ui.notifications?.warn('WoD TriggerManager | Single roll missing pool name');
                 return false;
             }
@@ -1867,14 +1800,14 @@ export class TriggerManager {
 
             traits = [{ name: poolNameConfig, value: poolSize, type: 'pool', category: 'pool' }];
         } else {
-            console.warn(`[WOD TRIGGER] _executeRoll: unknown type="${rollConfig.type}"`);
+;
             ui.notifications?.warn(`WoD TriggerManager | Unknown roll type: ${rollConfig.type}`);
             return false;
         }
 
-        console.log(`[WOD TRIGGER] _executeRoll: poolSize=${poolSize} poolName="${poolName}"`);
+;
         if (poolSize <= 0) {
-            console.warn(`[WOD TRIGGER] _executeRoll: poolSize is 0 for "${poolName}", skipping roll`);
+;
             ui.notifications?.warn(`WoD TriggerManager | Pool size is 0 for ${poolName}`);
             return false;
         }
@@ -1938,7 +1871,7 @@ export class TriggerManager {
         if (!Array.isArray(sceneTriggers) || sceneTriggers.length === 0) return;
         
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | Checking ${sceneTriggers.length} scene triggers for event: ${eventType}`);
+;
         }
         
         const fullContext = {
@@ -1984,7 +1917,7 @@ export class TriggerManager {
             }
             
             if (this._debugMode) {
-                console.log(`WoD TriggerManager | Executing scene trigger "${trigger.name}"`);
+;
             }
             
             // Step 4: Execute (reuse unified method)
@@ -2044,7 +1977,7 @@ export class TriggerManager {
             case 'onAnyDoorStateChanged':
                 // Actor-based filter on door events — no actors involved, skip
                 if (this._debugMode) {
-                    console.log(`WoD TriggerManager | Scene trigger "${trigger.name}" has actor filter "${filterType}" but event "${eventType}" has no actors, skipping`);
+;
                 }
                 return false;
                 
@@ -2066,7 +1999,7 @@ export class TriggerManager {
         
         if (relevantActors.length === 0) {
             if (this._debugMode) {
-                console.log(`WoD TriggerManager | Scene trigger "${trigger.name}" has filter "${filterType}" but no relevant actors for event "${eventType}", skipping`);
+;
             }
             return false;
         }
@@ -2079,7 +2012,7 @@ export class TriggerManager {
         }
         
         if (this._debugMode) {
-            console.log(`WoD TriggerManager | Scene trigger "${trigger.name}" filter "${filterType}" does not match any relevant actors for "${eventType}", skipping`);
+;
         }
         return false;
     }
@@ -2155,13 +2088,13 @@ export class TriggerManager {
      * Call this if triggers are interfering with normal Foundry operations
      */
     emergencyClearAllTriggers() {
-        console.warn('WoD TriggerManager | EMERGENCY: Clearing all active triggers');
+;
         
         // Clear all intervals
         if (this._activeIntervals) {
             for (const [id, interval] of this._activeIntervals) {
                 clearInterval(interval);
-                console.log(`WoD TriggerManager | Cleared interval: ${id}`);
+;
             }
             this._activeIntervals.clear();
         }
@@ -2170,12 +2103,12 @@ export class TriggerManager {
         if (this._activeTimers) {
             for (const [id, timer] of this._activeTimers) {
                 clearTimeout(timer);
-                console.log(`WoD TriggerManager | Cleared timer: ${id}`);
+;
             }
             this._activeTimers.clear();
         }
         
-        console.log('WoD TriggerManager | Emergency clear completed');
+;
     }
 
     }

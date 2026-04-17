@@ -1142,7 +1142,7 @@
 }
 
 .wod.sheet.actor.mortal button,
-.wod.sheet.actor.Mortal button {
+.wod.sheet.actor.mortal button {
     padding: 3px 8px;
     background: var(--wod-primary, #2D5016);
     color: white;
@@ -1157,7 +1157,7 @@
 }
 
 .wod.sheet.actor.mortal button:hover,
-.wod.sheet.actor.Mortal button:hover {
+.wod.sheet.actor.mortal button:hover {
     background: #a00000;
 }
 

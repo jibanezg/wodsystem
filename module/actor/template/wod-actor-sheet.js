@@ -57,7 +57,6 @@ export class WodActorSheet extends ActorSheet {
         
         // SAFEGUARD: Ensure biography.image is always a string (prevents [object Object] error)
         if (context.actor?.system?.biography?.image && typeof context.actor.system.biography.image !== 'string') {
-            console.warn(`Biography image was not a string (was ${typeof context.actor.system.biography.image}), clearing it`);
             context.actor.system.biography.image = "";
         }
         
@@ -1069,12 +1068,10 @@ export class WodActorSheet extends ActorSheet {
         
         // Update active tokens on the current canvas
         const activeTokens = this.actor.getActiveTokens();
-        console.log(`WoD | _syncBiographyImageToToken - found ${activeTokens.length} active tokens for ${this.actor.name}`);
         
         for (const token of activeTokens) {
             try {
                 const tokenDoc = token.document || token;
-                console.log(`WoD | Updating token ${tokenDoc.id} texture to: ${textureSrc}`);
                 await tokenDoc.update({ 'texture.src': textureSrc });
             } catch (error) {
                 console.error('WoD | Error updating token image:', error);
@@ -1087,7 +1084,6 @@ export class WodActorSheet extends ActorSheet {
             for (const tokenDoc of sceneTokens) {
                 if (activeTokens.some(t => (t.document || t).id === tokenDoc.id)) continue;
                 try {
-                    console.log(`WoD | Updating scene token ${tokenDoc.id} (fallback) texture to: ${textureSrc}`);
                     await tokenDoc.update({ 'texture.src': textureSrc });
                 } catch (error) {
                     console.error('WoD | Error updating scene token image:', error);
@@ -1193,7 +1189,6 @@ export class WodActorSheet extends ActorSheet {
         
         // Defensive: ensure it's an array (Foundry form processing can convert to object)
         if (!Array.isArray(merits)) {
-            console.warn("Merits was not an array, converting:", merits);
             merits = [];
         }
         
@@ -1211,7 +1206,6 @@ export class WodActorSheet extends ActorSheet {
         
         // Defensive: ensure it's an array
         if (!Array.isArray(merits)) {
-            console.warn("Merits was not an array during delete, resetting");
             merits = [];
         } else {
             merits.splice(index, 1);
@@ -1229,7 +1223,6 @@ export class WodActorSheet extends ActorSheet {
         
         // Defensive: ensure it's an array (Foundry form processing can convert to object)
         if (!Array.isArray(flaws)) {
-            console.warn("Flaws was not an array, converting:", flaws);
             flaws = [];
         }
         
@@ -1247,7 +1240,6 @@ export class WodActorSheet extends ActorSheet {
         
         // Defensive: ensure it's an array
         if (!Array.isArray(flaws)) {
-            console.warn("Flaws was not an array during delete, resetting");
             flaws = [];
         } else {
             flaws.splice(index, 1);
@@ -1268,7 +1260,6 @@ export class WodActorSheet extends ActorSheet {
         
         let merits = foundry.utils.duplicate(this.actor.system.miscellaneous.merits);
         if (!Array.isArray(merits)) {
-            console.warn("Merits was not an array, resetting");
             merits = [];
         }
         
@@ -1341,7 +1332,6 @@ export class WodActorSheet extends ActorSheet {
         
         let flaws = foundry.utils.duplicate(this.actor.system.miscellaneous.flaws);
         if (!Array.isArray(flaws)) {
-            console.warn("Flaws was not an array, resetting");
             flaws = [];
         }
         
@@ -1844,28 +1834,18 @@ export class WodActorSheet extends ActorSheet {
         event.stopPropagation();
         
         const sphereId = $(event.currentTarget).data('sphere-id');
-        console.log("📊 [Sphere Table] Button clicked", { sphereId });
-        
         const service = game.wod?.referenceDataService;
-        
+
         if (!service) {
-            console.warn("📊 [Sphere Table] Reference data service not available");
             ui.notifications.warn("Reference data service not available");
             return;
         }
         
         const sphere = service.getSphereById(sphereId);
-        console.log("📊 [Sphere Table] Sphere found", { 
-            sphereId, 
-            sphereName: sphere?.name, 
-            hasSpecialTable: !!sphere?.specialTable 
-        });
-        
+
         if (sphere && sphere.specialTable) {
-            console.log("📊 [Sphere Table] Showing tooltip");
             this._showSphereTableTooltip(event, sphere);
         } else {
-            console.warn("📊 [Sphere Table] Sphere not found or has no special table", { sphereId, sphere });
             ui.notifications.warn(`Sphere '${sphereId}' not found or has no special table`);
         }
     }
@@ -2689,7 +2669,6 @@ export class WodActorSheet extends ActorSheet {
         
         // Defensive: ensure it's an array
         if (!Array.isArray(abilities)) {
-            console.warn("Secondary abilities was not an array, resetting");
             abilities = [];
         }
         
@@ -2709,7 +2688,6 @@ export class WodActorSheet extends ActorSheet {
         
         // Defensive: ensure it's an array
         if (!Array.isArray(abilities)) {
-            console.warn("Secondary abilities was not an array during delete, resetting");
             abilities = [];
         } else {
             abilities.splice(index, 1);
@@ -2730,7 +2708,6 @@ export class WodActorSheet extends ActorSheet {
         
         let abilities = foundry.utils.duplicate(this.actor.system.secondaryAbilities[category]);
         if (!Array.isArray(abilities)) {
-            console.warn("Secondary abilities was not an array, resetting");
             abilities = [];
         }
         
@@ -2888,7 +2865,6 @@ export class WodActorSheet extends ActorSheet {
     async _updateMerit(index, value) {
         let merits = foundry.utils.duplicate(this.actor.system.miscellaneous.merits);
         if (!Array.isArray(merits)) {
-            console.warn("Merits was not an array, resetting");
             merits = [];
         }
         
@@ -2917,7 +2893,6 @@ export class WodActorSheet extends ActorSheet {
     async _updateFlaw(index, value) {
         let flaws = foundry.utils.duplicate(this.actor.system.miscellaneous.flaws);
         if (!Array.isArray(flaws)) {
-            console.warn("Flaws was not an array, resetting");
             flaws = [];
         }
         
@@ -3100,7 +3075,6 @@ export class WodActorSheet extends ActorSheet {
         const hasParadox = paradoxIndices.includes(index);
         const hasOverlap = hasQuintessence && hasParadox;
         
-        console.log(`Click box ${index}:`, { quintessenceCount, totalParadox, hasQuintessence, hasParadox, hasOverlap, lastAddedType });
         
         // Check if wheel is completely full
         const wheelIsFull = (quintessenceCount + totalParadox) === 20;
@@ -3661,7 +3635,6 @@ export class WodActorSheet extends ActorSheet {
     async _updateSecondaryAbility(category, index, value) {
         let abilities = foundry.utils.duplicate(this.actor.system.secondaryAbilities[category] || []);
         if (!Array.isArray(abilities)) {
-            console.warn("Secondary abilities was not an array, resetting");
             abilities = [];
         }
         
@@ -4341,7 +4314,6 @@ export class WodActorSheet extends ActorSheet {
             const newTemplateData = {};
             const formElements = modal.find('.bg-modal-form input, .bg-modal-form textarea, .bg-modal-form select');
             
-            console.log("WoD | Found", formElements.length, "form elements");
             
             formElements.each((i, element) => {
                 const name = element.name;
@@ -4359,7 +4331,6 @@ export class WodActorSheet extends ActorSheet {
                     fieldPath = name.substring(name.indexOf('templateData.') + 'templateData.'.length);
                 }
                 
-                console.log(`WoD | Extracting field: ${fieldPath} = "${value}"`);
                 
                 // Handle nested paths (e.g., npcs.0.name)
                 const pathParts = fieldPath.split('.');
@@ -4382,9 +4353,6 @@ export class WodActorSheet extends ActorSheet {
                 const lastPart = pathParts[pathParts.length - 1];
                 current[lastPart] = value;
             });
-            
-            const isWonder = selectedBg.name === "Wonder" || selectedBg.name === "Wonder (Device/ Fetish/ Talisman, etc.)";
-            console.log(`WoD | New ${isWonder ? 'Wonder' : 'Device'} data being saved:`, JSON.stringify(newTemplateData, null, 2));
             
             const newExpanded = {
                 backgroundName: selectedBg.name,
@@ -5409,7 +5377,6 @@ export class WodActorSheet extends ActorSheet {
     _createQuickRollsTrigger() {
         const windowApp = this.element.closest('.window-app')[0];
         if (!windowApp) {
-            console.warn('WoD | Could not create Quick Rolls trigger: window-app not found');
             return;
         }
         

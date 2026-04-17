@@ -25,10 +25,13 @@ yarn-error.log*
 *.tmp
 *.temp
 
-# Copyrighted content and extraction tools (local use only)
-# - datasource: Source .md files and extracted JSON data (will be moved to private repo)
+# Copyrighted content and extraction tools (local use only — ADR-018)
+# - datasource: M20/D20 source text and structured JSON (copyrighted)
 # - scripts/extraction: Python data extraction scripts
-# - docs: Documentation and extraction reports
+# - docs: BMAD stories, ADRs, rules reference tables (contain M20 data)
+# - packs/*.db: Compiled compendium packs (contain copyrighted data when built)
 datasource/
 scripts/extraction/
-docs/ 
+docs/
+packs/*.db
+!packs/.gitkeep

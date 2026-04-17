@@ -1,0 +1,29 @@
+{{!-- WodDefenseDialog — Defense Declaration (STORY-041) --}}
+<div class="wod-defense-dialog">
+  <div class="attack-narrative">
+    <p>{{dialogData.attackDescription}}…</p>
+    <small class="anti-metagaming-note">Details hidden — declare your defense instinctively.</small>
+  </div>
+
+  <div class="defense-options">
+    {{#each dialogData.defenseOptions}}
+    <button class="defense-option-btn"
+            data-defense-id="{{id}}"
+            {{#unless eligible}}disabled{{/unless}}>
+      <span class="defense-label">{{label}}</span>
+      <span class="defense-pool">Pool: {{pool}}</span>
+      <span class="defense-key" title="Keyboard: {{shortcut}}">[{{shortcut}}]</span>
+    </button>
+    {{/each}}
+
+    <button class="defense-option-btn no-defense" data-defense-id="null">
+      <span class="defense-label">No Defense</span>
+      <span class="defense-key">[N]</span>
+    </button>
+  </div>
+
+  <div class="defense-footer">
+    <span class="defender-name">{{dialogData.targetName}}</span>
+    <span class="defense-timer" data-timeout="{{dialogData.timeout}}">{{dialogData.timeout}}s</span>
+  </div>
+</div>

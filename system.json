@@ -39,7 +39,8 @@
         "styles/themes/equipment-effects-dialog.css",
         "styles/themes/minimap.css",
         "styles/themes/status-effect-manager.css",
-        "styles/themes/trigger-config.css"
+        "styles/themes/trigger-config.css",
+        "styles/combat-tracker.css"
     ],
   "languages": [
     {

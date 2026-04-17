@@ -1,0 +1,23 @@
+{{!-- WodManeuverPickerDialog — Maneuver Picker (STORY-038) --}}
+<div class="wod-maneuver-picker">
+  <div class="picker-header">
+    <span>Select a maneuver for <strong>{{actorName}}</strong></span>
+    <small class="picker-hint">Click to confirm · 1–9 to select by number · Enter for last used</small>
+  </div>
+
+  <div class="maneuver-rows">
+    {{#each rows}}
+    <div class="maneuver-row {{#if isFavorite}}favorite{{/if}} {{#if isLastUsed}}last-used{{/if}}"
+         data-maneuver-id="{{id}}"
+         data-index="{{index}}"
+         title="{{description}}">
+      <span class="maneuver-index">{{index}}</span>
+      <span class="maneuver-label">{{#if isFavorite}}★ {{/if}}{{label}}</span>
+      <span class="maneuver-pool">Pool: {{pool}}</span>
+      <span class="maneuver-diff">Diff: {{difficulty}}</span>
+      <span class="maneuver-damage">Dmg: {{damagePool}}{{damageType}}</span>
+      {{#if twoAction}}<span class="two-action-badge">2-action</span>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+</div>

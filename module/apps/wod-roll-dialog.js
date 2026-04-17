@@ -9,7 +9,7 @@ import { i18n } from '../helpers/i18n.js';
 export class WodRollDialog extends Application {
     constructor(actor, poolData, options = {}) {
         // Add creature type class before calling super
-        const creatureType = actor?.type || 'mortal';
+        const creatureType = (actor?.type || 'mortal').toLowerCase();
         if (!options.classes) {
             options.classes = [];
         }

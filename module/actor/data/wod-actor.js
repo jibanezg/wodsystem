@@ -450,7 +450,6 @@ export class WodActor extends Actor {
                 if (this.system.abilities[category][abilityName] === undefined) {
                     this.system.abilities[category][abilityName] = 0;
                     hasChanges = true;
-                    console.log(`WoD System | Added missing ability "${abilityName}" to ${category}`);
                 }
             }
         }
@@ -522,7 +521,6 @@ export class WodActor extends Actor {
         
         // If merits is not an array (corrupted by form processing), try to convert it back
         if (!Array.isArray(this.system.miscellaneous.merits)) {
-            console.warn("Merits was not an array, attempting to recover data");
             const meritsObj = this.system.miscellaneous.merits;
             if (meritsObj && typeof meritsObj === 'object') {
                 // Convert object back to array format: {0: {name: "X", value: 1}} -> [{name: "X", value: 1}]
@@ -535,7 +533,6 @@ export class WodActor extends Actor {
         
         // If flaws is not an array (corrupted by form processing), try to convert it back
         if (!Array.isArray(this.system.miscellaneous.flaws)) {
-            console.warn("Flaws was not an array, attempting to recover data");
             const flawsObj = this.system.miscellaneous.flaws;
             if (flawsObj && typeof flawsObj === 'object') {
                 // Convert object back to array format: {0: {name: "X", value: 1}} -> [{name: "X", value: 1}]
@@ -558,7 +555,6 @@ export class WodActor extends Actor {
             
             // If not an array (corrupted by form processing), convert it back
             if (!Array.isArray(abilities)) {
-                console.warn(`Secondary ${category} was not an array, attempting to recover data`);
                 if (abilities && typeof abilities === 'object') {
                     // Convert object back to array format
                     this.system.secondaryAbilities[category] = Object.values(abilities).filter(a => a && a.name);
@@ -591,7 +587,6 @@ export class WodActor extends Actor {
         
         // Ensure image is always a string (prevents [object Object] error in templates)
         if (this.system.biography.image && typeof this.system.biography.image !== 'string') {
-            console.warn(`Biography image was not a string (was ${typeof this.system.biography.image}), clearing it`);
             this.system.biography.image = "";
         }
         
@@ -1273,7 +1268,6 @@ export class WodActor extends Actor {
         // But we'll verify and correct if needed
         const expectedTotal = d10Result + initiativeValue;
         if (roll.total !== expectedTotal) {
-            console.warn(`Initiative roll total mismatch: roll.total=${roll.total}, expected=${expectedTotal}. Using expected total.`);
             roll._total = expectedTotal;
         }
         
@@ -1304,11 +1298,8 @@ export class WodActor extends Actor {
             </div>`
         });
         
-        // If in combat, update combatant
-        const combatant = game.combat?.combatants.find(c => c.actorId === this.id);
-        if (combatant) {
-            await game.combat.setInitiative(combatant.id, roll.total);
-        }
+        // Initiative is now handled by WodCombatant._getInitiativeFormula()
+        // Foundry sets combatant.initiative from the roll result automatically
         
         return roll;
     }
@@ -1623,7 +1614,6 @@ export class WodActor extends Actor {
 
     /** @override */
     async _onCreate(data, options, user) {
-        console.log("🔵 WOD | _onCreate called for:", this.name, "| isCreated:", this.system.isCreated);
         // Create a duplicate of the actor data
         const actorData = foundry.utils.duplicate(this);
         
@@ -1634,12 +1624,9 @@ export class WodActor extends Actor {
             // Note: isCreated flag is now managed by the Character Creation Wizard
             // Don't auto-set it to true here - let the wizard do it when character is finalized
             // await this.update({ "system.isCreated": true });
-            console.log("🟢 WOD | Traits created, isCreated NOT changed");
         } else {
-            console.log("🟡 WOD | Actor already created, skipping trait creation");
         }
         
         await super._onCreate(data, options, user);
-        console.log("✅ WOD | _onCreate complete | Final isCreated:", this.system.isCreated);
     }
 } 

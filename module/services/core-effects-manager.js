@@ -9,6 +9,24 @@ export class CoreEffectsManager {
         this._initializeCoreEffects();
     }
 
+    /**
+     * Derive legacy behavioral flags from behavioral changes[] entries.
+     * Maps system.behaviors.* keys to their corresponding wodsystem flags
+     * for backward compatibility with ActionValidator.
+     * @param {Array} changes - The effect's changes array
+     * @returns {Object} Derived flags (e.g., { blocksActions: true })
+     */
+    static _deriveBehavioralFlags(changes) {
+        if (!changes || !Array.isArray(changes)) return {};
+        const flags = {};
+        for (const change of changes) {
+            if (!change.key || !change.key.startsWith('system.behaviors.')) continue;
+            const behaviorName = change.key.replace('system.behaviors.', '');
+            flags[behaviorName] = change.value;
+        }
+        return flags;
+    }
+
     async enableCoreEffect(actor, effectId, sourceId = 'manual', data = null, priority = 50) {
         if (!actor || !effectId) return;
         const sources = this._getCoreEffectSources(actor);
@@ -115,8 +133,29 @@ export class CoreEffectsManager {
     async checkAndApplyCoreEffects(actor) {
         if (!actor) return;
 
-        for (const [effectId, effectConfig] of this.coreEffects) {
+        // Load effect configs from StatusEffectManager (the source of truth for all 30 effects)
+        // The internal this.coreEffects map is empty — all effects come from status-effects.json
+        const sources = this._getCoreEffectSources(actor);
+        const effectIds = Object.keys(sources);
+
+        for (const effectId of effectIds) {
+            // Get effect config: try StatusEffectManager first, then internal map
+            let effectConfig = game.wod?.statusEffectManager?.getEffectTemplate(effectId)
+                ?? this.coreEffects.get(effectId);
+            if (!effectConfig) {
+                const msg = `Template not found for "${effectId}" — templates loaded: ${game.wod?.statusEffectManager?.effectTemplates?.size ?? 0}`;
+                console.warn(`CoreEffectsManager | ${msg}`);
+                game.wod?.trace?.log?.("error", "effect-template-missing", { effectId, templatesLoaded: game.wod?.statusEffectManager?.effectTemplates?.size ?? 0 });
+                continue;
+            }
             await this._checkAndApplyEffect(actor, effectId, effectConfig);
+        }
+
+        // Also check condition-based effects (wounded) from internal map
+        for (const [effectId, effectConfig] of this.coreEffects) {
+            if (!effectIds.includes(effectId)) {
+                await this._checkAndApplyEffect(actor, effectId, effectConfig);
+            }
         }
     }
 
@@ -218,8 +257,13 @@ export class CoreEffectsManager {
         const existingEffects = actor.effects.filter(e => e.getFlag('wodsystem', 'coreEffectId') === effectId);
         const hasEffect = existingEffects.length > 0;
 
+        game.wod?.trace?.log?.("effect", "core-effect-check", {
+            effectId, actorName: actor.name, shouldHave: shouldHaveEffect, hasEffect,
+            conditionResult: conditionResult ? { penalty: conditionResult.penalty, level: conditionResult.level } : null,
+        });
+
         if (shouldHaveEffect && !hasEffect) {
-            // Apply the effect with dynamic penalty
+            game.wod?.trace?.log?.("effect", "core-effect-applying", { effectId, actorName: actor.name });
             await this._applyCoreEffect(actor, effectConfig, conditionResult);
         } else if (!shouldHaveEffect && hasEffect) {
             // Remove the effect
@@ -248,14 +292,24 @@ export class CoreEffectsManager {
         // First, remove any existing instances of this core effect to prevent duplicates
         await this._removeCoreEffect(actor, effectConfig.id);
         
-        // Create dynamic changes based on condition result
-        const dynamicChanges = effectConfig.changes.map(change => ({
-            ...change,
-            value: conditionResult.penalty // Use the actual penalty from health
-        }));
+        // Create changes — only override value for numeric pool/difficulty modifiers (wounded penalty)
+        // Behavioral flags (system.behaviors.*) keep their original boolean values
+        const dynamicChanges = (effectConfig.changes ?? []).map(change => {
+            if (change.key?.startsWith("system.behaviors.")) {
+                return { ...change }; // Keep original boolean value
+            }
+            // For numeric modifiers, use conditionResult.penalty if available (wound-style dynamic value)
+            if (conditionResult.penalty !== undefined && change.key?.startsWith("system.modifiers.")) {
+                return { ...change, value: conditionResult.penalty };
+            }
+            return { ...change }; // Keep original value for everything else
+        });
 
+        // Only add level suffix if it's meaningful (not just the effect name repeated)
+        const levelSuffix = conditionResult.level && conditionResult.level !== effectConfig.name
+            ? ` (${conditionResult.level})` : "";
         const effectData = {
-            name: `${effectConfig.name} (${conditionResult.level})`,
+            name: `${effectConfig.name}${levelSuffix}`,
             img: effectConfig.icon,
             changes: dynamicChanges,
             flags: {
@@ -264,7 +318,14 @@ export class CoreEffectsManager {
                     ...effectConfig.flags.wodsystem,
                     coreEffectId: effectConfig.id,
                     currentPenalty: conditionResult.penalty,
-                    currentLevel: conditionResult.level
+                    currentLevel: conditionResult.level,
+                    role: effectConfig.role || 'modifier',
+                    gatesManeuvers: effectConfig.gatesManeuvers || [],
+                    restrictsToGated: effectConfig.restrictsToGated || false,
+                    linkedEffect: effectConfig.linkedEffect ?? null,
+                    consumeOn: effectConfig.consumeOn ?? null,
+                    tickEffect: effectConfig.tickEffect || null,
+                    ...CoreEffectsManager._deriveBehavioralFlags(effectConfig.changes)
                 }
             },
             origin: actor.uuid,
@@ -314,7 +375,11 @@ export class CoreEffectsManager {
                 wodsystem: {
                     ...existingEffect.flags.wodsystem,
                     currentPenalty: conditionResult.penalty,
-                    currentLevel: conditionResult.level
+                    currentLevel: conditionResult.level,
+                    role: effectConfig.role || existingEffect.getFlag('wodsystem', 'role') || 'modifier',
+                    gatesManeuvers: effectConfig.gatesManeuvers || existingEffect.getFlag('wodsystem', 'gatesManeuvers') || [],
+                    consumeOn: effectConfig.consumeOn ?? existingEffect.getFlag('wodsystem', 'consumeOn') ?? null,
+                    tickEffect: effectConfig.tickEffect || existingEffect.getFlag('wodsystem', 'tickEffect') || null
                 }
             }
         };

@@ -227,36 +227,6 @@ export function registerWodTriggerTabs() {
         }, 0);
     }
 
-    // Additional wall configuration hooks for different Foundry versions - DISABLED
-    // Hooks.on('renderWallSheet', async (app, html) => {
-    //     console.log('WoD Trigger Tabs | WallSheet render hook triggered for:', app.constructor.name);
-    //     _handleRenderHook(app, html, 'WallSheet');
-    // });
-
-    // Hooks.on('renderDoorConfig', async (app, html) => {
-    //     console.log('WoD Trigger Tabs | DoorConfig render hook triggered for:', app.constructor.name);
-    //     _handleRenderHook(app, html, 'DoorConfig');
-    // });
-
-    // Hooks.on('renderDoorSheet', async (app, html) => {
-    //     console.log('WoD Trigger Tabs | DoorSheet render hook triggered for:', app.constructor.name);
-    //     _handleRenderHook(app, html, 'DoorSheet');
-    // });
-
-    // Generic hook to catch any wall/door related configuration dialogs - DISABLED
-    // Hooks.on('renderApplication', async (app, html) => {
-    //     // Check if this might be a wall/door configuration dialog
-    //     const appName = app.constructor.name;
-    //     const appTitle = app.options?.title || '';
-    //     const appClasses = app.options?.classes || [];
-        
-    //     if (appName.includes('Wall') || appName.includes('Door') || 
-    //         appTitle.includes('Wall') || appTitle.includes('Door') ||
-    //         appClasses.some(cls => cls.includes('wall') || cls.includes('door'))) {
-    //         console.log('WoD Trigger Tabs | Generic wall/door hook caught:', appName, appTitle);
-    //         _handleRenderHook(app, html, appName);
-    //     }
-    // });
 
     // Scene configuration support for scene-level triggers (v2 architecture) - REMOVED - Using unified dialog instead
     // Hooks.on('renderSceneConfig', async (app, html) => {
@@ -655,8 +625,6 @@ function _addWodTriggersTabToConfigDialog(app, html, doc) {
 
     // Check if we found both nav and content root
     if (!nav?.length || !contentRoot?.length) {
-        console.warn('WoD Trigger Tabs | Could not find suitable nav or content root for config dialog');
-        
         // For Wall Config, we need to create our own tab structure since it doesn't have tabs
         _createWallConfigTabStructure(app, html, doc);
         return;
@@ -972,7 +940,6 @@ function _attachConfigDialogEventListeners($content, app, doc) {
         if (!confirmed) return;
         
         const next = Array.isArray(triggers) ? triggers.filter(t => t?.id !== triggerId) : [];
-        console.log(`WoD Trigger Tabs | Delete (config): before=${triggers.length}, after=${next.length}`);
         await doc.unsetFlag('wodsystem', 'triggers');
         if (next.length > 0) {
             await doc.setFlag('wodsystem', 'triggers', next);
@@ -1069,7 +1036,6 @@ function _attachConfigDialogEventListenersOnly($content, dialogRef, doc) {
         if (!confirmed) return;
         
         const next = Array.isArray(triggers) ? triggers.filter(t => t?.id !== triggerId) : [];
-        console.log(`WoD Trigger Tabs | Delete (configOnly): before=${triggers.length}, after=${next.length}`);
         await doc.unsetFlag('wodsystem', 'triggers');
         if (next.length > 0) {
             await doc.setFlag('wodsystem', 'triggers', next);
@@ -1084,7 +1050,6 @@ function _attachConfigDialogEventListenersOnly($content, dialogRef, doc) {
 function _refreshConfigDialogContent(dialogRef, doc) {
     // Safety check - make sure dialogRef and its element still exist
     if (!dialogRef || !dialogRef.element) {
-        console.warn('WoD Trigger Tabs | dialogRef or element no longer exists, skipping refresh');
         return;
     }
     
@@ -1116,7 +1081,6 @@ function _refreshConfigDialogContent(dialogRef, doc) {
     ).then(rendered => {
         // Double check that dialogRef still exists before trying to use it
         if (!dialogRef || !dialogRef.element) {
-            console.warn('WoD Trigger Tabs | dialogRef disappeared during render, skipping content update');
             return;
         }
         
@@ -1130,7 +1094,6 @@ function _refreshConfigDialogContent(dialogRef, doc) {
             _attachConfigDialogEventListenersOnly($content, dialogRef, doc);
             
         } else {
-            console.warn('WoD Trigger Tabs | Could not find .wod-triggers-content element');
         }
     }).catch(error => {
         console.error('WoD Trigger Tabs | Error refreshing config content:', error);
@@ -1350,7 +1313,6 @@ async function _showWodTriggersContent(app, html, doc) {
                         configDialog.render(true);
                         // Don't close this dialog - let user stay in the trigger list
                     } else {
-                        console.warn('WoD Trigger Tabs | No WoDTriggerConfigDialog found in module');
                         ui.notifications.warn('Trigger configuration dialog not available');
                     }
                 }).catch(error => {
@@ -1467,7 +1429,6 @@ async function _showWodTriggersContent(app, html, doc) {
             if (!confirmed) return;
             
             const next = Array.isArray(triggers) ? triggers.filter(t => t?.id !== triggerId) : [];
-            console.log(`WoD Trigger Tabs | Delete (dialog): before=${triggers.length}, after=${next.length}`);
             await doc.unsetFlag('wodsystem', 'triggers');
             if (next.length > 0) {
                 await doc.setFlag('wodsystem', 'triggers', next);
@@ -1717,7 +1678,6 @@ async function _showWallTriggersContent(wall) {
             const dialogElement = $(dialog.element);
             
             if (!dialogElement.length) {
-                console.warn('WoD Trigger Tabs | Wall dialog element not found after timeout');
                 return;
             }
             
@@ -1805,7 +1765,6 @@ function _attachWallTriggerEventListeners(dialogElement, wall) {
             if (!confirmed) return;
             
             const next = Array.isArray(triggers) ? triggers.filter(t => t?.id !== triggerId) : [];
-            console.log(`WoD Trigger Tabs | Delete (wall): before=${triggers.length}, after=${next.length}`);
             await wall.unsetFlag('wodsystem', 'triggers');
             if (next.length > 0) {
                 await wall.setFlag('wodsystem', 'triggers', next);
@@ -1920,7 +1879,6 @@ async function _refreshWallTriggersContent(dialogElement, wall) {
                 });
             }
         } else {
-            console.warn('WoD Trigger Tabs | Could not find .wod-triggers-content element for refresh');
         }
     }).catch(error => {
         console.error('WoD Trigger Tabs | Error refreshing wall triggers content:', error);
@@ -2171,7 +2129,6 @@ function _showSceneTriggersContent(scene) {
                 });
             });
         } else {
-            console.warn('WoD Trigger Tabs | Could not find add trigger button in scene dialog');
         }
 
         // Add click listeners for trigger actions
@@ -2248,7 +2205,6 @@ function _addSceneContextMenuFallback(sceneDirectoryElement) {
     }
     
     if ($sceneItems.length === 0) {
-        console.warn('WoD Trigger Tabs | No scene items found with any selector');
         return;
     }
     
@@ -2279,7 +2235,6 @@ function _addSceneContextMenuFallback(sceneDirectoryElement) {
         
         const scene = game.scenes.get(sceneId);
         if (!scene) {
-            console.warn('WoD Trigger Tabs | Could not find scene with ID:', sceneId);
             return;
         }
         

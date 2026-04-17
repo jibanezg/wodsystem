@@ -1,0 +1,58 @@
+{{!-- Action Palette Partial — STORY-040 --}}
+{{!-- Included by wod-combat-tracker.hbs. Receives `palette` context. --}}
+<div class="action-palette" data-palette-combatant-id="{{palette.paletteCombatantId}}">
+
+  <div class="palette-header">
+    <span class="acting-as">Acting as: <strong>{{palette.paletteCombatantName}}</strong></span>
+    <label class="split-action-label">Split:
+      <select class="split-action-select">
+        <option value="1" {{#if (eq palette.declaredActionCount 1)}}selected{{/if}}>1</option>
+        <option value="2" {{#if (eq palette.declaredActionCount 2)}}selected{{/if}}>2</option>
+        <option value="3" {{#if (eq palette.declaredActionCount 3)}}selected{{/if}}>3</option>
+      </select>
+    </label>
+    {{#if palette.showFullPoolToggle}}
+    <label class="full-pool-label" title="Each action uses full pool (costs time)">
+      <input type="checkbox" class="full-pool-toggle" {{#if palette.fullPool}}checked{{/if}}>
+      Full Pool (Time)
+    </label>
+    {{/if}}
+  </div>
+
+  {{#if palette.showAllocation}}
+  <div class="dice-allocation-panel">
+    <span>Distribute {{palette.splitData.basePool}} dice:</span>
+    {{#each palette.allocation}}
+    <label>Action {{math @index "+" 1}}: <input type="number" class="allocation-spinner" min="1" value="{{this}}" data-index="{{@index}}"></label>
+    {{/each}}
+  </div>
+  {{/if}}
+
+  {{#if palette.isStunned}}
+  <div class="stunned-banner">Stunned — cannot act this turn</div>
+  {{/if}}
+
+  <div class="action-groups">
+    {{#each palette.groups}}
+    <div class="action-group" data-group-id="{{id}}">
+      <div class="group-label">{{label}}</div>
+      <div class="group-actions">
+        {{#each actions}}
+        <button class="palette-action-btn {{#unless isValid}}invalid{{/unless}} {{#if isAbortReaction}}abort-reaction{{/if}}"
+                data-action-id="{{actionId}}"
+                data-is-abort-reaction="{{isAbortReaction}}"
+                {{#unless isValid}}{{#unless isAbortReaction}}disabled{{/unless}}{{/unless}}>
+          {{localize label}}
+        </button>
+        {{/each}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+
+  {{#if isMyTurn}}
+  <div class="palette-footer">
+    <button class="end-turn-btn">End Turn</button>
+  </div>
+  {{/if}}
+</div>
