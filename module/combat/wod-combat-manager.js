@@ -250,6 +250,41 @@ export class WodCombatManager {
           appliesEffectToSelf = maneuverConfig?.appliesEffectToSelf ?? null;
         }
 
+        CombatTrace.log("effect", "step5b-effect-assignment", {
+          actorName: actor.name, actorId: actor.id,
+          targetName: target?.name ?? "NONE", targetId: target?.id ?? "NONE",
+          appliesEffect, appliesEffectToSelf,
+          fromContext: { effectToApply, effectToSelf },
+          maneuverId: context.maneuverId ?? null,
+          netSuccesses: result.netSuccesses,
+        });
+
+        // Reversal detection: if this maneuver applies a paired effect (e.g., grapple applies
+        // "grappled" to target + "grappling" to self) and the target already has the self-effect
+        // (target is "grappling"), this is a reversal — clear existing effects from both first.
+        if (appliesEffect && appliesEffectToSelf && target) {
+          const targetEffects = target.effects ?? [];
+          const targetHasSelfEffect = targetEffects.some(e =>
+            e.getFlag?.("wodsystem", "coreEffectId") === appliesEffectToSelf
+          );
+          if (targetHasSelfEffect) {
+            CombatTrace.log("effect", "reversal-detected", {
+              actorName: actor.name, targetName: target.name,
+              appliesEffect, appliesEffectToSelf,
+              reason: `target already has "${appliesEffectToSelf}" — clearing existing effects before swap`,
+            });
+            // Remove the paired effects from both parties: the self-effect from target, the target-effect from actor
+            await game.wod.coreEffectsManager.disableCoreEffect(target, appliesEffectToSelf, "combat");
+            await game.wod.coreEffectsManager.disableCoreEffect(actor, appliesEffect, "combat");
+            // Also clear any linked target memory from the original grappler (now the target)
+            const selfTemplate = game.wod?.statusEffectManager?.getEffectTemplate?.(appliesEffectToSelf);
+            if (selfTemplate?.linkedEffect) {
+              const memKey = `linkedTarget:${appliesEffectToSelf}`;
+              await CombatMemory.set(target, memKey, null);
+            }
+          }
+        }
+
         if (appliesEffect && target) {
           await game.wod.coreEffectsManager.enableCoreEffect(target, appliesEffect, "combat");
           CombatTrace.log("effect", "effect-applied", { targetName: target.name, effectId: appliesEffect, source: "maneuver" });
@@ -709,7 +744,17 @@ export class WodCombatManager {
    * @param {Object} [options={}] — { adjustments: Map<declarationId, {pool, difficulty}>, pauseOn: Set<declarationId> }
    * @returns {Promise<RoundResult>}
    */
+  /** Re-entrancy guard — prevents double resolution from overlapping UI triggers. */
+  static _isResolving = false;
+
   static async resolveRound(combat, options = {}) {
+    if (WodCombatManager._isResolving) {
+      CombatTrace.log("resolution", "round-skipped-reentrant", { round: combat.round });
+      return { round: combat.round ?? 0, resolutions: [], tickResults: [], skipped: true };
+    }
+    WodCombatManager._isResolving = true;
+    try {
+
     const registry = game.wod?.actions;
     const queue = WodCombatManager.getActionQueue(combat);
     const defenseIntents = WodCombatManager.getDefenseIntents(combat);
@@ -963,6 +1008,10 @@ export class WodCombatManager {
     await WodHooks.callSequential(WOD_HOOKS.ROUND_RESOLVED, roundResult);
 
     return roundResult;
+
+    } finally {
+      WodCombatManager._isResolving = false;
+    }
   }
 
   /** Build a skip result for a declaration that can't be resolved. */

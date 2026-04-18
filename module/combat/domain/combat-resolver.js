@@ -114,6 +114,20 @@ export class CombatResolver {
     let damageRoll = null;
     let rawDamage = 0;
 
+    // No-damage maneuvers (grapple, hold, escape-grapple): skip damage entirely
+    // These have damagePool=0 in the registry → weaponRating=0 in context
+    if (context.maneuverId && weaponRating === 0) {
+      // Contact success, no damage dealt — return hit with 0 damage
+      return {
+        attackRoll, defenseRoll, damageRoll: null, soakRoll: null,
+        netSuccesses: net, netDamage: 0, damageType: context.damageType ?? "B",
+        isSwiftMode: WodSettings.swiftMode, healthUpdate: null,
+        wasStunned: false, reboundAvailable, reboundExcessSuccesses,
+        defenseSucceeded: false, noEffect: false,
+        log: [`${context.maneuverId} — contact (${net} net successes), no damage`],
+      };
+    }
+
     if (WodSettings.swiftMode) {
       // Swift mode: no damage roll — net + weapon rating directly
       rawDamage = net + weaponRating;

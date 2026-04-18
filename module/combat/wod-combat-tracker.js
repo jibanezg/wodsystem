@@ -43,6 +43,7 @@ export class WodCombatTracker extends CombatTracker {
         btn.type = "button";
         btn.textContent = `Resolve Round (${queue.length})`;
         btn.addEventListener("click", async () => {
+          if (WodCombatManager._isResolving) return;
           const { WodRoundReviewDialog } = await import("./ui/wod-round-review-dialog.js");
           const reviewResult = await WodRoundReviewDialog.open(combat);
           if (reviewResult.resolved) {
@@ -50,8 +51,10 @@ export class WodCombatTracker extends CombatTracker {
               adjustments: reviewResult.adjustments,
               pauseOn: reviewResult.pauseOn,
             });
-            const { CombatNarrator } = await import("./narrator/combat-narrator.js");
-            await CombatNarrator.reportRound(roundResult, combat);
+            if (!roundResult.skipped) {
+              const { CombatNarrator } = await import("./narrator/combat-narrator.js");
+              await CombatNarrator.reportRound(roundResult, combat);
+            }
           }
         });
         footer.parentNode.insertBefore(btn, footer);

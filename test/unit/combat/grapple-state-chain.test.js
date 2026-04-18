@@ -91,7 +91,8 @@ describe('Grapple State Chain — restrictsToGated (grappled maneuver filter)', 
   it('grappled actor only sees escape-grapple and grapple (counter) in CQC', () => {
     const snapshot = makeActor({
       effects: [{
-        flags: { wodsystem: { conditionId: 'grappled', role: 'gate', gatesManeuvers: ['escape-grapple'], restrictsToGated: true } },
+        disabled: false,
+        flags: { wodsystem: { coreEffectId: 'grappled', conditionId: 'grappled', role: 'gate', gatesManeuvers: ['escape-grapple', 'grapple'], restrictsToGated: true } },
       }],
     });
     // escape-grapple requires a gate effect present — add the gate to snapshot

@@ -7,12 +7,19 @@ import { WodCombatManager } from "../wod-combat-manager.js";
  */
 export class WodRoundReviewDialog {
 
+  /** Prevent multiple simultaneous dialog instances. */
+  static _isOpen = false;
+
   /**
    * Open the review dialog for the current combat.
    * @param {Combat} combat
    * @returns {Promise<{ resolved: boolean, adjustments: Map, pauseOn: Set }>}
    */
   static async open(combat) {
+    if (WodRoundReviewDialog._isOpen) {
+      return { resolved: false };
+    }
+
     const queue = WodCombatManager.getActionQueue(combat);
     const defenseIntents = WodCombatManager.getDefenseIntents(combat);
 
@@ -20,6 +27,8 @@ export class WodRoundReviewDialog {
       ui.notifications?.info?.("No actions queued this round.");
       return { resolved: false };
     }
+
+    WodRoundReviewDialog._isOpen = true;
 
     // Sort by initiative descending (resolution order)
     const sorted = [...queue].sort((a, b) => (b.initiative ?? 0) - (a.initiative ?? 0));
@@ -44,6 +53,7 @@ export class WodRoundReviewDialog {
       const finish = async (doResolve) => {
         if (resolved) return;
         resolved = true;
+        WodRoundReviewDialog._isOpen = false;
         try { dialog.close(); } catch (_) {}
 
         // Apply removals
@@ -107,7 +117,7 @@ export class WodRoundReviewDialog {
             callback: () => finish(false),
           },
         },
-        close: () => { if (!resolved) { resolved = true; resolve({ resolved: false }); } },
+        close: () => { if (!resolved) { resolved = true; WodRoundReviewDialog._isOpen = false; resolve({ resolved: false }); } },
       }, {
         classes: ["wod", "round-review-dialog"],
         width: 500,

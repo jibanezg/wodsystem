@@ -414,7 +414,7 @@ Hooks.on("ready", async () => {
 
           console.log(`[WoD Combat] Declared: ${declaredIds.size}/${activeCombatants.length}. allDeclared=${allDeclared}`);
 
-          if (allDeclared) {
+          if (allDeclared && !WodCombatManager._isResolving) {
             console.log(`[WoD Combat] All ${activeCombatants.length} combatants declared, opening review`);
             const { WodRoundReviewDialog } = await import("./module/combat/ui/wod-round-review-dialog.js");
             const reviewResult = await WodRoundReviewDialog.open(combat);
@@ -423,9 +423,11 @@ Hooks.on("ready", async () => {
                 adjustments: reviewResult.adjustments,
                 pauseOn: reviewResult.pauseOn,
               });
-              console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
-              const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
-              await CombatNarrator.reportRound(roundResult, combat);
+              if (!roundResult.skipped) {
+                console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
+                const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
+                await CombatNarrator.reportRound(roundResult, combat);
+              }
             }
           } else {
             console.log(`[WoD Combat] Round wrapped but only ${declaredIds.size}/${activeCombatants.length} declared. Waiting for "Resolve Round".`);
@@ -444,6 +446,7 @@ Hooks.on("ready", async () => {
     // Auto-open review when ALL combatants have declared (fires from queue write)
     Hooks.on("wod.combat.allDeclared", async ({ combat }) => {
       if (!game.user?.isGM) return;
+      if (WodCombatManager._isResolving) return;
       console.log(`[WoD Combat] ALL_DECLARED hook fired — opening review dialog`);
       const { WodRoundReviewDialog } = await import("./module/combat/ui/wod-round-review-dialog.js");
       const reviewResult = await WodRoundReviewDialog.open(combat);
@@ -452,9 +455,11 @@ Hooks.on("ready", async () => {
           adjustments: reviewResult.adjustments,
           pauseOn: reviewResult.pauseOn,
         });
-        console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
-        const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
-        await CombatNarrator.reportRound(roundResult, combat);
+        if (!roundResult.skipped) {
+          console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
+          const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
+          await CombatNarrator.reportRound(roundResult, combat);
+        }
       }
     });
 
@@ -484,6 +489,33 @@ Hooks.on("ready", async () => {
         try { CombatTrace.exportFull(); CombatTrace.clear(); } catch { /* trace export optional */ }
         // STORY-084: Clear per-combatant combat memory
         try { await CombatMemory.clearAll(combat); } catch { /* actors may be gone */ }
+
+        // Prompt GM to clear all combat status effects from combatants
+        const actors = [];
+        combat?.combatants?.forEach?.(c => { if (c.actor) actors.push(c.actor); });
+        if (actors.length > 0 && game.wod?.coreEffectsManager) {
+          const doClear = await Dialog.confirm({
+            title: "Clear Combat Effects",
+            content: `<p>Remove all combat status effects (grappled, stunned, cover, etc.) from ${actors.length} combatant${actors.length !== 1 ? "s" : ""}?</p><p><small>Wound penalties will re-apply automatically based on health.</small></p>`,
+            yes: () => true,
+            no: () => false,
+            defaultYes: true,
+          });
+          if (doClear) {
+            for (const actor of actors) {
+              try {
+                // Remove all ActiveEffects with coreEffectId flag (combat-applied effects)
+                const coreEffects = actor.effects.filter(e => e.getFlag?.("wodsystem", "coreEffectId"));
+                if (coreEffects.length > 0) {
+                  await actor.deleteEmbeddedDocuments("ActiveEffect", coreEffects.map(e => e.id));
+                }
+                // Clear all core effect source entries so they don't re-apply
+                await actor.unsetFlag("wodsystem", "coreEffectSources");
+              } catch { /* actor may not be accessible */ }
+            }
+            ui.notifications?.info?.(`Cleared combat effects from ${actors.length} combatant${actors.length !== 1 ? "s" : ""}.`);
+          }
+        }
       }
     });
 

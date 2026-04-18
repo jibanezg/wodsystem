@@ -19,6 +19,7 @@ export class ManeuverRegistry {
   static hasGateEffect(snapshot, maneuverId) {
     if (!snapshot.effects) return false;
     return snapshot.effects.some(e => {
+      if (e.disabled) return false;
       const flags = e.flags?.wodsystem;
       if (flags?.role !== "gate") return false;
       return flags.gatesManeuvers?.includes(maneuverId) ?? false;
@@ -33,7 +34,7 @@ export class ManeuverRegistry {
    */
   static hasTargetCondition(targetSnapshot, flagName) {
     if (!targetSnapshot?.effects) return false;
-    return targetSnapshot.effects.some(e => e.flags?.wodsystem?.[flagName] === true);
+    return targetSnapshot.effects.some(e => !e.disabled && e.flags?.wodsystem?.[flagName] === true);
   }
 
   /**
@@ -95,9 +96,13 @@ export class ManeuverRegistry {
     if (!snapshot?.effects) return null;
     let allowed = null;
     for (const e of snapshot.effects) {
+      // Skip disabled effects (stale from previous combat, GM-disabled, etc.)
+      if (e.disabled) continue;
       const flags = e.flags?.wodsystem;
+      // Only consider effects that were applied by the core effect system
+      if (!flags?.coreEffectId) continue;
       // Check template for restrictsToGated (flag propagated during effect application)
-      const template = game.wod?.statusEffectManager?.getEffectTemplate?.(flags?.conditionId);
+      const template = game.wod?.statusEffectManager?.getEffectTemplate?.(flags.conditionId);
       if (template?.restrictsToGated || flags?.restrictsToGated) {
         if (!allowed) allowed = new Set();
         const gated = template?.gatesManeuvers ?? flags?.gatesManeuvers ?? [];
@@ -491,6 +496,7 @@ export function registerManeuvers(registry) {
     description: "Seize and hold opponent. Establishes grapple — hold or clinch next turn. (R29)",
     group: "general-h2h",
     actionIds: ["attack-cqc"],
+    gate: (snap) => !snap.effects?.some(e => !e.disabled && e.flags?.wodsystem?.coreEffectId === "grappling"),
     pool: (a, ab) => (a.strength ?? 0) + (ab.brawl ?? 0),
     difficulty: 6,
     damagePool: () => 0, // No damage on contact (R29)
