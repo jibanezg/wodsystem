@@ -8,15 +8,14 @@ import { CombatSnapshot } from "../combat-snapshot.js";
  * Speed: single-click confirms, keyboard 1-9 and Enter, last-used memory.
  */
 export class WodManeuverPickerDialog {
-  static #registry = null;
-
   static getRegistry() {
-    if (!WodManeuverPickerDialog.#registry) {
-      const r = new ManeuverRegistry();
-      registerManeuvers(r);
-      WodManeuverPickerDialog.#registry = r;
-    }
-    return WodManeuverPickerDialog.#registry;
+    // Use the global registry (registered in wodsystem.js init hook) — same instance
+    // that resolveAction uses, ensuring gate checks are consistent.
+    // Fallback to a fresh registry if global not yet available (shouldn't happen in production).
+    if (game.wod?.maneuvers) return game.wod.maneuvers;
+    const r = new ManeuverRegistry();
+    registerManeuvers(r);
+    return r;
   }
 
   /**
@@ -29,6 +28,14 @@ export class WodManeuverPickerDialog {
   static async prompt(actor, actionId, context = {}) {
     const registry = WodManeuverPickerDialog.getRegistry();
     const snapshot = CombatSnapshot.from(actor);
+
+    // Diagnostic: log snapshot abilities so we can see what gates receive
+    game.wod?.trace?.log?.("state", "maneuver-picker-snapshot", {
+      actorName: actor.name, actionId,
+      abilities: snapshot.system?.abilities ?? {},
+      registrySize: registry.size,
+    });
+
     const dialogData = WodManeuverPickerDialog.buildDialogData(actor, actionId, registry, snapshot, context);
 
     // If only one maneuver available (e.g., just Punch), auto-select it
