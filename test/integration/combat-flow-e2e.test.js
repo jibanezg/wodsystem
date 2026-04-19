@@ -358,10 +358,10 @@ describe('E2E — WodCombatManager → CombatResolver full chain', () => {
       numOpponents: 3,
     });
 
-    // Attack difficulty should be 6 + 3 = 9
+    // Attack difficulty should be 6 + (3-1) = 8 — +1 per ADDITIONAL opponent
     const attackCall = WodDicePool.roll.mock.calls[0]?.[0];
     expect(attackCall).toBeDefined();
-    expect(attackCall.difficulty).toBe(9);
+    expect(attackCall.difficulty).toBe(8);
   });
 
   it('E2E-10: Soak prevents full damage — Bashing soaked by Stamina', async () => {

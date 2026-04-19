@@ -937,11 +937,23 @@ export class WodCombatManager {
       }
 
       // --- RESOLVE ATTACK ---
+      // Auto-detect numOpponents: count how many OTHER combatants declared melee/CQC
+      // actions targeting this attacker (R10 — ADR-016 allows auto-detection)
+      const meleeActionIds = ["attack-cqc", "attack-melee"];
+      const numOpponents = meleeActionIds.includes(declaration.actionId)
+        ? sorted.filter(d =>
+            d.id !== declaration.id
+            && d.targetCombatantId === declaration.combatantId
+            && meleeActionIds.includes(d.actionId)
+          ).length + 1 // +1 for the target of this attack (the opponent being attacked)
+        : 1;
+
       CombatTrace.log("resolution", "round-action-start", {
         actorName: declaration.attackerName, actionId: declaration.actionId,
         maneuverId: declaration.maneuverId ?? null,
         targetName: targetActor?.name ?? null,
         pool: declaration.pool, difficulty: declaration.difficulty,
+        numOpponents,
         defenseType, defenseAborted,
       });
 
@@ -961,7 +973,7 @@ export class WodCombatManager {
           weaponRating: declaration.weaponRating,
           damageType: declaration.damageType,
           position: declaration.position,
-          numOpponents: declaration.numOpponents,
+          numOpponents,
           fireMode: declaration.fireMode,
 
           // Round orchestration context

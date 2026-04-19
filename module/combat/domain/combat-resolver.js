@@ -49,9 +49,9 @@ export class CombatResolver {
       attackContext.appliedModifiers = allMods;
     }
 
-    // R10: Multiple opponents penalty (context-passed, not effect — ADR-016)
+    // R10: Multiple opponents penalty — +1 difficulty per ADDITIONAL opponent, capped at +4 (ADR-016)
     if ((context.numOpponents ?? 1) > 1) {
-      attackContext.difficulty += Math.min(4, context.numOpponents);
+      attackContext.difficulty += Math.min(4, (context.numOpponents ?? 1) - 1);
     }
 
     // Clamp
