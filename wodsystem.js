@@ -33,6 +33,7 @@ import { WodActionPalettePanel } from "./module/combat/ui/wod-action-palette-pan
 import { WodCombatManager } from "./module/combat/wod-combat-manager.js"; // Combat orchestrator stub (STORY-009)
 import { CombatMemory } from "./module/combat/domain/combat-memory.js"; // STORY-084
 import { SurroundedDetector } from "./module/combat/domain/surrounded-detector.js"; // STORY-086
+import { SpatialDetector, registerSpatialEvaluators } from "./module/combat/domain/spatial-detector.js"; // ADR-022
 import { CombatTrace } from "./module/combat/combat-trace.js"; // Combat Trace Logger
 import { ManeuverRegistry, registerManeuvers } from "./module/combat/domain/maneuver-registry.js"; // Epic 8/9
 import { WodCombatActionRegistry } from "./module/combat/wod-combat-action-registry.js"; // Action registry (STORY-010)
@@ -68,6 +69,7 @@ Hooks.once("init", async function() {
     registerActions(game.wod.actions);
     game.wod.maneuvers = new ManeuverRegistry();
     registerManeuvers(game.wod.maneuvers);
+    registerSpatialEvaluators(); // ADR-022: flanked, rearExposed, highGround
     game.wod.effects.register(new WoundPenaltyProvider());
     game.wod.effects.register(new WodActiveEffectProvider());
 

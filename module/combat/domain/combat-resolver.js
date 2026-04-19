@@ -54,6 +54,15 @@ export class CombatResolver {
       attackContext.difficulty += Math.min(4, (context.numOpponents ?? 1) - 1);
     }
 
+    // ADR-022: Spatial modifiers (flanking, rear, high ground — difficulty adjustments)
+    if (context.spatialModifiers?.length > 0) {
+      for (const mod of context.spatialModifiers) {
+        if (mod.modifier?.key === "system.modifiers.difficulty") {
+          attackContext.difficulty += mod.modifier.value;
+        }
+      }
+    }
+
     // Clamp
     attackContext.difficulty = Math.max(3, Math.min(10, attackContext.difficulty));
     attackContext.pool = Math.max(1, attackContext.pool);

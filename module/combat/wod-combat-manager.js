@@ -15,6 +15,7 @@ import { WOD_HOOKS, WodHooks } from "../hooks/wod-hooks.js";
 import { WodSettings } from "../settings/wod-settings.js";
 import { CombatLogger } from "./combat-logger.js";
 import { CombatTrace } from "./combat-trace.js";
+import { SpatialDetector } from "./domain/spatial-detector.js";
 
 /**
  * WodCombatManager — Orchestrator for all combat operations.
@@ -948,12 +949,35 @@ export class WodCombatManager {
           ).length + 1 // +1 for the target of this attack (the opponent being attacked)
         : 1;
 
+      // ADR-022: Evaluate spatial conditions (flanking, rear, high ground) for attacker-target pair
+      let spatialModifiers = [];
+      if (targetCombatant && combatant) {
+        try {
+          const scene = game.scenes?.active;
+          const attackerToken = scene?.tokens?.find(t => t.actorId === actor.id);
+          const targetToken = scene?.tokens?.find(t => t.actorId === targetActor?.id);
+          if (attackerToken && targetToken) {
+            const suggestions = SpatialDetector.evaluate(
+              { x: attackerToken.x, y: attackerToken.y, elevation: attackerToken.elevation ?? 0, rotation: attackerToken.rotation ?? 0 },
+              { x: targetToken.x, y: targetToken.y, elevation: targetToken.elevation ?? 0, rotation: targetToken.rotation ?? 0 },
+            );
+            spatialModifiers = suggestions;
+            if (suggestions.length > 0) {
+              CombatTrace.log("spatial", "attack-spatial-conditions", {
+                actorName: actor.name, targetName: targetActor?.name,
+                conditions: suggestions.map(s => s.label),
+              });
+            }
+          }
+        } catch { /* spatial evaluation is advisory, don't block resolution */ }
+      }
+
       CombatTrace.log("resolution", "round-action-start", {
         actorName: declaration.attackerName, actionId: declaration.actionId,
         maneuverId: declaration.maneuverId ?? null,
         targetName: targetActor?.name ?? null,
         pool: declaration.pool, difficulty: declaration.difficulty,
-        numOpponents,
+        numOpponents, spatialConditions: spatialModifiers.map(s => s.label),
         defenseType, defenseAborted,
       });
 
@@ -974,6 +998,7 @@ export class WodCombatManager {
           damageType: declaration.damageType,
           position: declaration.position,
           numOpponents,
+          spatialModifiers, // ADR-022: flanked, rearExposed, highGround
           fireMode: declaration.fireMode,
 
           // Round orchestration context
