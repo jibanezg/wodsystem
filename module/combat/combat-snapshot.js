@@ -21,6 +21,24 @@ export class CombatSnapshot {
     const flatAttrs = CombatSnapshot.#flatten(actor.system?.attributes ?? {});
     const flatAbils = CombatSnapshot.#flatten(actor.system?.abilities ?? {});
 
+    // Merge secondary abilities (custom player-defined: system.secondaryAbilities.{category}[])
+    // Each entry is { name: string, value: number }. Merged into same flat map so gates work.
+    // Secondary abilities override standard abilities if names collide (player chose to specialize).
+    const secondary = actor.system?.secondaryAbilities ?? {};
+    for (const category of ["talents", "skills", "knowledges"]) {
+      const entries = secondary[category];
+      if (!Array.isArray(entries)) continue;
+      for (const entry of entries) {
+        if (entry?.name && entry.value != null) {
+          const key = entry.name.toLowerCase();
+          const val = Number(entry.value);
+          if (!isNaN(val) && val > 0) {
+            flatAbils[key] = val;
+          }
+        }
+      }
+    }
+
     const data = foundry.utils.deepClone({
       id: actor.id,
       name: actor.name,
