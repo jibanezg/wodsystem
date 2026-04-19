@@ -95,15 +95,16 @@ export class WodManeuverPickerDialog {
 
       dialog.render(true);
 
-      // Attach click + keyboard handlers after render
+      // Attach click + keyboard handlers after render (use event delegation for robustness)
       const attachInterval = setInterval(() => {
         const el = dialog.element?.[0] ?? dialog.element;
         if (!el) return;
         clearInterval(attachInterval);
 
-        // Click on row
-        el.querySelectorAll(".wod-btn[data-maneuver-id]").forEach(row => {
-          row.addEventListener("click", () => finish(row.dataset.maneuverId));
+        // Click delegation on dialog root — handles clicks on buttons or their child spans
+        el.addEventListener("click", (e) => {
+          const btn = e.target.closest(".wod-btn[data-maneuver-id]");
+          if (btn) finish(btn.dataset.maneuverId);
         });
 
         // Keyboard shortcuts
