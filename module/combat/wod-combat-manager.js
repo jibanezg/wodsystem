@@ -988,6 +988,7 @@ export class WodCombatManager {
           cooldownTurns: declaration.cooldownTurns ?? null,
           isPreparation: declaration.isPreparation ?? false,
           twoAction: declaration.twoAction ?? false,
+          contestedAgainst: declaration.contestedAgainst ?? null,
           defenseType: declaration.defenseType ?? null,
           isDesperateDefense: declaration.isDesperateDefense ?? false,
           // Split action tracking
