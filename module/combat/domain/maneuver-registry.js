@@ -159,6 +159,7 @@ export class ManeuverRegistry {
       secondPhase: def.secondPhase ?? null,
       cooldownTurns: def.cooldownTurns ?? null,
       isPreparation: def.isPreparation ?? false,
+      contestedAgainst: def.contestedAgainst ?? null,
     };
   }
 }
@@ -504,6 +505,7 @@ export function registerManeuvers(registry) {
     specialEffects: ["grapple"],
     appliesEffect: "grappled",
     appliesEffectToSelf: "grappling",
+    contestedAgainst: { maneuverIds: ["hold", "clinch", "grapple"], threshold: 2 },
   });
 
   // hold and clinch: STORY-080 — registered as gate-dependent maneuvers below (line ~1009)

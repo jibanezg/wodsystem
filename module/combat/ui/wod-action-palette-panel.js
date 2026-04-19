@@ -404,6 +404,7 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
         cooldownTurns: maneuverConfig.cooldownTurns ?? null,
         isPreparation: maneuverConfig.isPreparation ?? false,
         twoAction: maneuverConfig.twoAction ?? false,
+        contestedAgainst: maneuverConfig.contestedAgainst ?? null,
         defenseType: maneuverConfig.defenseType ?? null,
         isDesperateDefense: maneuverConfig.isDesperateDefense ?? false,
       };
