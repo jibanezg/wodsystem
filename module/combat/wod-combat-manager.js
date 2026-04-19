@@ -785,6 +785,9 @@ export class WodCombatManager {
       try {
         const contestResult = await WodCombatManager.#resolveContestedPair(pair, combat, adjustments);
         resolutions.push(contestResult.challengerResult);
+        if (contestResult.opponentResult) {
+          resolutions.push(contestResult.opponentResult);
+        }
         resolvedDeclIds.add(pair.challenger.id);
         if (contestResult.opponentConsumed) {
           resolvedDeclIds.add(pair.opponent.id);
@@ -1290,7 +1293,7 @@ export class WodCombatManager {
     for (let i = 0; i < sorted.length; i++) {
       if (used.has(sorted[i].id)) continue;
       const a = sorted[i];
-      if (!a.contestedAgainst || !a.targetCombatantId) continue;
+      if (!a.targetCombatantId) continue;
 
       for (let j = i + 1; j < sorted.length; j++) {
         if (used.has(sorted[j].id)) continue;
@@ -1303,7 +1306,7 @@ export class WodCombatManager {
         if (!aTargetsB || !bTargetsA) continue;
 
         // Check if a's contestedAgainst includes b's maneuver
-        if (a.contestedAgainst.maneuverIds?.includes(b.maneuverId)) {
+        if (a.contestedAgainst?.maneuverIds?.includes(b.maneuverId)) {
           pairs.push({ challenger: a, opponent: b });
           used.add(a.id);
           used.add(b.id);
@@ -1373,12 +1376,31 @@ export class WodCombatManager {
     });
 
     if (excess >= threshold) {
-      // Challenger wins — apply challenger's effects (reversal)
-      // Remove existing grapple effects from both before applying new ones
-      await WodCombatManager.removeGrappleEffects(challActor);
-      await WodCombatManager.removeGrappleEffects(oppActor);
-
+      // Challenger wins — generic cleanup: remove effects from both declarations, then apply challenger's
       if (game.wod?.coreEffectsManager) {
+        // Remove opponent's effects (they were the previous "winner")
+        if (opponent.appliesEffect) {
+          await game.wod.coreEffectsManager.disableCoreEffect(challActor, opponent.appliesEffect, "combat");
+        }
+        if (opponent.appliesEffectToSelf) {
+          await game.wod.coreEffectsManager.disableCoreEffect(oppActor, opponent.appliesEffectToSelf, "combat");
+        }
+        // Remove challenger's pre-existing effects (they were the previous "loser")
+        if (challenger.appliesEffect) {
+          await game.wod.coreEffectsManager.disableCoreEffect(oppActor, challenger.appliesEffect, "combat");
+        }
+        if (challenger.appliesEffectToSelf) {
+          await game.wod.coreEffectsManager.disableCoreEffect(challActor, challenger.appliesEffectToSelf, "combat");
+        }
+        // Clear linked target memory from the original holder
+        if (opponent.appliesEffectToSelf) {
+          const oppTemplate = game.wod?.statusEffectManager?.getEffectTemplate?.(opponent.appliesEffectToSelf);
+          if (oppTemplate?.linkedEffect) {
+            await CombatMemory.set(oppActor, `linkedTarget:${opponent.appliesEffectToSelf}`, null);
+          }
+        }
+
+        // Apply challenger's effects (reversal)
         if (challenger.appliesEffect) {
           await game.wod.coreEffectsManager.enableCoreEffect(oppActor, challenger.appliesEffect, "combat");
         }
@@ -1392,24 +1414,46 @@ export class WodCombatManager {
         }
       }
 
+      const contestedResult = {
+        declarationId: challenger.id, combatantId: challenger.combatantId,
+        targetCombatantId: challenger.targetCombatantId, actionId: challenger.actionId,
+        skipped: false, skipReason: null,
+        attackRoll: challRoll, defenseRoll: oppRoll,
+        netSuccesses: excess, netDamage: 0, damageType: "B",
+        damageRoll: null, soakRoll: null, healthUpdate: null,
+        isSwiftMode: false, contested: true, contestedWon: true,
+        log: [`${challActor.name} wins contested ${challenger.maneuverId} with ${excess} excess successes (threshold: ${threshold})`],
+      };
+      const opponentResult = {
+        declarationId: opponent.id, combatantId: opponent.combatantId,
+        targetCombatantId: opponent.targetCombatantId, actionId: opponent.actionId,
+        skipped: false, skipReason: null,
+        attackRoll: oppRoll, defenseRoll: challRoll,
+        netSuccesses: 0, netDamage: 0, damageType: "B",
+        damageRoll: null, soakRoll: null, healthUpdate: null,
+        isSwiftMode: false, contested: true, contestedWon: false,
+        log: [`${oppActor.name} loses contested ${opponent.maneuverId} (${-excess} deficit)`],
+      };
       return {
         challengerWon: true, excessSuccesses: excess, opponentConsumed: true,
-        challengerResult: {
-          declarationId: challenger.id, combatantId: challenger.combatantId,
-          targetCombatantId: challenger.targetCombatantId, actionId: challenger.actionId,
-          skipped: false, skipReason: null,
-          attackRoll: challRoll, defenseRoll: oppRoll,
-          netSuccesses: excess, netDamage: 0, damageType: "B",
-          damageRoll: null, soakRoll: null, healthUpdate: null,
-          isSwiftMode: false, contested: true, contestedWon: true,
-          log: [`${challActor.name} reverses grapple with ${excess} excess successes (threshold: ${threshold})`],
-        },
+        challengerResult: contestedResult, opponentResult,
       };
     }
 
     // Challenger fails — opponent's action stays in queue, challenger consumed
+    const opponentResult = {
+      declarationId: opponent.id, combatantId: opponent.combatantId,
+      targetCombatantId: opponent.targetCombatantId, actionId: opponent.actionId,
+      skipped: false, skipReason: null,
+      attackRoll: oppRoll, defenseRoll: challRoll,
+      netSuccesses: oppSuccesses, netDamage: 0, damageType: "B",
+      damageRoll: null, soakRoll: null, healthUpdate: null,
+      isSwiftMode: false, contested: true, contestedWon: true,
+      log: [`${oppActor.name} resists contested ${challenger.maneuverId} — ${opponent.maneuverId} proceeds`],
+    };
     return {
       challengerWon: false, excessSuccesses: Math.max(0, excess), opponentConsumed: false,
+      opponentResult,
       challengerResult: {
         declarationId: challenger.id, combatantId: challenger.combatantId,
         targetCombatantId: challenger.targetCombatantId, actionId: challenger.actionId,
