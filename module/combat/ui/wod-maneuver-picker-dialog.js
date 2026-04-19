@@ -29,10 +29,19 @@ export class WodManeuverPickerDialog {
     const registry = WodManeuverPickerDialog.getRegistry();
     const snapshot = CombatSnapshot.from(actor);
 
-    // Diagnostic: log snapshot abilities so we can see what gates receive
-    game.wod?.trace?.log?.("state", "maneuver-picker-snapshot", {
+    // Diagnostic: log snapshot abilities AND raw actor abilities to debug gate failures
+    const rawAbilities = actor.system?.abilities ?? {};
+    const snapshotAbilities = snapshot.system?.abilities ?? {};
+    const allAvailable = registry.getAvailable(actionId, snapshot, context);
+    game.wod?.trace?.log?.("state", "maneuver-picker-debug", {
       actorName: actor.name, actionId,
-      abilities: snapshot.system?.abilities ?? {},
+      rawAbilityKeys: Object.keys(rawAbilities),
+      rawSkills: rawAbilities.skills ? Object.keys(rawAbilities.skills) : "no skills key",
+      rawMartialArts: rawAbilities.skills?.["Martial Arts"] ?? rawAbilities["Martial Arts"] ?? rawAbilities["martial arts"] ?? "NOT FOUND",
+      snapshotMartialArts: snapshotAbilities["martial arts"] ?? snapshotAbilities.martialarts ?? snapshotAbilities["Martial Arts"] ?? "NOT FOUND",
+      snapshotAbilityKeys: Object.keys(snapshotAbilities),
+      availableManeuvers: allAvailable.map(m => m.id),
+      availableCount: allAvailable.length,
       registrySize: registry.size,
     });
 
