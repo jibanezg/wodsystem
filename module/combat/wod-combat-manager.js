@@ -259,39 +259,74 @@ export class WodCombatManager {
           netSuccesses: result.netSuccesses,
         });
 
-        // Reversal detection: if this maneuver applies a paired effect (e.g., grapple applies
-        // "grappled" to target + "grappling" to self) and the target already has the self-effect
-        // (target is "grappling"), this is a reversal — clear existing effects from both first.
-        if (appliesEffect && appliesEffectToSelf && target) {
+        // Counter-grapple / reversal detection: if this maneuver has contestedAgainst and
+        // the target already has the self-effect (target is "grappling"), this is a counter attempt.
+        // Requires stored successes + threshold to reverse. Sequential M20 resolution.
+        let reversalBlocked = false;
+        const contestedAgainst = context.contestedAgainst ?? null;
+        if (contestedAgainst && appliesEffect && appliesEffectToSelf && target) {
           const targetEffects = target.effects ?? [];
           const targetHasSelfEffect = targetEffects.some(e =>
-            e.getFlag?.("wodsystem", "coreEffectId") === appliesEffectToSelf
+            !e.disabled && e.getFlag?.("wodsystem", "coreEffectId") === appliesEffectToSelf
           );
           if (targetHasSelfEffect) {
-            CombatTrace.log("effect", "reversal-detected", {
+            // This is a counter attempt — check threshold against stored successes
+            const threshold = contestedAgainst.threshold ?? 2;
+            const targetMemory = CombatMemory.get(target);
+            const stored = targetMemory.grappleSuccesses;
+            const requiredSuccesses = stored ? (stored.successes + threshold) : threshold;
+
+            CombatTrace.log("effect", "counter-grapple-check", {
               actorName: actor.name, targetName: target.name,
-              appliesEffect, appliesEffectToSelf,
-              reason: `target already has "${appliesEffectToSelf}" — clearing existing effects before swap`,
+              actorSuccesses: result.netSuccesses, storedSuccesses: stored?.successes ?? null,
+              threshold, requiredSuccesses,
             });
-            // Remove the paired effects from both parties: the self-effect from target, the target-effect from actor
-            await game.wod.coreEffectsManager.disableCoreEffect(target, appliesEffectToSelf, "combat");
-            await game.wod.coreEffectsManager.disableCoreEffect(actor, appliesEffect, "combat");
-            // Also clear any linked target memory from the original grappler (now the target)
-            const selfTemplate = game.wod?.statusEffectManager?.getEffectTemplate?.(appliesEffectToSelf);
-            if (selfTemplate?.linkedEffect) {
-              const memKey = `linkedTarget:${appliesEffectToSelf}`;
-              await CombatMemory.set(target, memKey, null);
+
+            if (result.netSuccesses >= requiredSuccesses) {
+              // Reversal succeeds — clear existing effects and swap
+              CombatTrace.log("effect", "reversal-succeeded", {
+                actorName: actor.name, targetName: target.name,
+                excess: result.netSuccesses - (stored?.successes ?? 0),
+              });
+              await game.wod.coreEffectsManager.disableCoreEffect(target, appliesEffectToSelf, "combat");
+              await game.wod.coreEffectsManager.disableCoreEffect(actor, appliesEffect, "combat");
+              // Clear linked target memory from the original grappler
+              const selfTemplate = game.wod?.statusEffectManager?.getEffectTemplate?.(appliesEffectToSelf);
+              if (selfTemplate?.linkedEffect) {
+                await CombatMemory.set(target, `linkedTarget:${appliesEffectToSelf}`, null);
+              }
+              // Clear stored successes from the original grappler
+              await CombatMemory.set(target, "grappleSuccesses", null);
+            } else {
+              // Reversal fails — block effect application, grapple maintained
+              CombatTrace.log("effect", "reversal-failed", {
+                actorName: actor.name, targetName: target.name,
+                actorSuccesses: result.netSuccesses, required: requiredSuccesses,
+              });
+              reversalBlocked = true;
             }
           }
         }
 
-        if (appliesEffect && target) {
+        if (!reversalBlocked && appliesEffect && target) {
           await game.wod.coreEffectsManager.enableCoreEffect(target, appliesEffect, "combat");
           CombatTrace.log("effect", "effect-applied", { targetName: target.name, effectId: appliesEffect, source: "maneuver" });
         }
-        if (appliesEffectToSelf) {
+        if (!reversalBlocked && appliesEffectToSelf) {
           await game.wod.coreEffectsManager.enableCoreEffect(actor, appliesEffectToSelf, "combat");
           CombatTrace.log("effect", "effect-applied-self", { actorName: actor.name, effectId: appliesEffectToSelf, source: "maneuver" });
+
+          // Store grapple successes for counter-grapple threshold (persists across rounds).
+          // Stored for any maneuver that applies a "grappling" self-effect (grapple, hold, clinch)
+          // so counter-grapple can compare against the latest roll.
+          if (appliesEffectToSelf === "grappling") {
+            await CombatMemory.set(actor, "grappleSuccesses", {
+              actorId: actor.id, successes: result.netSuccesses, round: game.combat?.round ?? 0,
+            });
+            CombatTrace.log("state", "grapple-successes-stored", {
+              actorName: actor.name, successes: result.netSuccesses, round: game.combat?.round ?? 0,
+            });
+          }
 
           // Store linked target in CombatMemory for linked cleanup (data-driven)
           if (target) {
@@ -775,40 +810,7 @@ export class WodCombatManager {
     const resolutions = [];
     const desperateDefenseCount = new Map(); // combatantId → number of attacks defended
 
-    // --- Contested pair detection (pre-loop) ---
-    // Extract declarations that form contested pairs (bidirectional targeting + contestedAgainst)
-    // and resolve them before the main loop. Resolved declarations are removed from the queue.
-    const contestedPairs = WodCombatManager.#detectContestedPairs(sorted);
-    const resolvedDeclIds = new Set();
-
-    for (const pair of contestedPairs) {
-      try {
-        const contestResult = await WodCombatManager.#resolveContestedPair(pair, combat, adjustments);
-        resolutions.push(contestResult.challengerResult);
-        if (contestResult.opponentResult) {
-          resolutions.push(contestResult.opponentResult);
-        }
-        resolvedDeclIds.add(pair.challenger.id);
-        if (contestResult.opponentConsumed) {
-          resolvedDeclIds.add(pair.opponent.id);
-        }
-        CombatTrace.log("resolution", "contested-pair-resolved", {
-          challenger: pair.challenger.attackerName, opponent: pair.opponent.attackerName,
-          challengerManeuver: pair.challenger.maneuverId, opponentManeuver: pair.opponent.maneuverId,
-          won: contestResult.challengerWon, excess: contestResult.excessSuccesses,
-        });
-      } catch (err) {
-        CombatTrace.log("error", "contested-pair-error", { error: err.message });
-        console.error("WodCombatManager | Contested pair error:", err);
-      }
-    }
-
-    // Filter out resolved declarations from the main loop
-    const remaining = resolvedDeclIds.size > 0
-      ? sorted.filter(d => !resolvedDeclIds.has(d.id))
-      : sorted;
-
-    for (const declaration of remaining) {
+    for (const declaration of sorted) {
       const combatant = combat.combatants?.get(declaration.combatantId);
       const actor = combatant?.actor;
       if (!actor) {
@@ -1276,196 +1278,6 @@ export class WodCombatManager {
    * @param {Actor} actor
    * @param {Object} context
    */
-
-  // --- Contested Pair Resolution ---
-
-  /**
-   * Detect contested pairs in the declaration queue.
-   * A contested pair exists when two declarations target each other (bidirectional)
-   * and one declaration's maneuver has contestedAgainst containing the other's maneuverId.
-   * @param {Array} sorted — sorted declaration queue
-   * @returns {Array<{ challenger: Declaration, opponent: Declaration }>}
-   */
-  static #detectContestedPairs(sorted) {
-    const pairs = [];
-    const used = new Set();
-
-    for (let i = 0; i < sorted.length; i++) {
-      if (used.has(sorted[i].id)) continue;
-      const a = sorted[i];
-      if (!a.targetCombatantId) continue;
-
-      for (let j = i + 1; j < sorted.length; j++) {
-        if (used.has(sorted[j].id)) continue;
-        const b = sorted[j];
-        if (!b.targetCombatantId) continue;
-
-        // Check bidirectional targeting
-        const aTargetsB = a.targetCombatantId === b.combatantId;
-        const bTargetsA = b.targetCombatantId === a.combatantId;
-        if (!aTargetsB || !bTargetsA) continue;
-
-        // Check if a's contestedAgainst includes b's maneuver
-        if (a.contestedAgainst?.maneuverIds?.includes(b.maneuverId)) {
-          pairs.push({ challenger: a, opponent: b });
-          used.add(a.id);
-          used.add(b.id);
-          break;
-        }
-        // Check reverse: if b has contestedAgainst including a's maneuver
-        if (b.contestedAgainst?.maneuverIds?.includes(a.maneuverId)) {
-          pairs.push({ challenger: b, opponent: a });
-          used.add(a.id);
-          used.add(b.id);
-          break;
-        }
-      }
-    }
-    return pairs;
-  }
-
-  /**
-   * Resolve a contested pair. Both roll their declared pools, compare net successes.
-   * If challenger exceeds opponent by threshold+, challenger wins (reversal).
-   * @param {{ challenger: Declaration, opponent: Declaration }} pair
-   * @param {Combat} combat
-   * @param {Map} adjustments — GM adjustments
-   * @returns {Promise<Object>} { challengerWon, excessSuccesses, challengerResult, opponentConsumed }
-   */
-  static async #resolveContestedPair(pair, combat, adjustments) {
-    const { challenger, opponent } = pair;
-    const threshold = challenger.contestedAgainst?.threshold ?? 2;
-
-    const challCombatant = combat.combatants?.get(challenger.combatantId);
-    const oppCombatant = combat.combatants?.get(opponent.combatantId);
-    const challActor = challCombatant?.actor;
-    const oppActor = oppCombatant?.actor;
-
-    if (!challActor || !oppActor) {
-      return {
-        challengerWon: false, excessSuccesses: 0, opponentConsumed: false,
-        challengerResult: WodCombatManager.#skipResolution(challenger, "Contested pair — combatant not found"),
-      };
-    }
-
-    // Apply GM adjustments
-    const challAdj = adjustments.get(challenger.id);
-    const oppAdj = adjustments.get(opponent.id);
-    const challPool = challAdj?.pool ?? challenger.allocatedPool ?? challenger.pool;
-    const oppPool = oppAdj?.pool ?? opponent.allocatedPool ?? opponent.pool;
-    const challDiff = challAdj?.difficulty ?? challenger.difficulty;
-    const oppDiff = oppAdj?.difficulty ?? opponent.difficulty;
-
-    // Both roll
-    const challRoll = await WodDicePool.roll({
-      actor: challActor, pool: challPool, difficulty: challDiff,
-      rollType: "contested", label: `${challenger.maneuverLabel ?? challenger.maneuverId} (contested)`,
-    });
-    const oppRoll = await WodDicePool.roll({
-      actor: oppActor, pool: oppPool, difficulty: oppDiff,
-      rollType: "contested", label: `${opponent.maneuverLabel ?? opponent.maneuverId} (contested)`,
-    });
-
-    const challSuccesses = challRoll?.successes ?? 0;
-    const oppSuccesses = oppRoll?.successes ?? 0;
-    const excess = challSuccesses - oppSuccesses;
-
-    CombatTrace.log("resolution", "contested-rolls", {
-      challenger: challActor.name, opponent: oppActor.name,
-      challSuccesses, oppSuccesses, excess, threshold,
-    });
-
-    if (excess >= threshold) {
-      // Challenger wins — generic cleanup: remove effects from both declarations, then apply challenger's
-      if (game.wod?.coreEffectsManager) {
-        // Remove opponent's effects (they were the previous "winner")
-        if (opponent.appliesEffect) {
-          await game.wod.coreEffectsManager.disableCoreEffect(challActor, opponent.appliesEffect, "combat");
-        }
-        if (opponent.appliesEffectToSelf) {
-          await game.wod.coreEffectsManager.disableCoreEffect(oppActor, opponent.appliesEffectToSelf, "combat");
-        }
-        // Remove challenger's pre-existing effects (they were the previous "loser")
-        if (challenger.appliesEffect) {
-          await game.wod.coreEffectsManager.disableCoreEffect(oppActor, challenger.appliesEffect, "combat");
-        }
-        if (challenger.appliesEffectToSelf) {
-          await game.wod.coreEffectsManager.disableCoreEffect(challActor, challenger.appliesEffectToSelf, "combat");
-        }
-        // Clear linked target memory from the original holder
-        if (opponent.appliesEffectToSelf) {
-          const oppTemplate = game.wod?.statusEffectManager?.getEffectTemplate?.(opponent.appliesEffectToSelf);
-          if (oppTemplate?.linkedEffect) {
-            await CombatMemory.set(oppActor, `linkedTarget:${opponent.appliesEffectToSelf}`, null);
-          }
-        }
-
-        // Apply challenger's effects (reversal)
-        if (challenger.appliesEffect) {
-          await game.wod.coreEffectsManager.enableCoreEffect(oppActor, challenger.appliesEffect, "combat");
-        }
-        if (challenger.appliesEffectToSelf) {
-          await game.wod.coreEffectsManager.enableCoreEffect(challActor, challenger.appliesEffectToSelf, "combat");
-          // Store linked target in CombatMemory
-          const selfTemplate = game.wod?.statusEffectManager?.getEffectTemplate?.(challenger.appliesEffectToSelf);
-          if (selfTemplate?.linkedEffect) {
-            await CombatMemory.set(challActor, `linkedTarget:${challenger.appliesEffectToSelf}`, oppActor.id);
-          }
-        }
-      }
-
-      const contestedResult = {
-        declarationId: challenger.id, combatantId: challenger.combatantId,
-        targetCombatantId: challenger.targetCombatantId, actionId: challenger.actionId,
-        skipped: false, skipReason: null,
-        attackRoll: challRoll, defenseRoll: oppRoll,
-        netSuccesses: excess, netDamage: 0, damageType: "B",
-        damageRoll: null, soakRoll: null, healthUpdate: null,
-        isSwiftMode: false, contested: true, contestedWon: true,
-        log: [`${challActor.name} wins contested ${challenger.maneuverId} with ${excess} excess successes (threshold: ${threshold})`],
-      };
-      const opponentResult = {
-        declarationId: opponent.id, combatantId: opponent.combatantId,
-        targetCombatantId: opponent.targetCombatantId, actionId: opponent.actionId,
-        skipped: false, skipReason: null,
-        attackRoll: oppRoll, defenseRoll: challRoll,
-        netSuccesses: 0, netDamage: 0, damageType: "B",
-        damageRoll: null, soakRoll: null, healthUpdate: null,
-        isSwiftMode: false, contested: true, contestedWon: false,
-        log: [`${oppActor.name} loses contested ${opponent.maneuverId} (${-excess} deficit)`],
-      };
-      return {
-        challengerWon: true, excessSuccesses: excess, opponentConsumed: true,
-        challengerResult: contestedResult, opponentResult,
-      };
-    }
-
-    // Challenger fails — opponent's action stays in queue, challenger consumed
-    const opponentResult = {
-      declarationId: opponent.id, combatantId: opponent.combatantId,
-      targetCombatantId: opponent.targetCombatantId, actionId: opponent.actionId,
-      skipped: false, skipReason: null,
-      attackRoll: oppRoll, defenseRoll: challRoll,
-      netSuccesses: oppSuccesses, netDamage: 0, damageType: "B",
-      damageRoll: null, soakRoll: null, healthUpdate: null,
-      isSwiftMode: false, contested: true, contestedWon: true,
-      log: [`${oppActor.name} resists contested ${challenger.maneuverId} — ${opponent.maneuverId} proceeds`],
-    };
-    return {
-      challengerWon: false, excessSuccesses: Math.max(0, excess), opponentConsumed: false,
-      opponentResult,
-      challengerResult: {
-        declarationId: challenger.id, combatantId: challenger.combatantId,
-        targetCombatantId: challenger.targetCombatantId, actionId: challenger.actionId,
-        skipped: false, skipReason: null,
-        attackRoll: challRoll, defenseRoll: oppRoll,
-        netSuccesses: 0, netDamage: 0, damageType: "B",
-        damageRoll: null, soakRoll: null, healthUpdate: null,
-        isSwiftMode: false, contested: true, contestedWon: false,
-        log: [`${challActor.name} fails to reverse grapple (${excess} vs threshold ${threshold})`],
-      },
-    };
-  }
 
   // --- Grapple State Chain (STORY-080) ---
 

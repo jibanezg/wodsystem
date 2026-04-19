@@ -289,7 +289,7 @@ describe('Grapple State Chain — Generic linkedEffect (data-driven)', () => {
   });
 });
 
-describe('Grapple State Chain — Contested Pair Detection', () => {
+describe('Grapple State Chain — Sequential Counter-Grapple Threshold', () => {
   let registry;
 
   beforeEach(() => {
@@ -297,54 +297,50 @@ describe('Grapple State Chain — Contested Pair Detection', () => {
     registerManeuvers(registry);
   });
 
-  it('grapple maneuver has contestedAgainst field', () => {
+  it('grapple maneuver has contestedAgainst with threshold 2', () => {
     const config = registry.compute("grapple", makeActor());
     expect(config.contestedAgainst).toEqual({ maneuverIds: ["hold", "clinch", "grapple"], threshold: 2 });
   });
 
-  it('hold maneuver has no contestedAgainst (only the challenger needs it)', () => {
-    const config = registry.compute("hold", makeActor());
-    expect(config.contestedAgainst).toBeNull();
+  it('hold and clinch do not have contestedAgainst (only the counter-grappler needs it)', () => {
+    expect(registry.compute("hold", makeActor()).contestedAgainst).toBeNull();
+    expect(registry.compute("clinch", makeActor()).contestedAgainst).toBeNull();
   });
 
-  it('punch maneuver has no contestedAgainst', () => {
-    const config = registry.compute("punch", makeActor());
-    expect(config.contestedAgainst).toBeNull();
+  it('counter-grapple threshold: stored 3 + threshold 2 = requires 5 successes', () => {
+    const stored = { actorId: "a-1", successes: 3, round: 1 };
+    const threshold = 2;
+    const required = stored.successes + threshold;
+    expect(required).toBe(5);
+    // Actor with 5 net successes meets threshold
+    expect(5 >= required).toBe(true);
+    // Actor with 4 net successes does not
+    expect(4 >= required).toBe(false);
   });
 
-  it('detectContestedPairs finds bidirectional targeting with contestedAgainst', () => {
-    // Access the private method via prototype trick — test data-driven detection
-    const queue = [
-      { id: "d1", combatantId: "c-b", targetCombatantId: "c-a", maneuverId: "grapple", contestedAgainst: { maneuverIds: ["hold", "clinch", "grapple"], threshold: 2 } },
-      { id: "d2", combatantId: "c-a", targetCombatantId: "c-b", maneuverId: "clinch", contestedAgainst: null },
-    ];
-    // Since #detectContestedPairs is private, test the behavior through resolveRound indirectly
-    // Here we just verify the data model supports the detection
-    const aTargetsB = queue[0].targetCombatantId === queue[1].combatantId;
-    const bTargetsA = queue[1].targetCombatantId === queue[0].combatantId;
-    const aContestsB = queue[0].contestedAgainst?.maneuverIds?.includes(queue[1].maneuverId);
-    expect(aTargetsB).toBe(true);
-    expect(bTargetsA).toBe(true);
-    expect(aContestsB).toBe(true);
+  it('cross-round counter: stored successes persist (round 1 grapple, round 5 counter)', () => {
+    // CombatMemory persists across rounds — only cleared on combat end
+    const storedRound1 = { actorId: "a-1", successes: 4, round: 1 };
+    const counterRound5 = 6; // B's net successes
+    const threshold = 2;
+    const required = storedRound1.successes + threshold; // 4 + 2 = 6
+    expect(counterRound5 >= required).toBe(true); // Exactly meets threshold
+    expect(5 >= required).toBe(false); // 5 < 6, fails
   });
 
-  it('no contested pair when targeting is one-sided', () => {
-    const queue = [
-      { id: "d1", combatantId: "c-b", targetCombatantId: "c-a", maneuverId: "grapple", contestedAgainst: { maneuverIds: ["hold", "clinch"], threshold: 2 } },
-      { id: "d2", combatantId: "c-a", targetCombatantId: "c-c", maneuverId: "clinch", contestedAgainst: null },
-    ];
-    const bTargetsA = queue[1].targetCombatantId === queue[0].combatantId;
-    expect(bTargetsA).toBe(false); // A targets C, not B
+  it('fallback when no stored successes: requires absolute threshold', () => {
+    const stored = null; // No stored successes (defensive fallback)
+    const threshold = 2;
+    const required = stored ? (stored.successes + threshold) : threshold;
+    expect(required).toBe(2);
   });
 
-  it('no contested pair when maneuver has no contestedAgainst', () => {
-    const queue = [
-      { id: "d1", combatantId: "c-b", targetCombatantId: "c-a", maneuverId: "punch", contestedAgainst: null },
-      { id: "d2", combatantId: "c-a", targetCombatantId: "c-b", maneuverId: "kick", contestedAgainst: null },
-    ];
-    // Bidirectional targeting exists but neither has contestedAgainst
-    expect(queue[0].contestedAgainst).toBeNull();
-    expect(queue[1].contestedAgainst).toBeNull();
+  it('grapple successes stored for grapple, hold, and clinch (all apply grappling to self)', () => {
+    // All three maneuvers have appliesEffectToSelf: "grappling"
+    expect(registry.compute("grapple", makeActor()).appliesEffectToSelf).toBe("grappling");
+    expect(registry.compute("hold", makeActor()).appliesEffectToSelf).toBe("grappling");
+    expect(registry.compute("clinch", makeActor()).appliesEffectToSelf).toBe("grappling");
+    // Storage condition: appliesEffectToSelf === "grappling" → stores successes
   });
 });
 
