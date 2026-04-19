@@ -65,7 +65,7 @@ export class WodManeuverPickerDialog {
         <button class="wod-btn ${row.isLastUsed ? "wod-btn-last" : ""}"
                 data-maneuver-id="${row.id}" data-index="${row.index}" title="${row.description || ""}">
           <span class="wod-btn-label">${row.isFavorite ? "★ " : ""}<strong>${row.label}</strong></span>
-          <span class="wod-btn-dice">${row.pool}d / ${row.difficulty}${row.damagePool ? ` · ${row.damagePool}${row.damageType}` : ""}</span>
+          <span class="wod-btn-dice">${row.pool} dice, diff ${row.difficulty}${row.damagePool ? ` · ${row.damagePool} ${row.damageType} dmg` : ""}</span>
         </button>`).join("");
 
       const content = `

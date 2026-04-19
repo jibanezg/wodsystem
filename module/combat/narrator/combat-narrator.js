@@ -2,12 +2,54 @@ import { WOD_HOOKS, WodHooks } from "../../hooks/wod-hooks.js";
 
 /**
  * CombatNarrator — Creates styled ChatMessages for combat results.
- * "Nothing Hidden" principle: every roll is visible to all players.
+ * GM sees all interactions. Players see only interactions they're involved in.
  *
  * Reads result objects; does NOT import domain resolvers.
  * ADR-020: Chat messages without Roll objects — no cleanup hooks needed.
  */
 export class CombatNarrator {
+
+  // ── Narrative flavor templates ─────────────────────────────────────
+  // Keyed by maneuverId. Each returns a brief evocative sentence.
+
+  static #FLAVOR = {
+    punch: (a, t, r) => r.netDamage > 0 ? `${a} lands a solid punch on ${t}.` : `${a} swings at ${t} but fails to connect.`,
+    kick: (a, t, r) => r.netDamage > 0 ? `${a} delivers a powerful kick to ${t}.` : `${a} kicks at ${t} but misses the mark.`,
+    tackle: (a, t, r) => r.netSuccesses > 0 ? `${a} tackles ${t} to the ground.` : `${a} lunges at ${t} but is shrugged off.`,
+    grapple: (a, t, r) => r.netSuccesses > 0 ? `${a} seizes hold of ${t}, locking them in place.` : `${a} reaches for ${t} but can't get a grip.`,
+    hold: (a, t, r) => r.netSuccesses > 0 ? `${a} tightens the hold on ${t}.` : `${a} struggles to maintain the hold on ${t}.`,
+    clinch: (a, t, r) => r.netSuccesses > 0 ? `${a} locks ${t} in a crushing clinch.` : `${a} tries to clinch ${t} but fails to lock in.`,
+    "escape-grapple": (a, t, r) => r.netSuccesses > 0 ? `${a} breaks free from ${t}'s grip!` : `${a} struggles but can't escape ${t}'s hold.`,
+    "release-grapple": (a, t) => `${a} releases ${t} from the grapple.`,
+    bite: (a, t, r) => r.netDamage > 0 ? `${a} sinks teeth into ${t}.` : `${a} snaps at ${t} but misses.`,
+    claw: (a, t, r) => r.netDamage > 0 ? `${a} rakes ${t} with razor-sharp claws.` : `${a} swipes at ${t} but claws find only air.`,
+    "joint-lock": (a, t, r) => r.netDamage > 0 ? `${a} wrenches ${t}'s joint with a sickening crack.` : `${a} attempts a joint lock but ${t} resists.`,
+    shiv: (a, t, r) => r.netDamage > 0 ? `${a} drives a blade into ${t} at close range.` : `${a} tries to shiv ${t} but can't find an opening.`,
+    blinding: (a, t, r) => r.netSuccesses > 0 ? `${a} throws dirt in ${t}'s eyes!` : `${a} tries to blind ${t} but misses.`,
+    curbstomp: (a, t, r) => r.netDamage > 0 ? `${a} delivers a brutal stomp to ${t}.` : `${a}'s stomp misses the downed ${t}.`,
+    disarm: (a, t, r) => r.netSuccesses > 0 ? `${a} knocks the weapon from ${t}'s hand!` : `${a} tries to disarm ${t} but fails.`,
+    sweep: (a, t, r) => r.netSuccesses > 0 ? `${a} sweeps ${t}'s legs out from under them.` : `${a} attempts a leg sweep but ${t} keeps their footing.`,
+    aim: (a) => `${a} takes careful aim, steadying for the shot.`,
+    "reading-opponent": (a, t) => `${a} studies ${t}'s movements, looking for an opening.`,
+    _hit: (a, t, r) => {
+      const type = { B: "bashing", L: "lethal", A: "aggravated" }[r.damageType] ?? "";
+      return `${a} strikes ${t}${r.netDamage > 0 ? `, dealing ${r.netDamage} ${type} damage` : " but the blow is absorbed"}.`;
+    },
+    _miss: (a, t) => `${a}'s attack against ${t} fails to connect.`,
+  };
+
+  static #getFlavor(maneuverId, attackerName, targetName, result) {
+    const fn = CombatNarrator.#FLAVOR[maneuverId];
+    if (fn) return fn(attackerName, targetName, result);
+    // Fallback: generic hit/miss
+    if ((result.netSuccesses ?? 0) > 0) {
+      return CombatNarrator.#FLAVOR._hit(attackerName, targetName, result);
+    }
+    return CombatNarrator.#FLAVOR._miss(attackerName, targetName);
+  }
+
+  // ── Individual resolution reports (unchanged API) ─────────────────
+
   /**
    * Report a standard combat resolution (attack → defense → damage → soak → apply).
    */
@@ -26,14 +68,12 @@ export class CombatNarrator {
 
     parts.push(`<p class="wod-cc-stat">Net successes: <strong>${result.netSuccesses ?? 0}</strong></p>`);
 
-    // Damage — rolled or Swift static
     if (result.damageRoll) {
       parts.push(CombatNarrator.#roll("Damage", result.damageRoll));
     } else if (result.isSwiftMode && (result.netDamage ?? 0) > 0) {
-      parts.push(`<p class="wod-cc-stat">Swift damage: <strong>${result.netDamage + (result.soakRoll ? 0 : 0)}</strong> (static)</p>`);
+      parts.push(`<p class="wod-cc-stat">Swift damage: <strong>${result.netDamage}</strong> (static)</p>`);
     }
 
-    // Soak — rolled or Swift static
     if (result.soakRoll) {
       parts.push(CombatNarrator.#roll("Soak", result.soakRoll));
     } else if (result.isSwiftMode) {
@@ -119,7 +159,7 @@ export class CombatNarrator {
         }).join("")
       : `<em>${pool} dice</em>`;
 
-    return `<div class="wod-cc-roll"><span class="wod-cc-rlabel">${label}</span> <span class="wod-cc-rinfo">${pool}d vs ${diff}</span><div class="wod-cc-dice">${diceHtml}</div><span class="wod-cc-succ">${succ} success${succ !== 1 ? "es" : ""}${botch}</span></div>`;
+    return `<div class="wod-cc-roll"><span class="wod-cc-rlabel">${label}</span> <span class="wod-cc-rinfo">${pool} dice, diff ${diff}</span><div class="wod-cc-dice">${diceHtml}</div><span class="wod-cc-succ">${succ} success${succ !== 1 ? "es" : ""}${botch}</span></div>`;
   }
 
   static #modifiers(modifiers) {
@@ -135,100 +175,147 @@ export class CombatNarrator {
     return `<div class="wod-cc-dmg">${netDamage} ${type} damage</div>`;
   }
 
-  // ── Round Summary (STORY-064) ───────────────────────────────────
+  // ── Round Summary (STORY-064 — refactored for narrative + visibility) ──
 
   /**
-   * Report a complete round resolution as a single chat card.
+   * Report a complete round resolution as chat cards.
+   * GM gets full summary. Each player gets only interactions they're involved in.
    * @param {RoundResult} roundResult — from WodCombatManager.resolveRound()
    * @param {Combat} combat — for combatant name lookups
-   * @returns {Promise<ChatMessage>}
+   * @returns {Promise<ChatMessage[]>}
    */
   static async reportRound(roundResult, combat) {
-    const parts = [];
+    // Build the full round HTML (GM version)
+    const allEntries = roundResult.resolutions.map(res =>
+      CombatNarrator.#buildRoundEntry(res, combat)
+    );
 
-    parts.push(`<div class="wod-rs-header">Round ${roundResult.round}</div>`);
+    // GM message: full summary, no whisper
+    const gmHtml = CombatNarrator.#wrapRoundSummary(roundResult.round, allEntries);
+    const gmMessage = await ChatMessage.create({
+      content: gmHtml,
+      whisper: CombatNarrator.#getGMUserIds(),
+      flags: { wodsystem: { roundSummary: true, roundResult } },
+    });
 
-    for (const res of roundResult.resolutions) {
-      const attackerName = combat.combatants?.get(res.combatantId)?.name ?? "Unknown";
-      const targetName = combat.combatants?.get(res.targetCombatantId)?.name ?? "—";
+    // Player messages: filtered to relevant interactions
+    const playerMessages = [];
+    const playerActorMap = CombatNarrator.#buildPlayerActorMap(combat);
 
-      if (res.skipped) {
-        parts.push(`<div class="wod-rs-entry wod-rs-skipped"><div class="wod-rs-who"><strong>${attackerName}</strong> → ${targetName}</div><div class="wod-rs-skip-reason">${res.skipReason ?? "Skipped"}</div></div>`);
-        continue;
+    for (const [userId, actorIds] of playerActorMap) {
+      const relevantEntries = [];
+      for (let i = 0; i < roundResult.resolutions.length; i++) {
+        const res = roundResult.resolutions[i];
+        // Find actor IDs for attacker and target combatants
+        const attackerActorId = combat.combatants?.get(res.combatantId)?.actor?.id;
+        const targetActorId = combat.combatants?.get(res.targetCombatantId)?.actor?.id;
+        const isInvolved = actorIds.has(attackerActorId) || actorIds.has(targetActorId);
+        // Pass and move are always relevant to the actor's owner
+        const isOwnAction = res.actionId === "pass" || res.actionId === "move"
+          ? actorIds.has(attackerActorId) : false;
+        if (isInvolved || isOwnAction) {
+          relevantEntries.push(allEntries[i]);
+        }
       }
 
-      if (res.actionId === "pass") {
-        parts.push(`<div class="wod-rs-entry wod-rs-pass"><div class="wod-rs-who"><strong>${attackerName}</strong></div><div class="wod-rs-note">Passed</div></div>`);
-        continue;
+      if (relevantEntries.length > 0) {
+        const playerHtml = CombatNarrator.#wrapRoundSummary(roundResult.round, relevantEntries);
+        const msg = await ChatMessage.create({
+          content: playerHtml,
+          whisper: [userId],
+          flags: { wodsystem: { roundSummary: true, playerView: true } },
+        });
+        playerMessages.push(msg);
       }
-
-      if (res.actionId === "move") {
-        parts.push(`<div class="wod-rs-entry wod-rs-move"><div class="wod-rs-who"><strong>${attackerName}</strong></div><div class="wod-rs-note">Moved</div></div>`);
-        continue;
-      }
-
-      const entryParts = [];
-      entryParts.push(`<div class="wod-rs-who"><strong>${attackerName}</strong> → <strong>${targetName}</strong></div>`);
-
-      // Attack
-      if (res.attackRoll) {
-        entryParts.push(CombatNarrator.#roundRoll("ATK", res.attackRoll));
-      }
-
-      // Defense
-      if (res.defenseRoll) {
-        const defLabel = res.defenseType ? res.defenseType.replace("-", " ") : "Defense";
-        entryParts.push(CombatNarrator.#roundRoll(defLabel.toUpperCase(), res.defenseRoll));
-      } else if (res.defenseAborted) {
-        entryParts.push(`<div class="wod-rs-line wod-rs-note">Defense aborted (WP failed)</div>`);
-      } else {
-        entryParts.push(`<div class="wod-rs-line wod-rs-note">No defense</div>`);
-      }
-
-      // Net
-      entryParts.push(`<div class="wod-rs-line wod-rs-net">Net: ${res.netSuccesses ?? 0}</div>`);
-
-      // Damage
-      if (res.damageRoll) {
-        entryParts.push(CombatNarrator.#roundRoll("DMG", res.damageRoll));
-      } else if (res.isSwiftMode && res.netDamage > 0) {
-        entryParts.push(`<div class="wod-rs-line">Swift DMG: ${res.netDamage + (res.soakRoll ? 0 : 0)}</div>`);
-      }
-
-      // Soak
-      if (res.soakRoll) {
-        entryParts.push(CombatNarrator.#roundRoll("SOAK", res.soakRoll));
-      } else if (res.isSwiftMode) {
-        entryParts.push(`<div class="wod-rs-line wod-rs-note">Swift soak applied</div>`);
-      }
-
-      // Result
-      const typeLabel = { B: "Bashing", L: "Lethal", A: "Aggravated" }[res.damageType] ?? res.damageType ?? "";
-      if (res.netDamage > 0) {
-        entryParts.push(`<div class="wod-rs-result wod-rs-hit">${res.netDamage} ${typeLabel}</div>`);
-      } else if (res.attackRoll) {
-        entryParts.push(`<div class="wod-rs-result wod-rs-miss">No damage</div>`);
-      }
-
-      // Health update flags (generic — reads flags, doesn't name conditions)
-      if (res.healthUpdate?.wasStunned) entryParts.push(`<div class="wod-rs-condition">Target condition applied</div>`);
-      if (res.healthUpdate?.wasIncapacitated) entryParts.push(`<div class="wod-rs-condition">Target incapacitated!</div>`);
-      if (res.healthUpdate?.isDead) entryParts.push(`<div class="wod-rs-condition wod-rs-dead">Target is dead!</div>`);
-
-      parts.push(`<div class="wod-rs-entry">${entryParts.join("")}</div>`);
     }
 
-    const content = `<div class="wod-round-summary">${parts.join("")}</div>`;
-    const messageData = {
-      content,
-      flags: { wodsystem: { roundSummary: true, roundResult: roundResult } },
-    };
-    const message = await ChatMessage.create(messageData);
-    await WodHooks.callSequential(WOD_HOOKS.COMBAT_NARRATED, messageData);
-    return message;
+    await WodHooks.callSequential(WOD_HOOKS.COMBAT_NARRATED, { roundResult });
+    return [gmMessage, ...playerMessages];
   }
 
-  /** Compact roll display for round summary (one line). */
+  // ── Round entry builder ────────────────────────────────────────────
+
+  static #buildRoundEntry(res, combat) {
+    const attackerName = res.attackerName ?? combat.combatants?.get(res.combatantId)?.name ?? "Unknown";
+    const targetName = combat.combatants?.get(res.targetCombatantId)?.name ?? "—";
+
+    if (res.skipped) {
+      return `<div class="wod-rs-entry wod-rs-skipped"><div class="wod-rs-who"><strong>${attackerName}</strong> → ${targetName}</div><div class="wod-rs-skip-reason">${res.skipReason ?? "Skipped"}</div></div>`;
+    }
+
+    if (res.actionId === "pass") {
+      return `<div class="wod-rs-entry wod-rs-pass"><div class="wod-rs-who"><strong>${attackerName}</strong></div><div class="wod-rs-flavor">Holds position, watching and waiting.</div></div>`;
+    }
+
+    if (res.actionId === "move") {
+      return `<div class="wod-rs-entry wod-rs-move"><div class="wod-rs-who"><strong>${attackerName}</strong></div><div class="wod-rs-flavor">Repositions on the battlefield.</div></div>`;
+    }
+
+    const entryParts = [];
+
+    // Title with maneuver label
+    const maneuverLabel = res.maneuverLabel ?? res.maneuverId ?? res.actionId ?? "Attack";
+    entryParts.push(`<div class="wod-rs-who"><strong>${attackerName}</strong> → <strong>${targetName}</strong> <span class="wod-rs-maneuver">${maneuverLabel}</span></div>`);
+
+    // Narrative flavor
+    const flavor = CombatNarrator.#getFlavor(res.maneuverId, attackerName, targetName, res);
+    entryParts.push(`<div class="wod-rs-flavor">${flavor}</div>`);
+
+    // Contested result (counter-grapple)
+    if (res.contested) {
+      const outcome = res.contestedWon ? "Reversal!" : "Held firm.";
+      entryParts.push(`<div class="wod-rs-line wod-rs-contested">${outcome}</div>`);
+    }
+
+    // Attack roll
+    if (res.attackRoll) {
+      entryParts.push(CombatNarrator.#roundRoll("Attack", res.attackRoll));
+    }
+
+    // Defense
+    if (res.defenseRoll) {
+      const defLabel = res.defenseType ? res.defenseType.replace("-", " ") : "Defense";
+      entryParts.push(CombatNarrator.#roundRoll(defLabel, res.defenseRoll));
+    } else if (res.defenseAborted) {
+      entryParts.push(`<div class="wod-rs-line wod-rs-note">Defense aborted</div>`);
+    }
+
+    // Net successes (only if there was an attack)
+    if (res.attackRoll) {
+      entryParts.push(`<div class="wod-rs-line wod-rs-net">${res.netSuccesses ?? 0} net success${(res.netSuccesses ?? 0) !== 1 ? "es" : ""}</div>`);
+    }
+
+    // Damage roll
+    if (res.damageRoll) {
+      entryParts.push(CombatNarrator.#roundRoll("Damage", res.damageRoll));
+    }
+
+    // Soak roll
+    if (res.soakRoll) {
+      entryParts.push(CombatNarrator.#roundRoll("Soak", res.soakRoll));
+    }
+
+    // Final damage result
+    const typeLabel = { B: "Bashing", L: "Lethal", A: "Aggravated" }[res.damageType] ?? res.damageType ?? "";
+    if (res.netDamage > 0) {
+      entryParts.push(`<div class="wod-rs-result wod-rs-hit">${res.netDamage} ${typeLabel} damage</div>`);
+    } else if (res.attackRoll && !res.contested) {
+      entryParts.push(`<div class="wod-rs-result wod-rs-miss">No damage</div>`);
+    }
+
+    // Conditions
+    if (res.healthUpdate?.wasStunned) entryParts.push(`<div class="wod-rs-condition">Stunned!</div>`);
+    if (res.healthUpdate?.wasIncapacitated) entryParts.push(`<div class="wod-rs-condition">Incapacitated!</div>`);
+    if (res.healthUpdate?.isDead) entryParts.push(`<div class="wod-rs-condition wod-rs-dead">Dead!</div>`);
+
+    return `<div class="wod-rs-entry">${entryParts.join("")}</div>`;
+  }
+
+  static #wrapRoundSummary(round, entries) {
+    return `<div class="wod-round-summary"><div class="wod-rs-header">Round ${round}</div>${entries.join("")}</div>`;
+  }
+
+  /** Compact roll display for round summary — human-readable format. */
   static #roundRoll(label, roll) {
     const pool = roll.finalPool ?? roll.pool ?? "?";
     const diff = roll.finalDifficulty ?? roll.difficulty ?? 6;
@@ -243,7 +330,32 @@ export class CombatNarrator {
         }).join("")
       : "";
 
-    return `<div class="wod-rs-line"><span class="wod-rs-label">${label}</span> <span class="wod-rs-info">${pool}d/${diff}</span> ${diceHtml} <span class="wod-rs-succ">${succ}✓</span></div>`;
+    return `<div class="wod-rs-line"><span class="wod-rs-label">${label}</span> <span class="wod-rs-info">${pool} dice, diff ${diff}</span> ${diceHtml} <span class="wod-rs-succ">${succ} success${succ !== 1 ? "es" : ""}</span></div>`;
+  }
+
+  // ── Visibility helpers ─────────────────────────────────────────────
+
+  /** Get user IDs of all GM users. */
+  static #getGMUserIds() {
+    return game.users?.filter(u => u.isGM)?.map(u => u.id) ?? [];
+  }
+
+  /** Build a map of non-GM userId → Set of actor IDs they own. */
+  static #buildPlayerActorMap(combat) {
+    const map = new Map(); // userId → Set<actorId>
+    combat?.combatants?.forEach?.(c => {
+      const actor = c.actor;
+      if (!actor) return;
+      // Find player owners (non-GM users who own this actor)
+      for (const [userId, perm] of Object.entries(actor.ownership ?? {})) {
+        if (perm < 3) continue; // OWNER = 3
+        const user = game.users?.get(userId);
+        if (!user || user.isGM) continue;
+        if (!map.has(userId)) map.set(userId, new Set());
+        map.get(userId).add(actor.id);
+      }
+    });
+    return map;
   }
 
   static async #send(actor, html, result) {
