@@ -77,20 +77,55 @@ export class WodManeuverPickerDialog {
       };
 
       // Build HTML using the same .wod-btn pattern as the action palette (ADR-025)
-      const rowsHtml = dialogData.rows.map(row => `
-        <button class="wod-btn ${row.isLastUsed ? "wod-btn-last" : ""}"
-                data-maneuver-id="${row.id}" data-index="${row.index}" title="${row.description || ""}">
-          <span class="wod-btn-label">${row.isFavorite ? "★ " : ""}<strong>${row.label}</strong></span>
-          <span class="wod-btn-dice">${row.pool} dice, diff ${row.difficulty}${row.damagePool ? ` · ${row.damagePool} ${row.damageType} dmg` : ""}</span>
-        </button>`).join("");
+      const rowsHtml = dialogData.rows.map(row => {
+        const desc = row.description || "";
+        const dmgLabel = row.damagePool ? `${row.damagePool} ${row.damageType} damage` : "No damage";
+        const tooltipContent = desc
+          ? `<div class="wod-mnv-tip"><div class="wod-mnv-tip-title">${row.label}</div><div class="wod-mnv-tip-desc">${desc}</div><div class="wod-mnv-tip-stats">${row.pool} dice · diff ${row.difficulty} · ${dmgLabel}</div></div>`
+          : "";
+        const infoBtn = desc
+          ? `<span class="wod-mnv-info" data-tooltip-html="${tooltipContent.replace(/"/g, '&quot;')}"><i class="fas fa-info-circle"></i></span>`
+          : "";
+        return `
+        <div class="wod-mnv-row">
+          <button class="wod-btn ${row.isLastUsed ? "wod-btn-last" : ""}"
+                  data-maneuver-id="${row.id}" data-index="${row.index}">
+            <span class="wod-btn-label">${row.isFavorite ? "★ " : ""}<strong>${row.label}</strong></span>
+            <span class="wod-btn-dice">${row.pool} dice, diff ${row.difficulty}${row.damagePool ? ` · ${row.damagePool} ${row.damageType} dmg` : ""}</span>
+          </button>${infoBtn}
+        </div>`;
+      }).join("");
+
+      const tooltipStyles = `
+        <style>
+          .wod-mnv-row { display: flex; align-items: stretch; gap: 4px; margin-bottom: 2px; }
+          .wod-mnv-row .wod-btn { flex: 1; }
+          .wod-mnv-info {
+            display: flex; align-items: center; justify-content: center;
+            width: 28px; cursor: help; color: var(--wod-accent, #b8860b);
+            font-size: 0.9em; opacity: 0.7; position: relative;
+          }
+          .wod-mnv-info:hover { opacity: 1; }
+          .wod-mnv-popup {
+            position: fixed; z-index: 10000; pointer-events: none;
+            background: #1a1a2e; color: #e0d6c8; border: 1px solid #b8860b;
+            border-radius: 6px; padding: 10px 14px; max-width: 320px; min-width: 200px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.7); font-size: 0.85em; line-height: 1.5;
+          }
+          .wod-mnv-tip-title { font-weight: bold; color: #b8860b; margin-bottom: 4px; font-size: 1.05em; }
+          .wod-mnv-tip-desc { margin-bottom: 6px; }
+          .wod-mnv-tip-stats { font-size: 0.85em; opacity: 0.75; border-top: 1px solid rgba(184,134,11,0.3); padding-top: 4px; }
+        </style>`;
 
       const content = `
+        ${tooltipStyles}
         <div class="wod-palette" style="max-height:60vh; overflow-y:auto;">
           <div class="wod-group">
             <span class="wod-group-title">Select Maneuver <small>Click or press 1–${dialogData.rows.length} · Enter = last used</small></span>
             ${rowsHtml}
           </div>
-        </div>`;
+        </div>
+        <div class="wod-mnv-popup" style="display:none;"></div>`;
 
       const dialog = new Dialog({
         title: `${dialogData.actorName} — Select Maneuver`,
@@ -122,6 +157,25 @@ export class WodManeuverPickerDialog {
           const btn = e.target.closest(".wod-btn[data-maneuver-id]");
           if (btn) finish(btn.dataset.maneuverId);
         });
+
+        // Info icon hover tooltips
+        const popup = el.querySelector(".wod-mnv-popup");
+        if (popup) {
+          el.querySelectorAll(".wod-mnv-info").forEach(icon => {
+            icon.addEventListener("mouseenter", (e) => {
+              const html = icon.dataset.tooltipHtml;
+              if (!html) return;
+              popup.innerHTML = html;
+              popup.style.display = "block";
+              const rect = icon.getBoundingClientRect();
+              popup.style.left = `${rect.right + 8}px`;
+              popup.style.top = `${rect.top - 10}px`;
+            });
+            icon.addEventListener("mouseleave", () => {
+              popup.style.display = "none";
+            });
+          });
+        }
 
         // Keyboard shortcuts
         const keyHandler = (e) => {
