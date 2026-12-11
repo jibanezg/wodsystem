@@ -1366,6 +1366,7 @@ export class WodTriggerConfigDialog extends FormApplication {
             case 'Technocrat-NPC':
             case 'Mage-NPC':
             case 'Demon-NPC':
+            case 'Paragon-NPC':
                 elementType = 'actor';
                 break;
             default:
@@ -1892,6 +1893,13 @@ export class WodTriggerConfigDialog extends FormApplication {
         };
         
         next.actions = this._normalizeActions(parsedActions, triggerIndex >= 0 ? triggers[triggerIndex]?.actions : null);
+
+        console.log("[WOD-TRIG] SAVE trigger  | attaching to doc:",
+            this.document?.documentName, "| id:", this.document?.id, "| uuid:", this.document?.uuid,
+            "| name/src:", this.document?.name ?? this.document?.texture?.src,
+            "| flagPath:", flagPath,
+            "| trigger:", next.name,
+            "| actions:", JSON.parse(JSON.stringify(next.actions ?? null)));
 
         if (triggerIndex >= 0) {
             triggers[triggerIndex] = next;

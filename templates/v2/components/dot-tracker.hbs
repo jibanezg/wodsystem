@@ -1,0 +1,14 @@
+{{!-- wod-dot-tracker — primitive dot rating (0..max). --}}
+<div class="wod-dot-tracker {{#if disabled}}is-disabled{{/if}}"
+     role="slider"
+     aria-valuemin="0"
+     aria-valuemax="{{max}}"
+     aria-valuenow="{{value}}"
+     {{#if ariaLabel}}aria-label="{{ariaLabel}}"{{/if}}
+     tabindex="{{#if disabled}}-1{{else}}0{{/if}}">
+  {{#each dots}}
+    <span class="wod-dot {{#if this.filled}}is-filled{{/if}}"
+          data-index="{{this.index}}"
+          aria-hidden="true"></span>
+  {{/each}}
+</div>

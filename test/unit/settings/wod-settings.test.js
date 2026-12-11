@@ -6,9 +6,39 @@ describe('WodSettings', () => {
   });
 
   describe('register()', () => {
-    it('registers exactly 20 settings', () => {
+    it('registers exactly 24 settings (incl. sheetRollWoundPenalties)', () => {
       WodSettings.register();
-      expect(game.settings.register).toHaveBeenCalledTimes(20);
+      expect(game.settings.register).toHaveBeenCalledTimes(24);
+    });
+
+    // STORY-11.11 Phase 0: legacy stylesheet rollback flag
+    it('registers useLegacyStylesheets (Boolean, false, client-scoped)', () => {
+      WodSettings.register();
+      expect(game.settings.register).toHaveBeenCalledWith(
+        "wodsystem",
+        "useLegacyStylesheets",
+        expect.objectContaining({
+          type: Boolean,
+          default: false,
+          scope: "client",
+          config: true,
+        })
+      );
+    });
+
+    // STORY-12.3: useNewUI global flag
+    it('registers useNewUI (Boolean, false, client-scoped)', () => {
+      WodSettings.register();
+      expect(game.settings.register).toHaveBeenCalledWith(
+        "wodsystem",
+        "useNewUI",
+        expect.objectContaining({
+          type: Boolean,
+          default: false,
+          scope: "client",
+          config: true,
+        })
+      );
     });
 
     // Core
@@ -193,6 +223,12 @@ describe('WodSettings', () => {
     it('psychologicalAftermath reads from game.settings', () => {
       game.settings.get.mockReturnValueOnce(false);
       expect(WodSettings.psychologicalAftermath).toBe(false);
+    });
+
+    it('useNewUI reads from game.settings', () => {
+      game.settings.get.mockReturnValueOnce(true);
+      expect(WodSettings.useNewUI).toBe(true);
+      expect(game.settings.get).toHaveBeenCalledWith('wodsystem', 'useNewUI');
     });
   });
 });

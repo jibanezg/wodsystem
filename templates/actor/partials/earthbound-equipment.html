@@ -37,6 +37,13 @@
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Range'}}"><strong>RNG:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.range" value="{{this.system.range}}" /></span>
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Rate'}}"><strong>RAT:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.rate" value="{{this.system.rate}}" /></span>
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Clip'}}"><strong>CLP:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.clip" value="{{this.system.clip}}" /></span>
+                {{#if this.usesClip}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.AmmoTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Ammo'}}:</strong> <input type="text" inputmode="numeric" data-item-id="{{this.id}}" data-field="system.ammo" value="{{this.ammoLoaded}}" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SpareClipsTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SpareClips'}}:</strong> <input type="text" inputmode="numeric" data-item-id="{{this.id}}" data-field="system.spare_clips" value="{{this.system.spare_clips}}" placeholder="∞" /></span>
+                {{/if}}
+                {{#if this.usesClip}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.RevolverTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Revolver'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.revolver" {{#if this.system.revolver}}checked{{/if}} /></span>
+                {{/if}}
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Concealment'}}"><strong>CON:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.concealment" value="{{this.system.concealment}}" /></span>
             </div>
             <div class="item-actions">
@@ -68,8 +75,25 @@
                 <input type="text" class="armor-name" data-item-id="{{this.id}}" data-field="name" value="{{this.name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorName'}}" />
             </div>
             <div class="item-stats">
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorTypeTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorType'}}:</strong>
+                    <select data-item-id="{{this.id}}" data-field="system.armor_type">
+                        <option value="armor" {{#unless this.isShield}}selected{{/unless}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorTypeArmor'}}</option>
+                        <option value="shield" {{#if this.isShield}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorTypeShield'}}</option>
+                    </select>
+                </span>
+                {{#if this.isShield}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldRatingTooltip'}}"><strong>RAT:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.shield_rating" value="{{this.shield.rating}}" min="0" max="10" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldDifficultyTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldDifficulty'}}:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.shield_difficulty" value="{{this.shield.difficulty}}" min="0" max="2" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Penalty'}}"><strong>PEN:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.penalty" value="{{this.system.penalty}}" min="-5" max="0" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldAggravatedTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksAggravated'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.soaks_aggravated" {{#if this.system.soaks_aggravated}}checked{{/if}} /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldFreeHandTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldFreeHand'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.shield_free_hand" {{#if this.system.shield_free_hand}}checked{{/if}} /></span>
+                {{else}}
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Rating'}}"><strong>RAT:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.rating" value="{{this.system.rating}}" min="0" max="10" /></span>
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Penalty'}}"><strong>PEN:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.penalty" value="{{this.system.penalty}}" min="-5" max="0" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksLethalTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksLethal'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.soaks_lethal" {{#if this.soaksLethal}}checked{{/if}} /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksAggravatedTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksAggravated'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.soaks_aggravated" {{#if this.system.soaks_aggravated}}checked{{/if}} /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.NoDexPenaltyTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.NoDexPenalty'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.no_dex_penalty" {{#if this.system.no_dex_penalty}}checked{{/if}} /></span>
+                {{/if}}
                 <span class="stat-mini stat-desc"><strong>DESC:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.description" value="{{this.system.description}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Description'}}" style="max-width: 200px;" /></span>
             </div>
             <div class="item-actions">

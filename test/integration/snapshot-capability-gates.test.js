@@ -208,12 +208,29 @@ describe('SoakCalculator — capability-based soak path selection', () => {
   });
 
   it('CAP16: soakRulesDefined=false → canSoak=false with pending message', () => {
-    const demon = makeActor({ type: "Demon" });
-    const snap = CombatSnapshot.from(demon);
-    // Demon has no soakRulesDefined capability (not in the supported list without effect)
-    // soakRulesDefined = ["Mortal","Mage","Technocrat","Spirit"].includes(type) → false for Demon
-    const soakCtx = SoakCalculator.build(snap, "B", {});
+    // Every playable type has soak rules now (Demon/Earthbound added 2026-12-02); an unknown type doesn't
+    const odd = makeActor({ type: "Unknown" });
+    const soakCtx = SoakCalculator.build(CombatSnapshot.from(odd), "B", {});
     expect(soakCtx.canSoak).toBe(false);
+  });
+
+  it('CAP16b: Demons soak bashing with Stamina, not lethal without armor (outside apocalyptic form)', () => {
+    for (const type of ["Demon", "Demon-NPC"]) {
+      const snap = CombatSnapshot.from(makeActor({ type }));
+      expect(SoakCalculator.build(snap, "B", {}).canSoak).toBe(true);
+      expect(SoakCalculator.build(snap, "L", {}).canSoak).toBe(false);
+    }
+  });
+
+  it('CAP16c: the Earthbound always soak lethal with Stamina (no mortal guise), not aggravated', () => {
+    for (const type of ["Earthbound", "Earthbound-NPC"]) {
+      const snap = CombatSnapshot.from(makeActor({ type, attributes: { stamina: 4 } }));
+      expect(SoakCalculator.build(snap, "B", {}).canSoak).toBe(true);
+      const lethal = SoakCalculator.build(snap, "L", {});
+      expect(lethal.canSoak).toBe(true);
+      expect(lethal.pool).toBe(4);
+      expect(SoakCalculator.build(snap, "A", {}).canSoak).toBe(false);
+    }
   });
 
   it('CAP17: Mortal with armor can soak Lethal', () => {

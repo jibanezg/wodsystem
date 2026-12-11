@@ -1,0 +1,60 @@
+{{!-- WodMortalSheetV2 — top-level shell. Built-in helpers only. --}}
+<div class="wod-mortal-sheet-v2" data-theme="{{theme}}">
+
+  <header class="wod-sheet-header">
+    <img class="wod-sheet-portrait"
+         src="{{identity.image}}"
+         data-edit="img"
+         alt="{{name}}" />
+    <div class="wod-sheet-identity-band">
+      <input type="text"
+             class="wod-sheet-name"
+             name="name"
+             value="{{name}}" />
+      <span class="wod-sheet-creature-tag">Mortal</span>
+    </div>
+  </header>
+
+  <nav class="wod-sheet-tabstrip" role="tablist" aria-label="Sheet sections">
+    {{#each tabs}}
+      <button type="button"
+              role="tab"
+              class="wod-sheet-tab {{#if this.isActive}}is-active{{/if}}"
+              id="wod-tab-{{this.id}}"
+              aria-controls="wod-panel-{{this.id}}"
+              aria-selected="{{this.ariaSelected}}"
+              tabindex="{{this.tabindex}}"
+              data-action="activateTab"
+              data-tab="{{this.id}}">{{this.label}}</button>
+    {{/each}}
+  </nav>
+
+  <main class="wod-sheet-body">
+
+    <section role="tabpanel"
+             id="wod-panel-identity"
+             aria-labelledby="wod-tab-identity"
+             class="wod-sheet-panel {{#if panelIdentityActive}}is-active{{/if}}"
+             data-scroll-key="identity">
+      {{> "systems/wodsystem/templates/v2/sheets/partials/mortal-identity.hbs" identity}}
+    </section>
+
+    <section role="tabpanel"
+             id="wod-panel-traits"
+             aria-labelledby="wod-tab-traits"
+             class="wod-sheet-panel {{#if panelTraitsActive}}is-active{{/if}}"
+             data-scroll-key="traits">
+      {{> "systems/wodsystem/templates/v2/sheets/partials/mortal-traits.hbs" traits}}
+    </section>
+
+    <section role="tabpanel"
+             id="wod-panel-powerEquipment"
+             aria-labelledby="wod-tab-powerEquipment"
+             class="wod-sheet-panel {{#if panelPowerEquipmentActive}}is-active{{/if}}"
+             data-scroll-key="powerEquipment">
+      {{> "systems/wodsystem/templates/v2/sheets/partials/mortal-power-equipment.hbs" powerEquipment}}
+    </section>
+
+  </main>
+
+</div>

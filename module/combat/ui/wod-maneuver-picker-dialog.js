@@ -1,5 +1,6 @@
 import { ManeuverRegistry, registerManeuvers } from "../domain/maneuver-registry.js";
 import { CombatSnapshot } from "../combat-snapshot.js";
+import { detectSpecialtyFromPool } from "../domain/specialty-detector.js";
 
 /**
  * WodManeuverPickerDialog — Maneuver selection UI for attack-cqc and attack-melee.
@@ -48,7 +49,7 @@ export class WodManeuverPickerDialog {
     const dialogData = WodManeuverPickerDialog.buildDialogData(actor, actionId, registry, snapshot, context);
 
     // If only one maneuver available (e.g., just Punch), auto-select it
-    if (dialogData.rows.length === 1) {
+    if (dialogData.rows.length === 1 && !dialogData.rows[0].unavailable) {
       const config = registry.compute(dialogData.rows[0].id, snapshot, context);
       await WodManeuverPickerDialog.#rememberLastUsed(actor, dialogData.rows[0].id);
       return config;
@@ -65,6 +66,13 @@ export class WodManeuverPickerDialog {
 
       const finish = async (maneuverId) => {
         if (resolved) return;
+        // Only a row offered here can be picked, and not a greyed-out one (Full Auto without
+        // AUTO ticked...). Enter re-picks the last maneuver used — possibly from another
+        // attack type or weapon, so it must be checked too.
+        if (maneuverId) {
+          const row = dialogData.rows.find(r => r.id === maneuverId);
+          if (!row || row.unavailable) return;
+        }
         resolved = true;
         try { dialog.close(); } catch { /* already closed */ }
         if (!maneuverId) {
@@ -84,14 +92,15 @@ export class WodManeuverPickerDialog {
           ? `<div class="wod-mnv-tip"><div class="wod-mnv-tip-title">${row.label}</div><div class="wod-mnv-tip-desc">${desc}</div><div class="wod-mnv-tip-stats">${row.pool} dice · diff ${row.difficulty} · ${dmgLabel}</div></div>`
           : "";
         const infoBtn = desc
-          ? `<span class="wod-mnv-info" data-tooltip-html="${tooltipContent.replace(/"/g, '&quot;')}"><i class="fas fa-info-circle"></i></span>`
+          ? `<span class="wod-mnv-info" data-maneuver-tip="${tooltipContent.replace(/"/g, '&quot;')}"><i class="fas fa-info-circle"></i></span>`
           : "";
         return `
         <div class="wod-mnv-row">
           <button class="wod-btn ${row.isLastUsed ? "wod-btn-last" : ""}"
-                  data-maneuver-id="${row.id}" data-index="${row.index}">
+                  data-maneuver-id="${row.id}" data-index="${row.index}"
+                  ${row.unavailable ? `disabled title="${row.unavailable.replace(/"/g, "&quot;")}" style="opacity:0.45; cursor:not-allowed;"` : ""}>
             <span class="wod-btn-label">${row.isFavorite ? "★ " : ""}<strong>${row.label}</strong></span>
-            <span class="wod-btn-dice">${row.pool} dice, diff ${row.difficulty}${row.damagePool ? ` · ${row.damagePool} ${row.damageType} dmg` : ""}</span>
+            <span class="wod-btn-dice">${row.unavailable ? String(row.unavailable).replace(/&/g, "&amp;").replace(/</g, "&lt;") : `${row.hasSpecialty ? "★ " : ""}${row.pool} dice, diff ${row.difficulty}${row.damagePool ? ` · ${row.damagePool} ${row.damageType} dmg` : ""}`}</span>
           </button>${infoBtn}
         </div>`;
       }).join("");
@@ -148,14 +157,16 @@ export class WodManeuverPickerDialog {
 
       // Attach click + keyboard handlers after render (use event delegation for robustness)
       const attachInterval = setInterval(() => {
-        const el = dialog.element?.[0] ?? dialog.element;
-        if (!el) return;
+        let el = dialog.element?.[0] ?? dialog.element;
+        // Foundry v13: dialog.element may be a jQuery object — ensure we get the raw DOM element
+        if (el?.jquery) el = el[0];
+        if (!el || typeof el.addEventListener !== "function") return;
         clearInterval(attachInterval);
 
         // Click delegation on dialog root — handles clicks on buttons or their child spans
         el.addEventListener("click", (e) => {
           const btn = e.target.closest(".wod-btn[data-maneuver-id]");
-          if (btn) finish(btn.dataset.maneuverId);
+          if (btn && !btn.disabled) finish(btn.dataset.maneuverId);
         });
 
         // Info icon hover tooltips
@@ -163,7 +174,7 @@ export class WodManeuverPickerDialog {
         if (popup) {
           el.querySelectorAll(".wod-mnv-info").forEach(icon => {
             icon.addEventListener("mouseenter", (e) => {
-              const html = icon.dataset.tooltipHtml;
+              const html = icon.dataset.maneuverTip;
               if (!html) return;
               popup.innerHTML = html;
               popup.style.display = "block";
@@ -182,7 +193,7 @@ export class WodManeuverPickerDialog {
           const num = parseInt(e.key);
           if (num >= 1 && num <= dialogData.rows.length) {
             e.preventDefault();
-            finish(dialogData.rows[num - 1].id);
+            if (!dialogData.rows[num - 1].unavailable) finish(dialogData.rows[num - 1].id);
           } else if (e.key === "Enter" && dialogData.lastUsed) {
             e.preventDefault();
             finish(dialogData.lastUsed);
@@ -219,12 +230,15 @@ export class WodManeuverPickerDialog {
 
     const rows = available.map((def, idx) => {
       const config = registry.compute(def.id, snapshot, context);
+      const poolAbilities = config?.poolAbilities ?? [];
+      const specialtyResult = detectSpecialtyFromPool(snapshot, poolAbilities);
       return {
         index: idx + 1,
         id: def.id,
         label: def.label,
         group: def.group,
-        pool: config?.pool ?? 0,
+        // Dice actually rolled: the roll applies the wound penalty (compute() returns the base pool)
+        pool: Math.max(0, (config?.pool ?? 0) + (config?.woundPenalty ?? 0)),
         difficulty: config?.difficulty ?? 6,
         damagePool: config?.damagePool ?? 0,
         damageType: config?.damageType ?? "B",
@@ -233,6 +247,9 @@ export class WodManeuverPickerDialog {
         isFavorite: favorites.includes(def.id),
         isLastUsed: def.id === lastUsed,
         description: def.description ?? "",
+        unavailable: config?.unavailable ?? null,
+        hasSpecialty: specialtyResult.specialty,
+        specialtyText: specialtyResult.specialtyText ?? "",
       };
     });
 

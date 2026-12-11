@@ -1,3 +1,5 @@
+import { detectSpecialtyFromPool } from "../domain/specialty-detector.js";
+
 /**
  * Attack CQC (Close Quarters Combat) — capability-aware pool.
  * STORY-067: Single button for all actor types.
@@ -39,6 +41,10 @@ export const AttackCqcAction = {
     const dex = snapshot.system?.attributes?.dexterity ?? 0;
     const brawl = snapshot.system?.abilities?.brawl ?? 0;
 
+    // Specialty detection: use maneuver poolAbilities if available, else default CQC pool
+    const poolAbilities = context._maneuverConfig?.poolAbilities ?? ["dexterity", "brawl"];
+    const { specialty, source: specialtySource } = detectSpecialtyFromPool(snapshot, poolAbilities);
+
     return {
       ...context,
       actionId: "attack-cqc",
@@ -47,6 +53,8 @@ export const AttackCqcAction = {
       difficulty: 6,
       damageBase: snapshot.system?.attributes?.strength ?? 0,
       damageType: "B",
+      specialty,
+      specialtySource,
     };
   },
 

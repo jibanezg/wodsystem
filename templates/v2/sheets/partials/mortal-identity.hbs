@@ -1,0 +1,69 @@
+{{!-- mortal-identity.hbs — Identity tab (bio + virtues + humanity + XP). --}}
+<div class="wod-identity-grid">
+
+  <fieldset class="wod-bio-card">
+    <legend>Concept</legend>
+    <div class="wod-bio-row">
+      <label>Concept
+        <input type="text" name="system.biography.concept" value="{{bio.concept}}" />
+      </label>
+      <label>Demeanor
+        <input type="text" name="system.biography.demeanor" value="{{bio.demeanor}}" />
+      </label>
+      <label>Nature
+        <input type="text" name="system.biography.nature" value="{{bio.nature}}" />
+      </label>
+    </div>
+    <label class="wod-bio-notes">Notes
+      <textarea name="system.biography.notes" rows="4">{{bio.notes}}</textarea>
+    </label>
+  </fieldset>
+
+  <fieldset class="wod-virtues-card">
+    <legend>Virtues</legend>
+    <div data-stat-row
+         data-label="Conscience"
+         data-path="system.virtues.conscience"
+         data-value="{{virtues.conscience}}"
+         data-max="5"
+         data-required="false"
+         data-specialties="[]"></div>
+    <div data-stat-row
+         data-label="Self-Control"
+         data-path="system.virtues.selfControl"
+         data-value="{{virtues.selfControl}}"
+         data-max="5"
+         data-required="false"
+         data-specialties="[]"></div>
+    <div data-stat-row
+         data-label="Courage"
+         data-path="system.virtues.courage"
+         data-value="{{virtues.courage}}"
+         data-max="5"
+         data-required="false"
+         data-specialties="[]"></div>
+  </fieldset>
+
+  <fieldset class="wod-humanity-card">
+    <legend>Humanity</legend>
+    <div data-stat-row
+         data-label="Humanity"
+         data-path="system.humanity"
+         data-value="{{humanity}}"
+         data-max="10"
+         data-required="false"
+         data-specialties="[]"></div>
+  </fieldset>
+
+  <fieldset class="wod-xp-card">
+    <legend>Experience</legend>
+    <label>Gained
+      <input type="number" name="system.experience.gained" value="{{experience.gained}}" min="0" />
+    </label>
+    <label>Spent
+      <input type="number" name="system.experience.spent" value="{{experience.spent}}" min="0" />
+    </label>
+    <span class="wod-xp-current">Current: <strong>{{experience.current}}</strong></span>
+  </fieldset>
+
+</div>

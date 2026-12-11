@@ -150,6 +150,10 @@
                     <option value="difficulty" {{#eq this.key "difficulty"}}selected{{/eq}}>{{i18n 'RollDialog.Difficulty'}}</option>
                     <option value="autoSuccess" {{#eq this.key "autoSuccess"}}selected{{/eq}}>{{i18n 'EffectManager.AutoSuccess'}}</option>
                     <option value="autoFail" {{#eq this.key "autoFail"}}selected{{/eq}}>{{i18n 'EffectManager.AutoFail'}}</option>
+                    <option value="system.modifiers.stamina" {{#eq this.key "system.modifiers.stamina"}}selected{{/eq}}>{{i18n 'WODSYSTEM.EffectManager.SoakStamina'}}</option>
+                    <option value="system.modifiers.magickArmor" {{#eq this.key "system.modifiers.magickArmor"}}selected{{/eq}}>{{i18n 'WODSYSTEM.EffectManager.SoakArmor'}}</option>
+                    <option value="system.behaviors.soaksLethal" {{#eq this.key "system.behaviors.soaksLethal"}}selected{{/eq}}>{{i18n 'WODSYSTEM.EffectManager.SoaksLethal'}}</option>
+                    <option value="system.behaviors.soaksAggravated" {{#eq this.key "system.behaviors.soaksAggravated"}}selected{{/eq}}>{{i18n 'WODSYSTEM.EffectManager.SoaksAggravated'}}</option>
                 </select>
                 <input type="number" class="modifier-value" name="modifiers.{{@index}}.value" value="{{this.value}}" placeholder="+2 or -2" />
                 <i class="fas fa-trash remove-modifier-row" title="{{i18n 'WODSYSTEM.Common.Delete'}}" style="cursor: pointer; color: #dc3545;"></i>

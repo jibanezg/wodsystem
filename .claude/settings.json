@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Users/Grimg/.claude/projects/c--Users-Grimg-AppData-Local-FoundryVTT-Data-systems-wodsystem/memory/**)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\Grimg\\.claude\\projects\\c--Users-Grimg-AppData-Local-FoundryVTT-Data-systems-wodsystem\\memory"
+    ]
+  }
+}

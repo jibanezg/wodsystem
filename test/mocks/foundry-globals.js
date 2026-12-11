@@ -54,7 +54,26 @@ global.Actor = class Actor {
     this.items = data.items || [];
     this.effects = data.effects || [];
   }
-  async update(data) { Object.assign(this.system, data.system || {}); }
+  async update(data) {
+    // Handle dot-notation paths (e.g., "system.attributes.physical.Strength": 5)
+    // Also handle Foundry's "-=key" deletion convention (e.g., "system.-=attributeSpecialties": null).
+    for (const [key, value] of Object.entries(data)) {
+      if (key.startsWith("system.")) {
+        const parts = key.split(".");
+        const last = parts[parts.length - 1];
+        if (last.startsWith("-=")) {
+          const deleteKey = last.slice(2);
+          const parentPath = parts.slice(0, -1).join(".");
+          const parent = parentPath === "" ? this : foundry.utils.getProperty(this, parentPath);
+          if (parent && typeof parent === "object") delete parent[deleteKey];
+        } else {
+          foundry.utils.setProperty(this, key, value);
+        }
+      } else if (key === "system") {
+        Object.assign(this.system, value);
+      }
+    }
+  }
   getFlag(scope, key) { return this.system?.flags?.[scope]?.[key]; }
   async setFlag(scope, key, value) {
     if (!this.system.flags) this.system.flags = {};

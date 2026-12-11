@@ -1,3 +1,5 @@
+import { detectSpecialtyFromPool } from "../domain/specialty-detector.js";
+
 /**
  * Defense — Unified defensive action (STORY-077).
  * Replaces: dodge, block, parry, desperate-defense, countermagick.
@@ -35,6 +37,10 @@ export const DefenseAction = {
     if (registry) {
       const config = registry.compute(maneuverId, snapshot, context);
       if (config) {
+        // Specialty detection from maneuver's poolAbilities
+        const poolAbilities = config.poolAbilities ?? DefenseAction._defaultPoolAbilities(maneuverId);
+        const { specialty, source: specialtySource } = detectSpecialtyFromPool(snapshot, poolAbilities);
+
         return {
           ...context,
           actionId: "defense",
@@ -44,6 +50,8 @@ export const DefenseAction = {
           isDesperateDefense: config.isDesperateDefense || false,
           maneuverId: config.maneuverId,
           appliesEffect: config.appliesEffect || null,
+          specialty,
+          specialtySource,
         };
       }
     }
@@ -51,6 +59,8 @@ export const DefenseAction = {
     // Fallback: if no registry available (tests), use dodge defaults
     const dex = snapshot.system?.attributes?.dexterity ?? 0;
     const athletics = snapshot.system?.abilities?.athletics ?? 0;
+    const fallbackPool = DefenseAction._defaultPoolAbilities(maneuverId);
+    const { specialty, source: specialtySource } = detectSpecialtyFromPool(snapshot, fallbackPool);
     return {
       ...context,
       actionId: "defense",
@@ -59,7 +69,24 @@ export const DefenseAction = {
       difficulty: 6,
       maneuverId: "dodge",
       appliesEffect: null,
+      specialty,
+      specialtySource,
     };
+  },
+
+  /**
+   * Default poolAbilities for common defense maneuvers (used when registry unavailable).
+   * @param {string} maneuverId
+   * @returns {string[]}
+   */
+  _defaultPoolAbilities(maneuverId) {
+    switch (maneuverId) {
+      case "block": return ["dexterity", "brawl"];
+      case "parry": return ["dexterity", "melee"];
+      case "shield-block": return ["dexterity", "melee"];
+      case "dodge":
+      default: return ["dexterity", "athletics"];
+    }
   },
 
   async execute(combatant, context = {}) {

@@ -16,10 +16,11 @@
 
 /* Color variables for demon actor sheets (lowercase) */
 .wod.sheet.actor.demon {
-    /* Primary Colors - Fire/Infernal (fire gradient: bright yellow-orange-black) */
-    --wod-primary: #FF8C00;           /* Orange - middle flame */
-    --wod-primary-dark: #000000;     /* Black - charred edges */
-    --wod-primary-light: #FFD700;     /* Bright yellow - hot center */
+    /* Primary Colors — bridged to v2 design tokens (Story 12-5b 2026-04-27).
+     * Hex fallbacks preserve pre-v2 behaviour. v2 source: styles/v2/themes/demon.css. */
+    --wod-primary: var(--wod-color-creature-primary, #FF8C00);    /* Orange — middle flame */
+    --wod-primary-dark: #000000;                                  /* Black — no v2 equivalent */
+    --wod-primary-light: var(--wod-color-creature-secondary, #FFD700); /* Bright yellow — hot center */
     
     /* Actor Sheet Input Variables - white backgrounds, black text */
     --wod-input-bg: #FFFFFF;
@@ -98,10 +99,10 @@
 .window-app.character-wizard.demon,
 .app.character-wizard.demon,
 .window-app.character-wizard.demon {
-    /* Primary Colors - Fire/Infernal */
-    --wod-primary: #FF8C00;
+    /* Primary Colors — bridged to v2 tokens (Story 12-5b). */
+    --wod-primary: var(--wod-color-creature-primary, #FF8C00);
     --wod-primary-dark: #000000;
-    --wod-primary-light: #FFD700;
+    --wod-primary-light: var(--wod-color-creature-secondary, #FFD700);
     
     /* Background Colors */
     --wod-bg-main: #1A0A0A;

@@ -54,7 +54,10 @@ export class WodEffectAssignment extends FormApplication {
         if (this.filterEffectTag) {
             effects = effects.filter(e => e.tags && e.tags.includes(this.filterEffectTag));
         }
-        
+
+        // Sort alphabetically by name (matches WodStatusEffectLibrary behaviour)
+        effects.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+
         data.effects = effects;
         data.selectedEffectIds = Array.from(this.selectedEffectIds);
         

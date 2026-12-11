@@ -205,8 +205,13 @@ export class TriggerActionExecutor {
         switch (mode) {
             case 'self':
             case 'source':
-                // Target is the document the trigger is anchored to (the source)
-                return context.document;
+                // Target is the document the trigger is ANCHORED to (the host),
+                // not the document that triggered the event. For cross-document
+                // triggers (e.g. a tile/light/region trigger firing off a door
+                // event), context.document is the triggering wall while
+                // context.triggerHost is the tile/light/region the trigger lives
+                // on. Prefer the host; fall back to document when they're the same.
+                return context.triggerHost || context.document;
                 
             case 'triggering':
                 // Target is the triggering token/actor
@@ -487,7 +492,14 @@ export class TriggerActionExecutor {
      */
     async _executeTileAssetAction(action, context) {
         let tile = null;
-        
+
+        if (this._debugMode) console.log("[WOD-TRIG] changeTileAsset IN | useCurrentTile:", action.useCurrentTile,
+            "| action.target:", action.target,
+            "| action.tileId:", action.tileId,
+            "| triggerHost:", context.triggerHost?.documentName, context.triggerHost?.id, "(", context.triggerHost?.texture?.src, ")",
+            "| context.document:", context.document?.documentName, context.document?.id, "(", context.document?.texture?.src, ")",
+            "| resolvedTarget:", context.resolvedTarget?.documentName, context.resolvedTarget?.id, "(", context.resolvedTarget?.texture?.src, ")");
+
         // Check useCurrentTile flag first (overrides target resolution)
         if (action.useCurrentTile) {
             if (context.triggerHost?.documentName === 'Tile') {
@@ -520,11 +532,16 @@ export class TriggerActionExecutor {
         }
         
         if (!tile) {
+            if (this._debugMode) console.log("[WOD-TRIG] changeTileAsset OUT | NO TILE RESOLVED — nothing changed");
             return;
         }
-        
+
         const newImg = action.tileImg || action.parameters?.tileImg || '';
-        
+
+        if (this._debugMode) console.log("[WOD-TRIG] changeTileAsset OUT | CHANGING tile id:", tile.id,
+            "| current src:", tile.texture?.src, "| -> new src:", newImg,
+            "| tile x,y,w,h:", tile.x, tile.y, tile.width, tile.height);
+
         // Empty string clears the tile image (makes it blank/invisible)
         await tile.update({ 'texture.src': newImg });
         

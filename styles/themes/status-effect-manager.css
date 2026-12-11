@@ -479,21 +479,15 @@ form.flexcol {
     gap: 0;
 }
 
-/* Override Foundry's max-height for effect assignment dialog specifically */
-#wod-effect-assignment.window-app.dialog .window-content,
-.app.dialog .window-app.wod-effect-assignment.dialog .window-content,
-.window-app.dialog.wod-effect-assignment.wod.dialog.effect-assignment.wizard .window-content,
-.window-app.dialog.wod-effect-assignment .window-content {
-    max-height: none !important; /* Remove max-height constraint */
-    height: auto !important;
-}
-
-/* Override dialog height to allow proper scrolling */
-.window-app.dialog.wod-effect-assignment {
-    height: auto !important;
-    min-height: 600px !important;
-    max-height: 90vh !important;
-}
+/* Effect-assignment dialog scroll — 2026-04-25 surgical revert.
+   Earlier overrides set `height: auto + max-height: none` on this dialog's
+   window-content with the goal of "removing constraints," but they broke the
+   global scroll rule in foundry-dialog-override.css:100-102 which already
+   gives every dialog a scrollable content area (overflow-y: auto, max-height:
+   70vh). Removing the override lets the global default work. The companion
+   rule on `.window-app.dialog.wod-effect-assignment` was dead code — that
+   class only exists on the inner <form>, not on the .window-app, so it
+   never matched. Dropped entirely. */
 
 /* Wizard Header */
 .wod-effect-assignment .wizard-header {

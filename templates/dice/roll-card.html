@@ -28,6 +28,9 @@
             <div class="successes">
                 <strong>Successes:</strong> <span class="success-count">{{successes}}</span>
             </div>
+            {{#if willpowerSuccesses}}
+            <div class="willpower-note"><i class="fas fa-fist-raised"></i> Willpower spent: +{{willpowerSuccesses}} success (can't be cancelled by 1s)</div>
+            {{/if}}
             {{#if isBotch}}
             <div class="botch-warning">BOTCH!</div>
             {{/if}}

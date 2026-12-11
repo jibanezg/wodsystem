@@ -19,6 +19,13 @@
     "wodsystem.js"
   ],
     "styles": [
+        "styles/v2/tokens.css",
+        "styles/v2/themes/mortal.css",
+        "styles/v2/themes/mage.css",
+        "styles/v2/themes/technocrat.css",
+        "styles/v2/themes/spirit.css",
+        "styles/v2/themes/demon.css",
+        "styles/v2/themes/earthbound.css",
         "styles/core/variables.css",
         "styles/mortal-sheet.css",
         "styles/themes/mortal.css",

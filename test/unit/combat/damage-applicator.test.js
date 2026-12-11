@@ -183,4 +183,30 @@ describe('DamageApplicator.applyEssence()', () => {
     await DamageApplicator.applyEssence(target, 3);
     expect(target.update).toHaveBeenCalledTimes(1);
   });
+
+  it('reads and writes the Spirit sheet field system.advantages.essence.current', async () => {
+    const target = makeTarget();
+    target.system.advantages = { essence: { current: 12, maximum: 15 } };
+    const result = await DamageApplicator.applyEssence(target, 4);
+    expect(result.previous).toBe(12);
+    expect(result.current).toBe(8);
+    expect(target.update).toHaveBeenCalledWith({ "system.advantages.essence.current": 8 });
+  });
+});
+
+describe('DamageApplicator with a longer health track (hybrids: extra Mauled levels)', () => {
+  const nineLevels = () => ["Bruised", "Hurt", "Injured", "Wounded", "Mauled", "Mauled", "Mauled", "Crippled", "Incapacitated"]
+    .map((name, index) => ({ index, name, penalty: 0, damageType: null, marked: false }));
+
+  it('7 damage on 9 levels is not Incapacitated (the last level is)', async () => {
+    const target = makeTarget({ levels: nineLevels() });
+    const result = await DamageApplicator.apply(target, 7, "L", 3);
+    expect(result.wasIncapacitated).toBe(false);
+    expect(result.isDead).toBe(false);
+  });
+
+  it('9 damage fills the track and Incapacitates; overflow beyond it kills', async () => {
+    expect((await DamageApplicator.apply(makeTarget({ levels: nineLevels() }), 9, "L", 3)).wasIncapacitated).toBe(true);
+    expect((await DamageApplicator.apply(makeTarget({ levels: nineLevels() }), 10, "L", 3)).isDead).toBe(true);
+  });
 });

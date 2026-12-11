@@ -511,6 +511,10 @@ export class WodEffectEditor extends FormApplication {
                     <option value="difficulty">${i18n('WODSYSTEM.RollDialog.Difficulty')}</option>
                     <option value="autoSuccess">${i18n('WODSYSTEM.EffectManager.AutoSuccess')}</option>
                     <option value="autoFail">${i18n('WODSYSTEM.EffectManager.AutoFail')}</option>
+                    <option value="system.modifiers.stamina">${i18n('WODSYSTEM.EffectManager.SoakStamina')}</option>
+                    <option value="system.modifiers.magickArmor">${i18n('WODSYSTEM.EffectManager.SoakArmor')}</option>
+                    <option value="system.behaviors.soaksLethal">${i18n('WODSYSTEM.EffectManager.SoaksLethal')}</option>
+                    <option value="system.behaviors.soaksAggravated">${i18n('WODSYSTEM.EffectManager.SoaksAggravated')}</option>
                 </select>
                 <input type="number" class="modifier-value" name="modifiers.${index}.value" value="0" placeholder="+2 or -2" />
                 <i class="fas fa-trash remove-modifier-row" title="${i18n('WODSYSTEM.Common.Delete')}" style="cursor: pointer; color: #dc3545;"></i>
@@ -701,7 +705,10 @@ export class WodEffectEditor extends FormApplication {
                         category: formData.category || '',
                         tags: selectedTags,
                         documentTypes: documentTypes,
-                        tokenEffects: tokenEffects
+                        tokenEffects: tokenEffects,
+                        // Soak capabilities (combat reads these): set from the rows, cleared when removed
+                        soaksLethal: changes.some(c => c.key === 'system.behaviors.soaksLethal' && Number(c.value) > 0),
+                        soaksAggravated: changes.some(c => c.key === 'system.behaviors.soaksAggravated' && Number(c.value) > 0)
                     }
                 }
             };

@@ -177,4 +177,142 @@ describe('CombatSnapshot', () => {
       expect(snapshot.capabilities.canCastEffects).toBe(true);
     });
   });
+
+  // STORY-10.1: Specialty support in CombatSnapshot (2026-04-24 amended: array shape)
+  describe('specialties (STORY-10.1)', () => {
+    it('includes specialties from parallel maps as string[]', () => {
+      const actor = makeActor({
+        system: {
+          attributes: {
+            physical: { Dexterity: 4, Strength: 3, Stamina: 2 },
+          },
+          abilities: {
+            talents: { Brawl: 4 },
+          },
+          attributeSpecialties: { Dexterity: "Fast Draw" },
+          abilitySpecialties: { Brawl: "Grappling" },
+        },
+      });
+      const snapshot = CombatSnapshot.from(actor);
+
+      expect(snapshot.system.specialties).toBeDefined();
+      expect(snapshot.system.specialties.dexterity).toEqual(["Fast Draw"]);
+      expect(snapshot.system.specialties.brawl).toEqual(["Grappling"]);
+      expect(snapshot.system.specialties.strength).toBeUndefined();
+    });
+
+    it('includes specialties from legacy-nested { value, specialty } format as single-item arrays', () => {
+      const actor = makeActor({
+        system: {
+          attributes: {
+            physical: {
+              Dexterity: { value: 4, specialty: "Fast Draw" },
+              Strength: { value: 3, specialty: "" },
+              Stamina: { value: 2, specialty: "" },
+            },
+          },
+          abilities: {
+            skills: {
+              Melee: { value: 5, specialty: "Swords" },
+            },
+          },
+        },
+      });
+      const snapshot = CombatSnapshot.from(actor);
+
+      expect(snapshot.system.specialties.dexterity).toEqual(["Fast Draw"]);
+      expect(snapshot.system.specialties.melee).toEqual(["Swords"]);
+      // Flattened values should still be numbers
+      expect(snapshot.system.attributes.dexterity).toBe(4);
+      expect(snapshot.system.abilities.melee).toBe(5);
+    });
+
+    it('includes specialties from canonical { value, specialties: [] } format', () => {
+      const actor = makeActor({
+        system: {
+          attributes: {
+            physical: {
+              Dexterity: { value: 5, specialties: ["Fast Draw", "Parkour"] },
+              Strength: { value: 3, specialties: [] },
+            },
+          },
+          abilities: {
+            skills: {
+              "Martial Arts": { value: 4, specialties: ["Aikido", "Kung Fu"] },
+            },
+          },
+        },
+      });
+      const snapshot = CombatSnapshot.from(actor);
+
+      expect(snapshot.system.specialties.dexterity).toEqual(["Fast Draw", "Parkour"]);
+      expect(snapshot.system.specialties["martial arts"]).toEqual(["Aikido", "Kung Fu"]);
+      expect(snapshot.system.specialties.strength).toBeUndefined();
+      expect(snapshot.system.attributes.dexterity).toBe(5);
+      expect(snapshot.system.abilities["martial arts"]).toBe(4);
+    });
+
+    it('includes specialties from secondary abilities (canonical array shape)', () => {
+      const actor = makeActor({
+        system: {
+          secondaryAbilities: {
+            skills: [{ name: "Fencing", value: 4, specialties: ["Foil", "Sabre"] }],
+            talents: [],
+            knowledges: [],
+          },
+        },
+      });
+      const snapshot = CombatSnapshot.from(actor);
+
+      expect(snapshot.system.specialties.fencing).toEqual(["Foil", "Sabre"]);
+      expect(snapshot.system.abilities.fencing).toBe(4);
+    });
+
+    it('includes specialties from secondary abilities (legacy single-string shape)', () => {
+      const actor = makeActor({
+        system: {
+          secondaryAbilities: {
+            skills: [{ name: "Fencing", value: 4, specialty: "Foil" }],
+            talents: [],
+            knowledges: [],
+          },
+        },
+      });
+      const snapshot = CombatSnapshot.from(actor);
+
+      expect(snapshot.system.specialties.fencing).toEqual(["Foil"]);
+      expect(snapshot.system.abilities.fencing).toBe(4);
+    });
+
+    it('flattens nested category format to plain numeric values', () => {
+      const actor = makeActor({
+        system: {
+          attributes: {
+            physical: {
+              Strength: { value: 3, specialties: [] },
+              Dexterity: { value: 4, specialties: ["Fast Draw"] },
+              Stamina: { value: 2, specialties: [] },
+            },
+            social: {
+              Charisma: { value: 2, specialties: [] },
+              Manipulation: { value: 1, specialties: [] },
+              Appearance: { value: 1, specialties: [] },
+            },
+            mental: {
+              Perception: { value: 3, specialties: [] },
+              Intelligence: { value: 2, specialties: [] },
+              Wits: { value: 2, specialties: [] },
+            },
+          },
+        },
+      });
+      const snapshot = CombatSnapshot.from(actor);
+
+      expect(snapshot.system.attributes.strength).toBe(3);
+      expect(snapshot.system.attributes.dexterity).toBe(4);
+      expect(snapshot.system.attributes.stamina).toBe(2);
+      expect(snapshot.system.attributes.charisma).toBe(2);
+      expect(snapshot.system.attributes.perception).toBe(3);
+    });
+  });
 });

@@ -1,0 +1,2170 @@
+/* World of Darkness Character Sheet Styles */
+/* Theme colors applied via CSS variables from styles/themes/mortal.css */
+
+.wod.sheet.actor {
+    min-width: 800px;
+    min-height: 600px;
+    display: flex;
+    flex-direction: column;
+}
+
+.wod.sheet.actor .sheet-body {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 3px;
+    min-height: 0;
+}
+
+/* Identity Section - Character Header */
+.wod.sheet.actor .sheet-header {
+    padding: 5px 10px;
+    background: var(--wod-bg-secondary, #f5f5f5);
+    border-bottom: 2px solid var(--wod-primary, #2D5016);
+    margin-bottom: 5px;
+}
+
+.wod.sheet.actor .identity-section {
+    display: grid;
+    grid-template-columns: 2fr 2fr 1.5fr 1.5fr;
+    gap: 10px;
+    align-items: end;
+}
+
+.wod.sheet.actor .identity-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.wod.sheet.actor .identity-field label {
+    font-weight: bold;
+    font-size: 10px;
+    color: var(--wod-primary, #2D5016);
+    text-transform: uppercase;
+}
+
+.wod.sheet.actor .identity-field input,
+.wod.sheet.actor .identity-field select {
+    padding: 3px 5px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-family: inherit;
+    font-size: 11px;
+}
+
+.wod.sheet.actor .archetype-select {
+    cursor: pointer;
+}
+
+/* Navigation Tabs */
+.wod.sheet.actor .sheet-tabs {
+    flex: 0;
+    display: flex;
+    border-bottom: 2px solid var(--wod-primary, #2D5016);
+    background: var(--wod-bg-tertiary, #f0f0f0);
+    padding: 0;
+    margin: 0 0 3px 0;
+}
+
+.wod.sheet.actor .sheet-tabs .item {
+    flex: 0 0 auto;
+    font-weight: bold;
+    padding: 4px 12px;
+    margin: 0;
+    background: #e0e0e0;
+    /* STORY-11.11 surgical: explicit dark text — themes overrode inherited color to white,
+       making inactive tabs unreadable on the light grey background. Falls back to #000
+       so any theme without --wod-text-main still gets readable contrast. */
+    color: var(--wod-text-main, #000);
+    border-right: 1px solid #ccc;
+    cursor: pointer;
+    font-size: 11px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: background 0.2s;
+}
+
+.wod.sheet.actor .sheet-tabs .item:hover {
+    background: #d0d0d0;
+    color: var(--wod-text-main, #000);
+}
+
+.wod.sheet.actor .sheet-tabs .item.active {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    border-bottom: none;
+}
+
+/* Tab Content */
+.wod.sheet.actor .tab {
+    display: none;
+}
+
+.wod.sheet.actor .tab.active {
+    display: block;
+}
+
+/* Main content layout - Grid based */
+.wod.sheet.actor .main-layout {
+    display: grid;
+    grid-template-columns: 70% 30%;
+    gap: 10px;
+    padding: 5px;
+    align-items: start;
+}
+
+.wod.sheet.actor .left-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wod.sheet.actor .attributes-abilities-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.wod.sheet.actor .health-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 200px;
+    max-height: 600px;
+    overflow-y: auto;
+}
+
+.wod.sheet.actor .advantages-bottom {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    padding: 5px;
+    border-top: 2px solid var(--wod-primary, #2D5016);
+}
+
+.wod.sheet.actor .advantage-column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    padding: 8px;
+    background: #fafafa;
+}
+
+.wod.sheet.actor .advantage-column-spacer {
+    /* Empty spacer to maintain 2-column grid alignment */
+    display: none;
+}
+
+/* Legacy column classes for backwards compatibility */
+.wod.sheet.actor .left-column {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.wod.sheet.actor .right-column {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.wod.sheet.actor .right-column-header {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    padding: 5px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 14px;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+}
+
+/* Section headers */
+.attributes-section h2,
+.abilities-section h2,
+.health-section h2 {
+    margin: 0 0 3px 0;
+    padding: 2px 3px;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    font-size: 0.9em;
+    text-align: center;
+    border-radius: 2px;
+}
+
+/* Attributes section */
+.wod.sheet.actor .attributes-section {
+    flex: 0 0 auto;
+}
+
+.wod.sheet.actor .attributes-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    height: auto;
+}
+
+.wod.sheet.actor .attribute-category {
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    padding: 2px;
+}
+
+.attribute-category h3 {
+    margin: 0 0 2px 0;
+    padding: 1px;
+    background: #f0f0f0;
+    font-size: 0.8em;
+    text-align: center;
+    border-bottom: 1px solid var(--wod-primary, #2D5016);
+}
+
+.wod.sheet.actor .attribute-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+/* Abilities section */
+.wod.sheet.actor .abilities-section {
+    flex: 0 0 auto;
+}
+
+.wod.sheet.actor .abilities-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    height: auto;
+}
+
+.wod.sheet.actor .ability-category {
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    padding: 2px;
+}
+
+.ability-category h3 {
+    margin: 0 0 2px 0;
+    padding: 1px;
+    background: #f0f0f0;
+    font-size: 0.8em;
+    text-align: center;
+    border-bottom: 1px solid var(--wod-primary, #2D5016);
+}
+
+.wod.sheet.actor .ability-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+/* Mortal Powers section */
+.wod.sheet.actor .mortal-powers-section {
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    padding: 8px 10px;
+    margin-bottom: 5px;
+}
+
+.wod.sheet.actor .numina-section {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.numina-section h4 {
+    margin: 0 0 5px 0;
+    padding: 3px 5px;
+    background: #f0f0f0;
+    font-size: 0.75em;
+    text-align: center;
+    border-bottom: 1px solid #ccc;
+}
+
+.wod.sheet.actor .numina-info {
+    font-size: 0.7em;
+    font-style: italic;
+    padding: 8px 10px;
+    background: #f9f9f9;
+    border-left: 2px solid var(--wod-primary, #2D5016);
+    margin-bottom: 5px;
+}
+
+.wod.sheet.actor .willpower-section {
+    margin-bottom: 5px;
+}
+
+.willpower-section h4 {
+    margin: 0 0 2px 0;
+    padding: 3px 5px;
+    background: #f0f0f0;
+    font-size: 0.75em;
+    text-align: center;
+    border-bottom: 1px solid #ccc;
+}
+
+.wod.sheet.actor .willpower-tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+}
+
+.wod.sheet.actor .willpower-permanent,
+.wod.sheet.actor .willpower-temporary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.7em;
+}
+
+.willpower-permanent label,
+.willpower-temporary label {
+    font-weight: bold;
+    margin-right: 3px;
+}
+
+/* Temporary willpower uses squares instead of circles */
+.wod.sheet.actor .willpower-temporary .dot {
+    border-radius: 0;  /* Remove circular shape for squares */
+}
+
+.backgrounds-section h4 {
+    margin: 5px 0 2px 0;
+    padding: 3px 5px;
+    background: #f0f0f0;
+    font-size: 0.75em;
+    text-align: center;
+    border-bottom: 1px solid #ccc;
+}
+
+.wod.sheet.actor .background-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 5px;
+}
+
+.wod.sheet.actor .background {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1px 0;
+    font-size: 0.7em;
+}
+
+.background label {
+    font-weight: bold;
+}
+
+.wod.sheet.actor .numina-placeholder {
+    font-size: 0.7em;
+    font-style: italic;
+    padding: 8px 10px;
+    background: #fff9e6;
+    border: 1px dashed #a67c00;
+    text-align: center;
+    margin-top: 5px;
+}
+
+/* Health section */
+.wod.sheet.actor .health-section {
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Active Effects Section */
+.wod.sheet.actor .active-effects-section {
+    border: 1px solid var(--wod-primary);
+    border-radius: 4px;
+    padding: 8px;
+    margin-top: 12px;
+    background: var(--wod-bg-light);
+}
+
+.wod.sheet.actor .effects-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.wod.sheet.actor .effects-header h3 {
+    margin: 0;
+    font-size: 0.85em;
+    color: var(--wod-primary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wod.sheet.actor .effects-count-badge {
+    background: var(--wod-primary);
+    color: white;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7em;
+    font-weight: bold;
+}
+
+/* Manage effects button removed - click on effect to edit, trash icon to delete */
+
+/* Effect preview styles moved to visual-polish.css for consistency */
+
+.wod.sheet.actor .effects-empty {
+    text-align: center;
+    padding: 12px 8px;
+}
+
+.wod.sheet.actor .effects-empty p {
+    margin: 0 0 8px 0;
+    font-size: 0.75em;
+    color: var(--wod-text-alt);
+    font-style: italic;
+}
+
+.wod.sheet.actor .create-first-effect {
+    background: var(--wod-success);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    padding: 4px 10px;
+    font-size: 0.75em;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.wod.sheet.actor .create-first-effect:hover {
+    background: var(--wod-primary);
+    transform: scale(1.05);
+}
+
+.wod.sheet.actor .reset-health {
+    padding: 4px 6px;
+    font-size: 0.7em;
+    background: transparent;
+    color: var(--wod-primary, #2D5016);
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.reset-health:hover {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+}
+
+.wod.sheet.actor .health-view-controls {
+    display: flex;
+    gap: 5px;
+    justify-content: flex-end;
+    padding: 5px;
+    border-top: 1px solid #ddd;
+    margin-top: 5px;
+}
+
+.wod.sheet.actor .health-edit-controls {
+    display: flex;
+    gap: 5px;
+    justify-content: flex-end;
+    padding-top: 8px;
+    margin-top: 5px;
+    border-top: 1px solid #ddd;
+}
+
+.reset-health i {
+    font-size: 10px;
+}
+
+.wod.sheet.actor .health-track {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+    margin-bottom: 5px;
+}
+
+.wod.sheet.actor .health-level {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.75em;
+}
+
+.wod.sheet.actor .health-box {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    border: 2px solid var(--wod-primary, #2D5016);
+    background: white;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    position: relative;
+}
+
+.wod.sheet.actor .health-box:hover {
+    background: #ffeeee;
+    transform: scale(1.1);
+    box-shadow: 0 0 3px rgba(128, 0, 0, 0.3);
+}
+
+/* Bashing: X character inside the square */
+.wod.sheet.actor .health-box.damage-bashing {
+    background: white;
+}
+
+.wod.sheet.actor .health-box.damage-bashing::after {
+    content: "X";
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--wod-primary, #2D5016);
+    line-height: 1;
+}
+
+/* Lethal: Diagonal stripes (zebra pattern) */
+.wod.sheet.actor .health-box.damage-lethal {
+    background: repeating-linear-gradient(
+        45deg,
+        white,
+        white 2px,
+        var(--wod-primary, #2D5016) 2px,
+        var(--wod-primary, #2D5016) 4px
+    );
+}
+
+/* Aggravated: Solid filled square */
+.wod.sheet.actor .health-box.damage-aggravated {
+    background: var(--wod-primary, #2D5016);
+}
+
+.wod.sheet.actor .health-name {
+    font-weight: bold;
+    min-width: 85px;
+}
+
+.wod.sheet.actor .health-penalty {
+    font-size: 0.85em;
+    color: #dc143c;
+    font-weight: bold;
+    min-width: 20px;
+}
+
+.wod.sheet.actor .health-summary {
+    margin-top: 5px;
+    padding: 5px;
+    border-top: 1px solid #ccc;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    font-size: 0.65em;
+    align-items: center;
+}
+
+.wod.sheet.actor .health-stat {
+    text-align: center;
+}
+
+.health-stat label {
+    font-size: 9px;
+    text-transform: uppercase;
+    color: #666;
+    display: block;
+}
+
+.health-stat span {
+    font-size: 14px;
+    font-weight: bold;
+    display: block;
+}
+
+/* Health Edit Mode */
+.wod.sheet.actor .toggle-health-edit {
+    padding: 4px 6px;
+    font-size: 0.7em;
+    background: transparent;
+    color: var(--wod-primary, #2D5016);
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.toggle-health-edit:hover {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+}
+
+.toggle-health-edit i {
+    margin: 0;
+}
+
+.wod.sheet.actor .health-edit-mode {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 5px;
+}
+
+.wod.sheet.actor .health-level-edit {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    padding: 5px;
+    background: #f9f9f9;
+    border: 1px solid #ddd;
+    border-radius: 2px;
+}
+
+.wod.sheet.actor .health-name-edit {
+    flex: 4;
+    padding: 4px 6px;
+    font-size: 0.75em;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+}
+
+.wod.sheet.actor .health-penalty-edit {
+    width: 60px;
+    padding: 4px 6px;
+    font-size: 0.75em;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    text-align: center;
+}
+
+.wod.sheet.actor .delete-health-level {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    font-size: 10px;
+    background: transparent;
+    color: #dc143c;
+    border: 1px solid #dc143c;
+    border-radius: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+}
+
+.delete-health-level:hover {
+    background: #dc143c;
+    color: white;
+}
+
+.wod.sheet.actor .add-health-level {
+    padding: 4px 6px;
+    font-size: 0.7em;
+    background: transparent;
+    color: #228b22;
+    border: 1px solid #228b22;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.add-health-level:hover {
+    background: #228b22;
+    color: white;
+}
+
+.add-health-level i {
+    margin: 0;
+}
+
+/* Dot-based interface styles */
+.wod.sheet.actor .attribute, .ability {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1px 0;
+    border-bottom: 1px solid #eee;
+    font-size: 0.7em;
+}
+
+.attribute:last-child, .ability:last-child {
+    border-bottom: none;
+}
+
+.attribute label, .ability label {
+    flex: 1;
+    font-weight: bold;
+    margin-right: 3px;
+}
+
+.wod.sheet.actor .dot-container {
+    display: flex;
+    gap: 1px;
+    align-items: center;
+}
+
+.wod.sheet.actor .dot {
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    background: white !important;
+}
+
+.dot:hover {
+    background: #ffcccc !important;
+    transform: scale(1.2);
+}
+
+.dot.filled {
+    background: var(--wod-primary, #2D5016) !important;
+}
+
+.dot.filled:hover {
+    background: var(--wod-primary-dark, #600000) !important;
+}
+
+/* Hidden input field for form submission */
+.wod.sheet.actor .dot-input, .health-input {
+    display: none;
+}
+
+/* STORY-10.1 (2026-04-24): Specialty button + popover (replaces old inline input) */
+
+/* Trigger button inside the dot-container, positioned to the left of the dots.
+   Dots remain right-aligned; button sits immediately before them with a small gap. */
+.wod.sheet.actor .dot-container .specialty-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    margin-right: 4px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--wod-primary, #2D5016);
+    cursor: pointer;
+    font-size: 0.7em;
+    line-height: 1;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+    flex: 0 0 auto;
+}
+.wod.sheet.actor .dot-container .specialty-button:hover,
+.wod.sheet.actor .dot-container .specialty-button:focus {
+    background: rgba(45, 80, 22, 0.1);
+    border-color: var(--wod-primary, #2D5016);
+    outline: none;
+}
+.wod.sheet.actor .dot-container .specialty-button i {
+    pointer-events: none;
+}
+
+/* Red-outline warning on trait labels that require a specialty but have none (AC8) */
+.wod.sheet.actor .trait-label.specialty-required.missing,
+.wod.sheet.actor .ability-name-input.specialty-required.missing {
+    outline: 1px solid #b23a3a;
+    outline-offset: 1px;
+    border-radius: 2px;
+}
+
+/* Popover (mounted on document.body, anchored via JS) */
+.wod-specialty-popover {
+    min-width: 220px;
+    max-width: 320px;
+    padding: 8px 10px 10px;
+    background: #f4efe5;
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    font-family: "Signika", sans-serif;
+    font-size: 0.85em;
+    color: #1a1a1a;
+}
+.wod-specialty-popover__header {
+    font-weight: 600;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(45, 80, 22, 0.3);
+    color: var(--wod-primary, #2D5016);
+}
+.wod-specialty-popover__list {
+    list-style: none;
+    margin: 0 0 6px 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-height: 22px;
+}
+.wod-specialty-popover__empty {
+    font-style: italic;
+    color: #888;
+    font-size: 0.9em;
+}
+.wod-specialty-popover__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 8px;
+    background: rgba(45, 80, 22, 0.12);
+    border: 1px solid rgba(45, 80, 22, 0.4);
+    border-radius: 10px;
+    font-size: 0.9em;
+}
+.wod-specialty-popover__chip-label {
+    line-height: 1;
+}
+.wod-specialty-popover__chip-remove {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: #664;
+    font-size: 1em;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 50%;
+}
+.wod-specialty-popover__chip-remove:hover {
+    background: rgba(178, 58, 58, 0.15);
+    color: #b23a3a;
+}
+.wod-specialty-popover__form {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+}
+.wod-specialty-popover__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 2px 6px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 0.9em;
+    background: #fff;
+}
+.wod-specialty-popover__input:focus {
+    border-color: var(--wod-primary, #2D5016);
+    outline: none;
+}
+.wod-specialty-popover__add {
+    flex: 0 0 auto;
+    padding: 0 8px;
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    background: var(--wod-primary, #2D5016);
+    color: #fff;
+    font-size: 0.85em;
+    cursor: pointer;
+}
+.wod-specialty-popover__add:hover {
+    filter: brightness(1.1);
+}
+
+/* Biography Tab Content */
+.wod.sheet.actor .biography-content {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 0.8em;
+}
+
+.bio-fields-section h3,
+.secondary-abilities-section h3,
+.virtues-humanity-section h3,
+.backstory-section h3,
+.notes-section h3 {
+    margin: 0 0 5px 0;
+    padding: 3px;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    font-size: 1em;
+    text-align: center;
+    border-radius: 2px;
+}
+
+/* Bio Profile Layout - Image on left, fields on right */
+.wod.sheet.actor .bio-profile-layout {
+    display: flex;
+    gap: 15px;
+    align-items: flex-start;
+}
+
+/* Character Portrait Container (Left Side) */
+.wod.sheet.actor .character-portrait-container {
+    flex: 0 0 180px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.wod.sheet.actor .character-portrait {
+    width: 180px;
+    height: 220px;
+    object-fit: cover;
+    border: 3px solid var(--wod-primary, #2D5016);
+    border-radius: 4px;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.15);
+}
+
+.wod.sheet.actor .no-image-placeholder {
+    width: 180px;
+    height: 220px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
+    border: 3px dashed #ccc;
+    border-radius: 4px;
+    color: #999;
+}
+
+.wod.sheet.actor .no-image-placeholder i {
+    font-size: 4em;
+    opacity: 0.3;
+}
+
+.wod.sheet.actor .portrait-input-wrapper {
+    width: 100%;
+}
+
+.wod.sheet.actor .image-controls {
+    display: flex;
+    gap: 3px;
+    width: 100%;
+    align-items: stretch;
+}
+
+.wod.sheet.actor .portrait-image-path {
+    flex: 1;
+    padding: 4px 6px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    font-size: 9px;
+    background: #fafafa;
+    min-width: 0;
+}
+
+.wod.sheet.actor .image-controls button {
+    flex: 0 0 auto;
+    padding: 4px 6px;
+    border: 1px solid var(--wod-primary, #2D5016);
+    background: white;
+    color: var(--wod-primary, #2D5016);
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 0.85em;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wod.sheet.actor .image-controls button i {
+    font-size: 1em;
+}
+
+.wod.sheet.actor .image-controls button:hover {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.wod.sheet.actor .clear-image {
+    background: #fff;
+    color: #d32f2f;
+    border-color: #d32f2f;
+}
+
+.wod.sheet.actor .clear-image:hover {
+    background: #d32f2f;
+    color: white;
+}
+
+/* Bio Grid (Right Side) */
+.wod.sheet.actor .bio-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    align-content: start;
+}
+
+.wod.sheet.actor .bio-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.bio-field label {
+    font-size: 9px;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: var(--wod-primary, #2D5016);
+    letter-spacing: 0.5px;
+}
+
+.bio-field input {
+    padding: 5px 8px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    font-size: 11px;
+    background: #fafafa;
+    transition: all 0.2s;
+}
+
+.bio-field input:focus {
+    background: white;
+    border-color: var(--wod-primary, #2D5016);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(45, 80, 22, 0.1);
+}
+
+/* Focus Section */
+.wod.sheet.actor .focus-section {
+    padding: 10px;
+}
+
+.wod.sheet.actor .focus-section h3 {
+    margin: 0 0 10px 0;
+    padding: 3px;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    font-size: 1em;
+    text-align: center;
+    border-radius: 2px;
+}
+
+/* Focus Layout - Paradigm/Practices on left, Instruments on right */
+.wod.sheet.actor .focus-layout {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+}
+
+.wod.sheet.actor .focus-left {
+    flex: 0 0 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.wod.sheet.actor .focus-right {
+    flex: 0 0 400px;
+}
+
+.wod.sheet.actor .focus-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.wod.sheet.actor .focus-field label {
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: var(--wod-primary, #2D5016);
+    letter-spacing: 0.5px;
+}
+
+.wod.sheet.actor .focus-field input {
+    padding: 8px 10px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    font-size: 11px;
+    background: #fafafa;
+    transition: all 0.2s;
+    min-height: 60px;
+}
+
+.wod.sheet.actor .focus-field input:focus {
+    background: white;
+    border-color: var(--wod-primary, #2D5016);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(45, 80, 22, 0.1);
+}
+
+.wod.sheet.actor .focus-instruments {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wod.sheet.actor .instruments-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+}
+
+.wod.sheet.actor .instruments-header label {
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: var(--wod-primary, #2D5016);
+    letter-spacing: 0.5px;
+}
+
+.wod.sheet.actor .instruments-count {
+    font-size: 9px;
+    color: #666;
+    font-style: italic;
+}
+
+.wod.sheet.actor .instruments-list {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding-right: 3px;
+}
+
+.wod.sheet.actor .instruments-list::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wod.sheet.actor .instruments-list::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 3px;
+}
+
+.wod.sheet.actor .instruments-list::-webkit-scrollbar-thumb {
+    background: #ccc;
+    border-radius: 3px;
+}
+
+.wod.sheet.actor .instruments-list::-webkit-scrollbar-thumb:hover {
+    background: #999;
+}
+
+.wod.sheet.actor .instrument-item {
+    display: flex;
+    gap: 3px;
+    align-items: center;
+}
+
+.wod.sheet.actor .instrument-item input {
+    flex: 1;
+    padding: 4px 6px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 10px;
+    background: #fafafa;
+    transition: all 0.2s;
+    min-width: 0;
+}
+
+.wod.sheet.actor .instrument-item input:focus {
+    background: white;
+    border-color: var(--wod-primary, #2D5016);
+    outline: none;
+}
+
+.wod.sheet.actor .remove-instrument {
+    padding: 3px 5px;
+    background: #fff;
+    border: 1px solid #d32f2f;
+    color: #d32f2f;
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 0.7em;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wod.sheet.actor .remove-instrument:hover:not(:disabled) {
+    background: #d32f2f;
+    color: white;
+    transform: translateY(-1px);
+}
+
+.wod.sheet.actor .remove-instrument:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.wod.sheet.actor .add-instrument {
+    padding: 5px 8px;
+    background: white;
+    border: 1px solid var(--wod-primary, #2D5016);
+    color: var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 0.8em;
+    transition: all 0.2s;
+    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+}
+
+.wod.sheet.actor .add-instrument:hover {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Secondary Abilities */
+.wod.sheet.actor .secondary-abilities-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.wod.sheet.actor .secondary-ability-category {
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    padding: 5px;
+}
+
+.secondary-ability-category h4 {
+    margin: 0 0 5px 0;
+    padding: 2px;
+    background: #f0f0f0;
+    font-size: 0.85em;
+    text-align: center;
+    border-bottom: 1px solid var(--wod-primary, #2D5016);
+}
+
+.wod.sheet.actor .secondary-ability {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    margin-bottom: 3px;
+    font-size: 0.75em;
+}
+
+.wod.sheet.actor .secondary-ability .ability-name {
+    flex: 1;
+    padding: 2px 4px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 10px;
+}
+
+.wod.sheet.actor .delete-secondary-ability {
+    cursor: pointer;
+    color: #dc143c;
+    font-size: 12px;
+}
+
+.delete-secondary-ability:hover {
+    color: #8b0000;
+}
+
+.wod.sheet.actor.mortal button,
+.wod.sheet.actor.mortal button {
+    padding: 3px 8px;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    border: none;
+    border-radius: 2px;
+    cursor: pointer;
+    font-weight: bold;
+    text-transform: uppercase;
+    font-size: 9px;
+    transition: background 0.2s;
+    margin-top: 3px;
+}
+
+.wod.sheet.actor.mortal button:hover,
+.wod.sheet.actor.mortal button:hover {
+    background: #a00000;
+}
+
+/* Virtues & Humanity - Compact Layout */
+.wod.sheet.actor .virtues-humanity-section {
+    margin-bottom: 5px;
+}
+
+.virtues-humanity-section h4 {
+    margin: 0 0 2px 0;
+    padding: 3px 5px;
+    background: #f0f0f0;
+    font-size: 0.75em;
+    text-align: center;
+    border-bottom: 1px solid #ccc;
+}
+
+.wod.sheet.actor .virtues-compact {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+}
+
+.wod.sheet.actor .virtue-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.7em;
+}
+
+.virtue-item label {
+    font-weight: bold;
+    min-width: 80px;
+    color: var(--wod-primary, #2D5016);
+}
+
+.wod.sheet.actor .humanity-item {
+    border-top: 1px solid #ddd;
+    padding-top: 2px;
+    margin-top: 2px;
+}
+
+/* Backstory and Notes */
+.wod.sheet.actor textarea {
+    width: 100%;
+    padding: 5px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-family: inherit;
+    font-size: 11px;
+    resize: vertical;
+}
+
+/* Merits & Flaws Tab */
+.wod.sheet.actor .merits-flaws-content {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.wod.sheet.actor .merits-section,
+.wod.sheet.actor .flaws-section {
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    padding: 5px;
+}
+
+.merits-section h3,
+.flaws-section h3 {
+    margin: 0 0 5px 0;
+    padding: 3px;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    font-size: 0.9em;
+    text-align: center;
+    border-radius: 2px;
+}
+
+.wod.sheet.actor .merit-list, .flaw-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.wod.sheet.actor .merit-item, .flaw-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.75em;
+}
+
+.wod.sheet.actor .merit-name-container,
+.wod.sheet.actor .flaw-name-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    position: relative;
+}
+
+.wod.sheet.actor .merit-name, .flaw-name {
+    flex: 1;
+    padding: 3px 5px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 11px;
+}
+
+.wod.sheet.actor .merit-reference-btn,
+.wod.sheet.actor .flaw-reference-btn {
+    cursor: pointer;
+    color: #9C27B0;
+    font-size: 12px;
+    padding: 2px 4px;
+    border-radius: 2px;
+    transition: all 0.2s;
+    opacity: 0;
+    visibility: hidden;
+}
+
+.wod.sheet.actor .merit-reference-btn.has-reference,
+.wod.sheet.actor .flaw-reference-btn.has-reference {
+    opacity: 0.7;
+    visibility: visible;
+}
+
+.wod.sheet.actor .merit-reference-btn.has-reference:hover,
+.wod.sheet.actor .flaw-reference-btn.has-reference:hover {
+    opacity: 1;
+    color: #7B1FA2;
+    background: rgba(156, 39, 176, 0.1);
+}
+
+.wod.sheet.actor .delete-merit, .delete-flaw, .delete-background {
+    cursor: pointer;
+    color: #dc143c;
+    font-size: 12px;
+}
+
+.delete-merit:hover, .delete-flaw:hover, .delete-background:hover {
+    color: #8b0000;
+}
+
+/* Background Item Styling */
+.wod.sheet.actor .background-item {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    margin-bottom: 3px;
+    font-size: 0.75em;
+}
+
+/* Adaptive dot sizing for backgrounds - force 5 dots per row */
+.wod.sheet.actor .background-item .dot-container {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2px !important;
+    max-width: 50px !important; /* 5 dots * 8px + 4 gaps * 2px = 48px */
+    width: 50px !important;
+}
+
+/* Smaller dots for all backgrounds */
+.wod.sheet.actor .background-item .dot-container .dot {
+    width: 8px !important;
+    height: 8px !important;
+}
+
+/* Disabled dots - grayed out and non-clickable */
+.wod.sheet.actor .background-item .dot-container .dot.disabled {
+    opacity: 0.3 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    background-color: #ccc !important;
+    border-color: #999 !important;
+}
+
+.wod.sheet.actor .background-item .dot-container .dot.disabled.filled {
+    background-color: #999 !important;
+    border-color: #777 !important;
+}
+
+.wod.sheet.actor .background-name-select {
+    flex: 1;
+    padding: 2px 4px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 10px;
+}
+
+.wod.sheet.actor .background-custom-name {
+    flex: 1;
+    padding: 2px 4px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 10px;
+}
+
+.wod.sheet.actor .background-controls {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid #ddd;
+}
+
+.wod.sheet.actor .background-pagination {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wod.sheet.actor .pagination-btn {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--wod-primary, #2D5016);
+    background: white;
+    color: var(--wod-primary, #2D5016);
+    border-radius: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    transition: all 0.2s;
+}
+
+.pagination-btn:hover:not(:disabled) {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+}
+
+.pagination-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    border-color: #ccc;
+    color: #ccc;
+}
+
+.wod.sheet.actor .pagination-info {
+    font-size: 0.7em;
+    color: #666;
+    min-width: 40px;
+    text-align: center;
+}
+
+.wod.sheet.actor .merit-flaw-summary {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-around;
+    padding: 10px;
+    background: #f0f0f0;
+    border-radius: 2px;
+    margin-top: 10px;
+    font-size: 0.8em;
+}
+
+.wod.sheet.actor .summary-item {
+    text-align: center;
+}
+
+.summary-item label {
+    font-weight: bold;
+    display: block;
+    margin-bottom: 3px;
+}
+
+/* Minimal + Button Styling */
+button.add-merit,
+button.add-flaw,
+button.add-background,
+button.add-secondary-talent,
+button.add-secondary-skill,
+button.add-secondary-knowledge {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-size: 16px;
+    line-height: 1;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+    margin-top: 5px;
+}
+
+button.add-merit:hover,
+button.add-flaw:hover,
+button.add-background:hover,
+button.add-secondary-talent:hover,
+button.add-secondary-skill:hover,
+button.add-secondary-knowledge:hover {
+    background: var(--wod-primary-dark, #600000);
+}
+
+/* Responsive Design */
+@media (max-width: 800px) {
+    .wod.sheet.actor {
+        min-width: 600px;
+    }
+    
+.wod.sheet.actor .main-layout {
+        grid-template-columns: 1fr;
+    }
+    
+.wod.sheet.actor .left-content {
+        order: 1;
+    }
+    
+.wod.sheet.actor .health-sidebar {
+        order: 2;
+    }
+    
+.wod.sheet.actor .advantages-bottom {
+        grid-template-columns: 1fr;
+    }
+    
+.wod.sheet.actor .advantage-column-spacer {
+        display: none;
+    }
+    
+.wod.sheet.actor .attributes-grid,
+.wod.sheet.actor .abilities-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ========================================
+   TRAITS TAB (Secondary Abilities + Merits & Flaws)
+   ======================================== */
+
+.wod.sheet.actor .traits-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    padding: 10px;
+}
+
+.wod.sheet.actor .secondary-abilities-container {
+    width: 100%;
+}
+
+.wod.sheet.actor .merits-flaws-container {
+    width: 100%;
+}
+
+/* Secondary abilities styling adjustments for combined view */
+.wod.sheet.actor .secondary-abilities-container .abilities-section h2 {
+    font-size: 1.1em;
+    margin-bottom: 10px;
+}
+
+/* Merits & flaws styling adjustments for combined view */
+.wod.sheet.actor .merits-flaws-container h2 {
+    font-size: 1.1em;
+    margin: 0 0 10px 0;
+}
+
+/* Status Effects Management Button */
+.health-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.health-header h2 {
+    margin: 0;
+}
+
+/* Manage effects button removed - redundant */
+
+/* ========================================
+   CHARACTER CREATION WIZARD OVERLAY
+   ======================================== */
+
+.wod.sheet.actor .wizard-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    backdrop-filter: blur(3px);
+}
+
+.wod.sheet.actor .wizard-overlay-content {
+    text-align: center;
+    max-width: 500px;
+    padding: 3rem;
+    animation: fadeInScale 0.4s ease-out;
+}
+
+@keyframes fadeInScale {
+    from {
+        opacity: 0;
+        transform: scale(0.9);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.wod.sheet.actor .wizard-overlay-icon {
+    font-size: 4rem;
+    color: var(--wod-primary, #2D5016);
+    margin-bottom: 1.5rem;
+    animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+}
+
+.wod.sheet.actor .wizard-overlay-content h2 {
+    color: white;
+    font-size: 2rem;
+    margin: 0 0 1rem 0;
+    font-weight: 700;
+}
+
+.wod.sheet.actor .wizard-overlay-description {
+    color: #b0b0b0;
+    font-size: 1rem;
+    line-height: 1.6;
+    margin: 0 0 2rem 0;
+}
+
+.wod.sheet.actor button.start-character-wizard-overlay {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 2rem;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.125rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 12px rgba(45, 80, 22, 0.4);
+}
+
+.wod.sheet.actor button.start-character-wizard-overlay:hover {
+    background: var(--wod-primary-dark, #1a3009);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(45, 80, 22, 0.6);
+}
+
+.wod.sheet.actor button.start-character-wizard-overlay i {
+    font-size: 1.25rem;
+}
+
+.wod.sheet.actor .wizard-overlay-hint {
+    margin-top: 1.5rem;
+    color: #666;
+    font-size: 0.875rem;
+    font-style: italic;
+}
+
+/* ========================================
+   WOD IMAGE PICKER MODAL
+   Simple, consistent with other WoD dialogs
+   ======================================== */
+
+.wod-image-picker-modal {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10000;
+}
+
+.wod-image-picker-content {
+    background: white;
+    border: 2px solid #4682B4;
+    border-radius: 8px;
+    width: 340px;
+    max-width: 90vw;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.wod-image-picker-header {
+    background: linear-gradient(135deg, #4682B4 0%, #2F4F6F 100%);
+    color: white;
+    padding: 10px 12px;
+    border-radius: 6px 6px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.wod-image-picker-header h3 {
+    margin: 0;
+    font-size: 1em;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wod-image-picker-close {
+    background: transparent;
+    border: none;
+    color: white;
+    cursor: pointer;
+    padding: 4px;
+    opacity: 0.8;
+}
+
+.wod-image-picker-close:hover {
+    opacity: 1;
+}
+
+.wod-image-picker-body {
+    padding: 16px;
+}
+
+.wod-image-picker-preview {
+    width: 100%;
+    height: 120px;
+    background: #f8f9fa;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+    overflow: hidden;
+}
+
+.wod-image-picker-preview img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.wod-image-picker-preview .no-preview {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    color: #999;
+}
+
+.wod-image-picker-preview .no-preview i {
+    font-size: 2em;
+    opacity: 0.5;
+}
+
+.wod-image-picker-preview .no-preview span {
+    font-size: 0.8em;
+}
+
+.wod-image-picker-input-group {
+    margin-bottom: 12px;
+}
+
+.wod-image-picker-input-group label {
+    display: block;
+    font-size: 0.85em;
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 4px;
+}
+
+.wod-image-picker-input-group input {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 0.9em;
+    box-sizing: border-box;
+}
+
+.wod-image-picker-input-group input:focus {
+    outline: none;
+    border-color: #4682B4;
+}
+
+.wod-image-picker-upload {
+    margin-bottom: 8px;
+}
+
+.wod-upload-btn {
+    background: #6c757d;
+    color: white;
+    border: none;
+    padding: 8px 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.85em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wod-upload-btn:hover {
+    background: #5a6268;
+}
+
+.wod-image-picker-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 12px 16px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.wod-image-picker-cancel,
+.wod-image-picker-save {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.wod-image-picker-cancel {
+    background: #6c757d;
+    color: white;
+}
+
+.wod-image-picker-cancel:hover {
+    background: #5a6268;
+}
+
+.wod-image-picker-save {
+    background: #28a745;
+    color: white;
+}
+
+.wod-image-picker-save:hover {
+    background: #218838;
+}
+
+/* Backgrounds Expanded Modal - General Styles for All Sheet Types */
+.bg-modal-overlay {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, 0.6) !important;
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    z-index: 1000 !important; /* High enough to appear above all Foundry UI */
+}
+
+.bg-modal {
+    width: 60% !important;
+    height: 70% !important;
+    max-width: 900px !important;
+    max-height: 800px !important;
+    background: var(--wod-bg-main, #2a2a2a) !important;
+    border: 2px solid var(--wod-primary, #4a90e2) !important;
+    border-radius: 6px !important;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    position: relative !important;
+    overflow: hidden !important;
+}
+
+.bg-modal-header {
+    background: var(--wod-primary, #4a90e2);
+    color: white;
+    padding: 10px 15px;
+    border-radius: 4px 4px 0 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--wod-primary-dark, #357abd);
+    flex-shrink: 0;
+}
+
+.bg-modal-title {
+    margin: 0;
+    font-size: 1.1em;
+    font-weight: bold;
+}
+
+.close-bg-modal {
+    color: white;
+    font-size: 1.2em;
+    cursor: pointer;
+    transition: opacity 0.2s;
+    background: none;
+    border: none;
+    padding: 0;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.close-bg-modal:hover {
+    opacity: 0.7;
+}
+
+.bg-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+}
+
+.bg-modal-step-category,
+.bg-modal-step-background {
+    margin-bottom: 15px;
+}
+
+.bg-modal-step-category label,
+.bg-modal-step-background label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: var(--wod-text-main, #ffffff);
+}
+
+.select-bg-category,
+.bg-modal-step-background select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--wod-border-light, #555);
+    border-radius: 3px;
+    background: var(--wod-bg-input, #3a3a3a);
+    color: var(--wod-text-main, #ffffff);
+    font-size: 0.9em;
+    box-sizing: border-box;
+}
+
+.bg-modal-form {
+    margin-top: 15px;
+    flex: 1;
+}
+
+.bg-modal-footer {
+    padding: 10px 15px;
+    border-top: 1px solid var(--wod-border-light, #555);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.cancel-bg-modal,
+.save-bg-modal {
+    padding: 6px 16px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: all 0.2s;
+}
+
+.cancel-bg-modal {
+    background: var(--wod-bg-light, #555);
+    color: var(--wod-text-main, #ffffff);
+    border: 1px solid var(--wod-border-light, #777);
+}
+
+.cancel-bg-modal:hover {
+    background: var(--wod-bg-dark, #444);
+}
+
+.save-bg-modal {
+    background: var(--wod-primary, #4a90e2);
+    color: white;
+}
+
+.save-bg-modal:hover {
+    background: var(--wod-primary-dark, #357abd);
+}
+
+.wod.dialog.bg-expanded-dialog {
+    background: var(--wod-bg-main, #2a2a2a);
+    color: var(--wod-text-main, #ffffff);
+}
+
+.wod.dialog.bg-expanded-dialog .window-header {
+    background: var(--wod-primary, #4a90e2);
+    color: var(--wod-text-light, #ffffff);
+    border-bottom: 2px solid var(--wod-primary-dark, #357abd);
+}
+
+.wod.dialog.bg-expanded-dialog .window-title {
+    color: var(--wod-text-light, #ffffff);
+}
+
+.wod.dialog.bg-expanded-dialog .window-content {
+    background: var(--wod-bg-main, #2a2a2a);
+    color: var(--wod-text-main, #ffffff);
+    padding: 0;
+}
+
+.wod.dialog.bg-expanded-dialog form.wod-bg-expanded-dialog {
+    padding: 15px;
+}
+
+.wod.dialog.bg-expanded-dialog form.wod-bg-expanded-dialog label {
+    color: var(--wod-text-main, #ffffff);
+}
+
+.wod.dialog.bg-expanded-dialog form.wod-bg-expanded-dialog select,
+.wod.dialog.bg-expanded-dialog form.wod-bg-expanded-dialog input,
+.wod.dialog.bg-expanded-dialog form.wod-bg-expanded-dialog textarea {
+    background: var(--wod-bg-input, #3a3a3a);
+    color: var(--wod-text-main, #ffffff);
+    border: 1px solid var(--wod-border-light, #555);
+}
+
+.wod.dialog.bg-expanded-dialog .dialog-buttons {
+    border-top: 1px solid var(--wod-border-light, #555);
+    padding: 10px 15px;
+    background: var(--wod-bg-secondary, #1f1f1f);
+}
+
+.wod.dialog.bg-expanded-dialog .dialog-buttons button {
+    border-radius: 3px;
+    border: 1px solid var(--wod-border-light, #777);
+    font-weight: 600;
+}
+
+.wod.dialog.bg-expanded-dialog .dialog-buttons button.default,
+.wod.dialog.bg-expanded-dialog .dialog-buttons button[data-button="save"] {
+    background: var(--wod-primary, #4a90e2);
+    color: var(--wod-text-light, #ffffff);
+    border: none;
+}
+
+.wod.dialog.bg-expanded-dialog .dialog-buttons button.default:hover,
+.wod.dialog.bg-expanded-dialog .dialog-buttons button[data-button="save"]:hover {
+    background: var(--wod-primary-dark, #357abd);
+}
+
+.wod.dialog.bg-expanded-dialog .dialog-buttons button[data-button="cancel"] {
+    background: var(--wod-bg-light, #555);
+    color: var(--wod-text-main, #ffffff);
+}
+
+.wod.dialog.bg-expanded-dialog .dialog-buttons button[data-button="cancel"]:hover {
+    background: var(--wod-bg-dark, #444);
+}

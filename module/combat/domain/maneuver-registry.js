@@ -6,6 +6,18 @@
  * ADR-019: Eligibility uses snapshot capabilities, not actor.type.
  */
 import { CombatMemory } from "./combat-memory.js";
+import { AttackRangedAction } from "../actions/attack-ranged-action.js";
+import { AttackMeleeAction } from "../actions/attack-melee-action.js";
+import {
+  composeGates,
+  anyOfGates,
+  maStyleGate,
+  maEitherStyleGate,
+  maWeaponFormsGate,
+  melee3Gate,
+  fencingOrKenjutsuGate,
+} from "./maneuver-gates.js";
+
 export class ManeuverRegistry {
   #maneuvers = new Map();
 
@@ -46,9 +58,15 @@ export class ManeuverRegistry {
     this.#maneuvers.set(id, { id, ...def });
   }
 
+  // Aliases for renamed maneuvers — prevents breakage in saved declarations
+  static #ALIASES = new Map([
+    ["disarm", "disarm-melee"],
+    ["kiaijutsu", "kiaijutsu-stamina"],
+  ]);
+
   /** @returns {ManeuverDef|null} */
   get(id) {
-    return this.#maneuvers.get(id) ?? null;
+    return this.#maneuvers.get(id) ?? this.#maneuvers.get(ManeuverRegistry.#ALIASES.get(id)) ?? null;
   }
 
   /** @returns {boolean} */
@@ -74,10 +92,14 @@ export class ManeuverRegistry {
     // Check for restrictsToGated effects (e.g., grappled restricts to escape-grapple only)
     const restrictedAllowed = this.#getRestrictedManeuverIds(snapshot);
 
+    const currentRound = context.currentRound ?? globalThis.game?.combat?.round ?? 0;
     const results = [];
     for (const [, def] of this.#maneuvers) {
       if (!def.actionIds.includes(actionId)) continue;
       if (def.gate && !def.gate(snapshot, context)) continue;
+      // STORY-084: every maneuver with cooldownTurns is enforced here (shared key for
+      // related modes, e.g. the three Kiaijutsu modes — once per combat).
+      if (def.cooldownTurns && CombatMemory.isOnCooldown(snapshot, def.cooldownKey ?? def.id, def.cooldownTurns, currentRound)) continue;
       // If restricted, only allow maneuvers in the restricted set + grapple (counter-grapple)
       if (restrictedAllowed && !restrictedAllowed.has(def.id)) continue;
       results.push(def);
@@ -123,16 +145,23 @@ export class ManeuverRegistry {
     const def = this.get(maneuverId);
     if (!def) return null;
 
-    const attrs = snapshot.system?.attributes ?? {};
-    const abilities = snapshot.system?.abilities ?? {};
+    // STORY-10.1 safety: ensure all trait values are numbers, not {value, specialty} objects.
+    // CombatSnapshot.#flatten() should handle this, but add a defensive layer.
+    const attrs = ManeuverRegistry.#ensureNumeric(snapshot.system?.attributes ?? {});
+    const abilities = ManeuverRegistry.#ensureNumeric(snapshot.system?.abilities ?? {});
     const penalty = snapshot.system?.health?.derived?.currentPenalty ?? 0;
 
-    const pool = Math.max(0, (def.pool?.(attrs, abilities, snapshot) ?? 0) + penalty);
+    // Base pool only: the wound penalty is applied once, at roll time, by WoundPenaltyProvider
+    // (EffectRegistry). Subtracting it here too made wounded characters lose it twice.
+    // `woundPenalty` is returned so pickers can show the dice the player will actually roll.
+    const pool = Math.max(0, def.pool?.(attrs, abilities, snapshot, context) ?? 0);
     const difficulty = typeof def.difficulty === "function"
-      ? def.difficulty(context)
+      ? def.difficulty(context, snapshot)
       : (def.difficulty ?? 6);
     const damagePool = def.damagePool?.(attrs, abilities, context) ?? 0;
-    const damageType = def.damageType ?? "B";
+    const damageType = typeof def.damageType === "function"
+      ? def.damageType(context, snapshot)
+      : (def.damageType ?? "B");
 
     return {
       maneuverId: def.id,
@@ -156,11 +185,36 @@ export class ManeuverRegistry {
       armorInteraction: def.armorInteraction ?? null,
       damageUsesTargetStat: def.damageUsesTargetStat ?? null,
       addsSuccessesToDamage: def.addsSuccessesToDamage ?? false,
+      dodgeDoesNotReduceDamageBonus: def.dodgeDoesNotReduceDamageBonus ?? false,
       secondPhase: def.secondPhase ?? null,
       cooldownTurns: def.cooldownTurns ?? null,
+      cooldownKey: def.cooldownKey ?? null,
       isPreparation: def.isPreparation ?? false,
+      isStandardAttack: def.isStandardAttack ?? false,
+      fireMode: def.fireMode ?? null,
+      unavailable: def.unavailable?.(snapshot, context) ?? null,
       contestedAgainst: def.contestedAgainst ?? null,
+      poolAbilities: def.poolAbilities ?? null,
+      woundPenalty: penalty,
     };
+  }
+
+  /**
+   * Ensure all values in a flattened trait map are numbers.
+   * STORY-10.1 safety: handles {value, specialty} objects that survived flattening.
+   * @param {Object} map — flattened {traitName: value} map from CombatSnapshot
+   * @returns {Object} — same map with all values guaranteed to be numbers
+   */
+  static #ensureNumeric(map) {
+    const result = {};
+    for (const [key, val] of Object.entries(map)) {
+      if (val == null) { result[key] = 0; continue; }
+      if (typeof val === "number") { result[key] = val; continue; }
+      if (typeof val === "object" && "value" in val) { result[key] = Number(val.value) || 0; continue; }
+      const num = Number(val);
+      result[key] = isNaN(num) ? 0 : num;
+    }
+    return result;
   }
 }
 
@@ -172,10 +226,11 @@ export function registerManeuvers(registry) {
   // --- General H2H (R30) — available for attack-cqc ---
   registry.register("punch", {
     label: "Punch",
-    description: "Standard unarmed strike. Fast, reliable, bashing damage.",
+    description: "One fist, one face, one very basic attack (R30). Certain punches — like uppercuts or shots to the kidneys — may deal extra damage with a higher difficulty rating. Most punches inflict bashing damage, but punches by metal-handed cyborgs can do lethal harm instead.",
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 6,
     damagePool: (a) => a.strength ?? 0,
     damageType: "B",
@@ -183,10 +238,11 @@ export function registerManeuvers(registry) {
 
   registry.register("kick", {
     label: "Kick",
-    description: "Harder hit than a punch (+1 damage) but harder to land (diff 7).",
+    description: "Lashing out with a leg or two, the character hits an opponent where it hurts (R30). This reflects a pretty basic strike; for elaborate martial arts kicks, see MA maneuvers. Kicks normally inflict bashing damage. A cyborg or other massive attacker may deal lethal damage from sheer density.",
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 7,
     damagePool: (a) => (a.strength ?? 0) + 1,
     damageType: "B",
@@ -194,10 +250,11 @@ export function registerManeuvers(registry) {
 
   registry.register("tackle", {
     label: "Tackle",
-    description: "Charge and knock down. Requires 2+ yards momentum. Both roll Dex+Athletics or fall.",
+    description: "Employing a mix of weight and momentum, the attacker throws herself into her opponent (R30). Requires at least 2 yards of distance. Each combatant must make a Dex+Athletics roll (diff 6 attacker, diff 6+successes for target) or wind up sprawled on the ground. A would-be tackler who botches trips and falls, inflicting damage upon herself. Tackle damage is normally bashing; enhanced mass or momentum can make it lethal.",
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 7,
     damagePool: (a) => a.strength ?? 0,
     damageType: "B",
@@ -206,22 +263,37 @@ export function registerManeuvers(registry) {
 
   registry.register("sweep", {
     label: "Sweep",
-    description: "Leg sweep. No damage but knocks target prone (diff 8).",
+    description: "With a weapon or leg, the fighter knocks his enemy's legs out from under him (R30). If the blow succeeds, the antagonist winds up on the ground that turn. Although the fall won't hurt him, it places him at a disadvantage. Martial artists with a specialty in Weapon Forms can use MA or Do instead of Melee.",
     group: "general-h2h",
     actionIds: ["attack-cqc", "attack-melee"],
     pool: (a, ab) => (a.dexterity ?? 0) + Math.max(ab.brawl ?? 0, ab.melee ?? 0),
+    poolAbilities: ["dexterity", "brawl", "melee"],
     difficulty: 8,
     damagePool: () => 0,
     damageType: "B",
     specialEffects: ["knockdown"],
   });
 
-  registry.register("disarm", {
-    label: "Disarm",
-    description: "Force opponent to drop their weapon. No damage (diff 8).",
+  registry.register("disarm-melee", {
+    label: "Disarm (Weapon)",
+    description: "Force opponent to drop their weapon using your own weapon (R30). No damage. Must exceed target's Strength in successes to knock weapon free. Botch: lose your own weapon instead.",
     group: "general-h2h",
-    actionIds: ["attack-cqc", "attack-melee"],
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? ab.brawl ?? 0),
+    actionIds: ["attack-melee"],
+    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
+    difficulty: 7,
+    damagePool: () => 0,
+    damageType: "B",
+    specialEffects: ["disarm"],
+  });
+
+  registry.register("disarm-bare", {
+    label: "Disarm (Bare-Handed)",
+    description: "Force opponent to drop their weapon bare-handed (R30). No damage. Difficulty 8, −1 die. Must exceed target's Strength in successes to knock weapon free. Botch: lose your own weapon instead.",
+    group: "general-h2h",
+    actionIds: ["attack-cqc"],
+    pool: (a, ab) => Math.max(0, (a.dexterity ?? 0) + (ab.brawl ?? 0) - 1),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 8,
     damagePool: () => 0,
     damageType: "B",
@@ -231,11 +303,12 @@ export function registerManeuvers(registry) {
   // --- Dirty Fighting (R31) — Brawl 3+ gate ---
   registry.register("haymaker", {
     label: "Haymaker",
-    description: "Wild powerful swing. Str+2/B + knockdown. Brawl 3+.",
+    description: "Making like a real-life Popeye, the brawler winds up, spots an opening, and hurls everything she has into a jaw-cracking punch (R31). If successful, typically knocks the opponent back a yard or so unless he makes a Str roll (diff 8) to resist; botch that roll and he hits the ground. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     gate: (snap) => (snap.system?.abilities?.brawl ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 7,
     damagePool: (a) => (a.strength ?? 0) + 2,
     damageType: "B",
@@ -244,11 +317,12 @@ export function registerManeuvers(registry) {
 
   registry.register("low-blow", {
     label: "Low Blow",
-    description: "Cheap shot below the belt. Str/B or L. Target stunned 1 turn per health level taken. Brawl 3+.",
+    description: "Going for the takedown, a brawler aims at kidneys, septum, genitals, etc. (R31). Target is stunned for one turn per health level inflicted after soak. He can try to shrug it off with Stamina (diff 8). Normally bashing damage. Low blows struck with claws, teeth, or blades are lethal. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     gate: (snap) => (snap.system?.abilities?.brawl ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 7,
     damagePool: (a) => a.strength ?? 0,
     damageType: "B",
@@ -258,11 +332,12 @@ export function registerManeuvers(registry) {
 
   registry.register("head-butt", {
     label: "Head Butt",
-    description: "Headfirst strike. If all damage soaked, YOU get stunned. Brawl 3+.",
+    description: "In a close-clinch situation, the attacker smashes her head into the face or stomach of an opponent (R31). Works only when both are within head's reach. Unless the attacker has a horned head or spiked helmet, inflicts bashing damage. If the target soaks ALL damage, the attacker is stunned for one turn. Anyone stupid enough to head butt a cyborg suffers the damage instead. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     gate: (snap) => (snap.system?.abilities?.brawl ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 6,
     damagePool: (a) => (a.strength ?? 0) + 1,
     damageType: "B",
@@ -271,31 +346,38 @@ export function registerManeuvers(registry) {
 
   registry.register("body-slam", {
     label: "Body Slam",
-    description: "Slam a grappled opponent. Str+2/B or L. Requires active grapple. Brawl 3+.",
+    description: "Lifting his opponent up over his head, a strong fighter uses brute strength and momentum to burst various important innards (R31). Requires a successful grappling attack first. If the enemy can't break free, the brawler slams his foe into the nearest and most painful surface. Normally bashing; sharp or spiked surfaces make it lethal. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     gate: (snap, ctx) => (snap.system?.abilities?.brawl ?? 0) >= 3 && ctx.targetGrappled,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 6,
     damagePool: (a) => (a.strength ?? 0) + 2,
     damageType: "B",
     damageTypeChoice: ["B", "L"],
     specialEffects: ["knockdown"],
+    twoAction: true,
   });
 
   // --- Advanced Weapon (R34) — Melee 3+ gate + weapon required ---
   // All R34 maneuvers require a weapon (ctx.weaponDifficulty != null).
   // Weapon-relative difficulties use ctx.weaponDifficulty as base.
-  const advGate = (snap, ctx) => (snap.system?.abilities?.melee ?? 0) >= 3 && ctx.weaponDifficulty != null;
+  // STORY-11.7: R34 alternative-path gate (combat-rules.md R34 enriched table).
+  // Three paths qualify: (1) Melee 3+, (2) MA 2+ with "Weapon" specialty, (3) Fencing/Kenjutsu 2+.
+  // Weapon-equipped check (ctx.weaponDifficulty != null) is retained on top of the path disjunction.
+  const r34PathsGate = anyOfGates(melee3Gate(), maWeaponFormsGate(), fencingOrKenjutsuGate());
+  const advGate = (snap, ctx) => (ctx?.weaponDifficulty != null) && r34PathsGate(snap, ctx);
   const wDiff = (mod) => (ctx) => (ctx.weaponDifficulty ?? 6) + mod;
 
   registry.register("thrust", {
     label: "Thrust",
-    description: "Precise piercing strike. Weapon+2/L. 3+ successes causes bleeding (+1L/turn). Melee 3+.",
+    description: "Spotting an opening, the attacker lunges in and attempts to stab her opponent through a vital area (R34). Weapon+2/L. 3+ successes causes bleeding: +1L per turn until treated. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: wDiff(1),
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 2,
     damageType: "L",
@@ -305,11 +387,12 @@ export function registerManeuvers(registry) {
 
   registry.register("feint", {
     label: "Feint",
-    description: "Deceptive move then strike. Manip+(Ability) then Dex+(Ability), both diff 6. Weapon+2 damage. 2-action, Melee 3+.",
+    description: "Faking a strike at a different location, the attacker sets her opponent up, redirects her weapon to a different target, and delivers a nasty surprise (R34). Two actions: the fake-out (Manip+Ability diff 6) and the strike (Dex+Ability diff 6). Target may notice the feint with Perc+Trait (diff 8). Weapon+2 damage on hit. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => advGate(snap, ctx) && (ctx.declaredActions ?? 1) >= 2,
     pool: (a, ab) => (a.manipulation ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["manipulation", "melee"],
     difficulty: 6,
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 2,
     damageType: "L",
@@ -319,11 +402,12 @@ export function registerManeuvers(registry) {
 
   registry.register("great-blow", {
     label: "Great Blow",
-    description: "Massive two-handed strike. Weapon+3/L. 2-action, -1 diff to attacks against you. Melee 3+.",
+    description: "Exposing himself to attack, the assailant throws everything he has behind a massive blow that will hopefully put a permanent end to the fight (R34). Two actions: draw back and strike. Weapon+3 damage at weapon diff +2. Attacker is at -1 difficulty to be hit that turn. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => advGate(snap, ctx) && (ctx.declaredActions ?? 1) >= 2,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: wDiff(2),
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 3,
     damageType: "L",
@@ -334,11 +418,12 @@ export function registerManeuvers(registry) {
 
   registry.register("riposte", {
     label: "Riposte",
-    description: "Counter-attack after parry. Weapon damage/L. Must follow successful block or parry. Melee 3+.",
+    description: "Following through on a previous parry, the attacker takes advantage of his surprised opponent and delivers a rapid counterstrike (R34). Must follow a successful block or parry, hand-to-hand weapons only. Weapon damage at weapon diff -2. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => advGate(snap, ctx) && ctx.justParried && (ctx.declaredActions ?? 1) >= 2,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: wDiff(-2),
     damagePool: (a, ab, ctx) => ctx.weaponDamage ?? 0,
     damageType: "L",
@@ -347,11 +432,12 @@ export function registerManeuvers(registry) {
 
   registry.register("bash", {
     label: "Bash (Blunt)",
-    description: "Non-lethal strike with a lethal weapon. Weapon-1/B. Melee 3+.",
+    description: "Striking with a non-edged portion of the weapon, the attacker tries to injure, not kill or maim (R34). Weapon-1/B damage at weapon diff +1. A botch might snap a thin weapon. Works only with hand-to-hand weapons that inflict lethal damage. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: wDiff(1),
     damagePool: (a, ab, ctx) => Math.max(0, (ctx.weaponDamage ?? 0) - 1),
     damageType: "B",
@@ -359,11 +445,12 @@ export function registerManeuvers(registry) {
 
   registry.register("bind", {
     label: "Bind",
-    description: "Lock weapons together. Immobilizes both weapons until escape (as Grapple). Diff 8, or 6 after Feint. Melee 3+.",
+    description: "Sweeping her antagonist's weapon up with her own, a defending fighter uses gravity and leverage to prevent her enemy from using his weapon this turn (R34). Captures and immobilizes both weapons until defender ends the bind or opponent breaks free (as Grapple). Diff 8, or 6 after a successful Feint. Both parties can use kicks, head-butts at +2 diff. Other opponents get -2 diff to hit either fighter. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: (ctx) => ctx.justFeinted ? 6 : 8,
     damagePool: () => 0,
     damageType: "B",
@@ -372,11 +459,12 @@ export function registerManeuvers(registry) {
 
   registry.register("curtain-of-blood", {
     label: "Curtain of Blood",
-    description: "Slash to blind with blood. Min 2 successes. Target at half dice until vision cleared. Melee 3+.",
+    description: "With a superficial slash above his opponent's eyes, the attacker spills blood into her vision (R34). Takes at least 2 successes. One turn after the slice, the target uses half dice pools until she clears her eyes (one full action). No real damage — the cut is too shallow. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: 8,
     damagePool: () => 0,
     damageType: "B",
@@ -385,11 +473,12 @@ export function registerManeuvers(registry) {
 
   registry.register("fleche", {
     label: "Fleche / Charge",
-    description: "Rushing lunge. Weapon+1/L at diff 7. Melee 3+.",
+    description: "Darting in to close the distance, the attacker throws speed and momentum behind her assault (R34). Weapon+1 damage. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: 7,
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 1,
     damageType: "L",
@@ -397,11 +486,12 @@ export function registerManeuvers(registry) {
 
   registry.register("jab-weapon", {
     label: "Jab (Weapon)",
-    description: "Quick poke. Weapon-2 damage but adds +1 diff to target's next attack. Melee 3+.",
+    description: "A short, quick stab at the opponent tests his defenses and skill (R34). Weapon-2 damage at weapon diff +1. Also adds +1 to opponent's next attack difficulty due to the fast, defensive nature of this move. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: wDiff(1),
     damagePool: (a, ab, ctx) => Math.max(0, (ctx.weaponDamage ?? 0) - 2),
     damageType: "L",
@@ -410,11 +500,12 @@ export function registerManeuvers(registry) {
 
   registry.register("lash", {
     label: "Lash",
-    description: "Strike at small objects — knock, flip, or shatter. Weapon damage/L, diff 8. Melee 3+.",
+    description: "A fast flick of the weapon strikes out at a small targeted object (R34). Success knocks it down, puts it out, cracks it out of someone's hands (if successes > target's Str), or shatters it. Can flip levers, click buttons, manipulate fragile items. A skilled marksman could use the same technique at range. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: 8,
     damagePool: (a, ab, ctx) => ctx.weaponDamage ?? 0,
     damageType: "L",
@@ -425,11 +516,12 @@ export function registerManeuvers(registry) {
 
   registry.register("slash", {
     label: "Slash",
-    description: "Wide cutting arc. Weapon+2/L. Melee 3+.",
+    description: "Going for the kill, the attacker brings his weapon around for a slicing blow (R34). Weapon+2 damage at weapon diff +1. Hand-to-hand combatants only. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: wDiff(1),
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 2,
     damageType: "L",
@@ -437,11 +529,12 @@ export function registerManeuvers(registry) {
 
   registry.register("stabbing-frenzy", {
     label: "Stabbing Frenzy",
-    description: "Rapid stabs with short blade. Weapon+3/L at diff 4. Useless vs Armor 3+. Attacker -2 diff to be hit. Melee 3+.",
+    description: "Armed with a short-bladed knife, the attacker ducks inside the opponent's reach and unleashes a storm of rapid jabs and stabs (R34). Weapon+3/L. Short blades only — useless vs Armor 3+ (no momentum). Attacker is vulnerable: -2 difficulty for others to hit him. A sacrifice technique, best for one-on-one. Melee 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
     pool: (a, ab) => (a.dexterity ?? 0) + Math.max(ab.brawl ?? 0, ab.melee ?? 0),
+    poolAbilities: ["dexterity", "brawl", "melee"],
     difficulty: 4,
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 3,
     damageType: "L",
@@ -453,11 +546,12 @@ export function registerManeuvers(registry) {
   // --- Stunts (R41) — gated by stuntsEnabled ---
   registry.register("knockout-blow", {
     label: "Knockout Blow",
-    description: "Aimed blow to knock unconscious. Normal bashing damage, diff 8. 5+ successes = KO. Stunts enabled.",
+    description: "Aimed blow to knock unconscious. Normal bashing damage. 5+ successes = KO. Stunts enabled.",
     group: "stunts",
     actionIds: ["attack-cqc"],
     gate: (snap, ctx) => ctx.stuntsEnabled === true,
     pool: (a, ab) => (a.dexterity ?? 0) + Math.max(ab.brawl ?? 0, ab["martial arts"] ?? ab.martialarts ?? 0, ab.do ?? 0),
+    poolAbilities: ["dexterity", "brawl", "martial arts", "do"],
     difficulty: 8,
     damagePool: (a) => a.strength ?? 0,
     damageType: "B",
@@ -473,32 +567,22 @@ export function registerManeuvers(registry) {
       && (snap.system?.attributes?.dexterity ?? 0) >= 3
       && (snap.system?.abilities?.melee ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "L",
     specialEffects: ["mook-kill-per-success"],
   });
 
-  registry.register("reading-opponent", {
-    label: "Reading Opponent",
-    description: "Study opponent's patterns. Resisted: Perception + Combat Trait vs Wits + Combat Trait. Winner adds +1 die per success to next action.",
-    group: "general-h2h",
-    actionIds: ["attack-cqc", "attack-melee"],
-    pool: (a, ab) => (a.perception ?? 0) + Math.max(ab.brawl ?? 0, ab.melee ?? 0, ab["martial arts"] ?? ab.martialarts ?? 0, ab.do ?? 0),
-    difficulty: 6,
-    damagePool: () => 0,
-    damageType: "B",
-    specialEffects: ["reading-opponent-bonus"],
-  });
-
   // --- R29 — Grapple + follow-up options (Hold, Clinch) ---
   registry.register("grapple", {
     label: "Grapple",
-    description: "Seize and hold opponent. Establishes grapple — hold or clinch next turn. (R29)",
+    description: "Grabbing hold of her antagonist, the attacker tries to either immobilize him (a hold) or crush him (a clinch) (R29). On success, attacker chooses Hold (target immobilized) or Clinch (auto Str/B damage each subsequent turn). To escape, opponent must beat attacker in resisted Str+Brawl. Reversal requires 2+ excess successes. Both grapplers are vulnerable — attackers targeting either subtract -2 difficulty; misses hit the other grappler.",
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     gate: (snap) => !snap.effects?.some(e => !e.disabled && e.flags?.wodsystem?.coreEffectId === "grappling"),
     pool: (a, ab) => (a.strength ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["strength", "brawl"],
     difficulty: 6,
     damagePool: () => 0, // No damage on contact (R29)
     damageType: "B",
@@ -511,39 +595,75 @@ export function registerManeuvers(registry) {
   // hold and clinch: STORY-080 — registered as gate-dependent maneuvers below (line ~1009)
 
   // --- R30 — Missing General H2H ---
+  // Natural weapons — Special Advantage "Claws, Fangs, or Horns" (M20 maneuver table).
+  // Gated per form; lethal by default, aggravated when bought at double cost
+  // (snapshot.capabilities.naturalWeaponDamageType — ADR-019).
+  const hasNaturalForm = (form) => (snap) =>
+    (snap.capabilities?.hasNaturalWeapons ?? false)
+    && (snap.capabilities?.naturalWeaponForms ?? ["bite", "claw", "gore"]).includes(form);
+  const naturalDamageType = (ctx, snap) => snap?.capabilities?.naturalWeaponDamageType ?? "L";
+
   registry.register("bite", {
     label: "Bite",
-    description: "Natural bite attack. Lower diff (5), Str+1 damage. Requires natural weapon.",
+    description: "Natural bite attack (Claws, Fangs, or Horns). Difficulty 5, Strength +1 damage; lethal, or aggravated if bought at double cost.",
     group: "general-h2h",
     actionIds: ["attack-cqc"],
-    gate: (snap) => snap.capabilities?.hasNaturalWeapons ?? false,
+    gate: hasNaturalForm("bite"),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 5,
     damagePool: (a) => (a.strength ?? 0) + 1,
-    damageType: "B",
-    damageTypeChoice: ["B", "L"],
+    damageType: naturalDamageType,
   });
 
   registry.register("claw", {
     label: "Claw",
-    description: "Natural claw attack. Str+2 lethal damage. Requires natural weapon.",
+    description: "Natural claw attack (Claws, Fangs, or Horns). Difficulty 6, Strength +2 damage; lethal, or aggravated if bought at double cost.",
     group: "general-h2h",
     actionIds: ["attack-cqc"],
-    gate: (snap) => snap.capabilities?.hasNaturalWeapons ?? false,
+    gate: hasNaturalForm("claw"),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 6,
     damagePool: (a) => (a.strength ?? 0) + 2,
-    damageType: "L",
+    damageType: naturalDamageType,
+  });
+
+  registry.register("gore", {
+    label: "Gore",
+    description: "Natural horn attack (Claws, Fangs, or Horns). Difficulty 7, Strength +2 damage; lethal, or aggravated if bought at double cost.",
+    group: "general-h2h",
+    actionIds: ["attack-cqc"],
+    gate: hasNaturalForm("gore"),
+    pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
+    difficulty: 7,
+    damagePool: (a) => (a.strength ?? 0) + 2,
+    damageType: naturalDamageType,
+  });
+
+  registry.register("gore-charge", {
+    label: "Gore (Charge)",
+    description: "Gore after a charge of 10 yards or more (Claws, Fangs, or Horns). Difficulty 7, Strength +4 damage. The Storyteller confirms the charge distance.",
+    group: "general-h2h",
+    actionIds: ["attack-cqc"],
+    gate: hasNaturalForm("gore"),
+    pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
+    difficulty: 7,
+    damagePool: (a) => (a.strength ?? 0) + 4,
+    damageType: naturalDamageType,
   });
 
   // --- R31 — Missing Dirty Fighting ---
   registry.register("blinding", {
     label: "Blinding",
-    description: "Throw dirt, gouge eyes. No damage — 1 turn blind per success. Brawl 3+.",
+    description: "Scratching an enemy's eyes, throwing dirt in his face, or spraying him with chemicals (R31). If successful, the enemy gets blinded for one turn per success and loses two dice from his pools until recovered. Doesn't normally inflict lasting damage, but a truly vicious strike might inflict a health level or two of lethal. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     gate: (snap) => (snap.system?.abilities?.brawl ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.subterfuge ?? 0),
+    poolAbilities: ["dexterity", "subterfuge"],
     difficulty: 9,
     damagePool: () => 0,
     damageType: "B",
@@ -554,11 +674,12 @@ export function registerManeuvers(registry) {
 
   registry.register("jab-pistol", {
     label: "Jab Pistol",
-    description: "Strike with a pistol barrel. Firearm+2/L at diff 6. Brawl 3+.",
+    description: "Jamming a firearm directly into his opponent's body, the attacker blasts a rather large hole in her (R31). Risky and messy — forces the attacker to get as close as possible. Because the gun's being used hand-to-hand, the maneuver employs Brawl instead of Firearms. Only pistols can be used this way. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     gate: (snap) => (snap.system?.abilities?.brawl ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 6,
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 2,
     damageType: "L",
@@ -566,11 +687,12 @@ export function registerManeuvers(registry) {
 
   registry.register("pistol-whip", {
     label: "Pistol Whip",
-    description: "Club with a gun. Str+2/L. Target rolls Stamina diff 8 or stunned. Brawl 3+.",
+    description: "Adding emphasis to injury, the brawler cracks his opponent across the head with a gun or other small heavy object — crowbar, mug, laptop, etc. (R31). Inflicts lethal damage and may stun the opponent for one turn if she fails Stamina (diff 8), two turns on a botch. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-melee"],
     gate: (snap) => (snap.system?.abilities?.brawl ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: 7,
     damagePool: (a) => (a.strength ?? 0) + 2,
     damageType: "L",
@@ -579,15 +701,19 @@ export function registerManeuvers(registry) {
 
   // --- R32 — Martial Arts ---
   const maGate = (snap) => (snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts ?? 0) >= 1;
+  const ma2Gate = (snap) => (snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts ?? 0) >= 2;
   const ma3Gate = (snap) => (snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts ?? 0) >= 3;
+  const athAcro2Gate = (snap) => (snap.system?.abilities?.athletics ?? 0) >= 2 || (snap.system?.abilities?.acrobatics ?? 0) >= 2;
 
   registry.register("snap-kick", {
     label: "Snap Kick",
-    description: "Quick martial arts kick. Low diff (5), Str+1/B.",
+    description: "Quick martial arts striking kick. Low diff (5), Str+1/B. Hard Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Hard Style gate (combat-rules.md R32 row — PO ruling 2026-04-24)
+    gate: composeGates(maGate, maStyleGate("Hard Style")),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 5,
     damagePool: (a) => (a.strength ?? 0) + 1,
     damageType: "B",
@@ -600,6 +726,7 @@ export function registerManeuvers(registry) {
     actionIds: ["attack-cqc"],
     gate: maGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 5,
     damagePool: (a) => (a.strength ?? 0) + 1,
     damageType: "B",
@@ -607,11 +734,13 @@ export function registerManeuvers(registry) {
 
   registry.register("spinning-kick", {
     label: "Spinning Kick",
-    description: "Powerful spinning kick. Str+3/B at diff 6.",
+    description: "Powerful spinning kick (R32). Str+3/B. Hard Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Hard Style gate (combat-rules.md R32 row)
+    gate: (snap) => ma2Gate(snap) && athAcro2Gate(snap) && maStyleGate("Hard Style")(snap),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 6,
     damagePool: (a) => (a.strength ?? 0) + 3,
     damageType: "B",
@@ -619,11 +748,13 @@ export function registerManeuvers(registry) {
 
   registry.register("flying-kick", {
     label: "Flying Kick",
-    description: "Leaping kick. Str+2/B at diff 7.",
+    description: "Leaping kick (R32). Str+2/B. Hard Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Hard Style gate (combat-rules.md R32 row)
+    gate: composeGates(maGate, maStyleGate("Hard Style")),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 7,
     damagePool: (a) => (a.strength ?? 0) + 2,
     damageType: "B",
@@ -631,11 +762,13 @@ export function registerManeuvers(registry) {
 
   registry.register("death-strike", {
     label: "Death Strike",
-    description: "Lethal precision strike. Str+2/L at diff 5.",
+    description: "Lethal precision strike (R32). Str+2/L. MA 3+ (Hard Style specialty required).",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Hard Style gate (combat-rules.md R32 row)
+    gate: composeGates(ma3Gate, maStyleGate("Hard Style")),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 5,
     damagePool: (a) => (a.strength ?? 0) + 2,
     damageType: "L",
@@ -643,11 +776,13 @@ export function registerManeuvers(registry) {
 
   registry.register("vital-strike", {
     label: "Vital Strike",
-    description: "Strike a vital point. Str/L at diff 7.",
+    description: "Strike a vital point (R32). Str/L. Hard Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Hard Style gate (combat-rules.md R32 row — PO ruling 2026-04-24)
+    gate: composeGates(ma2Gate, maStyleGate("Hard Style")),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 7,
     damagePool: (a) => a.strength ?? 0,
     damageType: "L",
@@ -655,11 +790,13 @@ export function registerManeuvers(registry) {
 
   registry.register("hard-strike", {
     label: "Hard Strike",
-    description: "Direct powerful blow (hard style). Str+1/B at diff 5.",
+    description: "Direct powerful blow (R32). Str+1/B. Any MA style.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
+    // STORY-11.7 (PO ruling 2026-04-24): no specialty gate — "hard" refers to the blow's nature, not the school.
     gate: maGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 5,
     damagePool: (a) => (a.strength ?? 0) + 1,
     damageType: "B",
@@ -667,11 +804,13 @@ export function registerManeuvers(registry) {
 
   registry.register("soft-strike", {
     label: "Soft Strike",
-    description: "Flowing redirection blow (soft style). Str+1/B at diff 6.",
+    description: "Flowing redirection blow (R32). Str+1/B. Any MA style.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
+    // STORY-11.7 (PO ruling 2026-04-24): no specialty gate — "soft" refers to the blow's nature, not the school.
     gate: maGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 6,
     damagePool: (a) => (a.strength ?? 0) + 1,
     damageType: "B",
@@ -679,11 +818,12 @@ export function registerManeuvers(registry) {
 
   registry.register("nerve-strike", {
     label: "Nerve / Pressure Point",
-    description: "Target a nerve cluster. Str+3/B at diff 7. 3+ successes: target stunned. MA 3+.",
+    description: "Target a nerve cluster (R32). Str+3/B. On 3+ successes: target must roll Stamina (secondary, diff 8) or be stunned next turn. MA 3+.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
     gate: ma3Gate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 7,
     damagePool: (a) => (a.strength ?? 0) + 3,
     damageType: "B",
@@ -694,11 +834,13 @@ export function registerManeuvers(registry) {
 
   registry.register("ma-throw", {
     label: "Throw",
-    description: "Throw opponent. Str+movement/B at diff 7. 1 yard per success. Damage adds distance.",
+    description: "Throw opponent (R32). Str+movement/B. 1 yard per success. Pool must be ≥ target's pool. Any MA style.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
+    // STORY-11.7 (PO ruling 2026-04-24): throws are taught in both schools — no specialty gate.
     gate: maGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 7,
     damagePool: (a) => a.strength ?? 0,
     damageType: "B",
@@ -708,11 +850,13 @@ export function registerManeuvers(registry) {
 
   registry.register("counter-throw", {
     label: "Counter Throw",
-    description: "Deflect and throw attacker. Resisted roll. Diff 6.",
+    description: "Deflect and throw attacker (R32). Resisted vs attacker's pool; if successful, may throw attacker. Diff 6. Soft Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Soft Style gate (combat-rules.md R32 row — counter-throw extends the throw vocabulary)
+    gate: composeGates(maGate, maStyleGate("Soft Style")),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "B",
@@ -721,11 +865,13 @@ export function registerManeuvers(registry) {
 
   registry.register("deflecting-block", {
     label: "Deflecting Block",
-    description: "Block that can redirect force back. Each success negates 1 attacker success.",
+    description: "Block that can redirect force back (R32). Each success negates 1 attacker success. Excess successes: attacker must roll Dex (secondary, diff 8) or take own Str/B damage. Soft Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Soft Style gate (combat-rules.md R32 row — redirection is soft-style; PO ruling 2026-04-24)
+    gate: (snap) => ma2Gate(snap) && athAcro2Gate(snap) && maStyleGate("Soft Style")(snap),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "B",
@@ -734,11 +880,13 @@ export function registerManeuvers(registry) {
 
   registry.register("dragon-tail-sweep", {
     label: "Dragon Tail Sweep",
-    description: "Low spinning sweep. Opponent's Str/B damage + knockdown. Diff 8.",
+    description: "Low spinning sweep. Opponent's Str/B damage + knockdown. Diff 8. Hard Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Hard Style gate (combat-rules.md R32 row — PO ruling 2026-04-24)
+    gate: composeGates(maGate, maStyleGate("Hard Style")),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 8,
     damagePool: () => 0,
     damageType: "B",
@@ -748,11 +896,12 @@ export function registerManeuvers(registry) {
 
   registry.register("ma-disarm", {
     label: "Disarm (MA)",
-    description: "Bare-handed weapon removal. No damage, diff 7. MA 3+.",
+    description: "Bare-handed weapon removal (R32). No damage. MA 3+.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
     gate: ma3Gate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 7,
     damagePool: () => 0,
     damageType: "B",
@@ -761,11 +910,13 @@ export function registerManeuvers(registry) {
 
   registry.register("withering-grasp", {
     label: "Withering Grasp",
-    description: "Grip that weakens and disarms. Str/B + disarm at 3 succ, take weapon at 5. Diff 7.",
+    description: "Grip that weakens and disarms (R32). Str/B. 3 successes: disarm; 5 successes: take weapon. Soft Style specialty required.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
-    gate: maGate,
+    // STORY-11.7: R32 Soft Style gate (combat-rules.md R32 row — grip manipulation is soft-style)
+    gate: composeGates(ma3Gate, maStyleGate("Soft Style")),
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 7,
     damagePool: (a) => a.strength ?? 0,
     damageType: "B",
@@ -774,35 +925,39 @@ export function registerManeuvers(registry) {
 
   registry.register("thunder-kick", {
     label: "Thunder Kick",
-    description: "Devastating kick. Str+3+successes/B. Once per 5 turns. MA 3+ & Athletics/Acrobatics 2+.",
+    description: "Devastating kick (R32). Str+3+successes/B. Once per 5 turns. Requires MA 3+ and Athletics or Acrobatics 2+.",
     group: "martial-arts",
     actionIds: ["attack-cqc"],
+    // STORY-11.7: R32 Hard Style gate (combat-rules.md R32 row) composed with existing MA3+ / Ath-Acro2+ / cooldown checks.
     gate: (snap, ctx) => {
       const ma = snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts ?? 0;
       const ath = Math.max(snap.system?.abilities?.athletics ?? 0, snap.system?.abilities?.acrobatics ?? 0);
       if (ma < 3 || ath < 2) return false;
-      // STORY-084: Cooldown check — once per 5 turns
-      const currentRound = ctx?.currentRound ?? game?.combat?.round ?? 0;
-      return !CombatMemory.isOnCooldown(snap, "thunder-kick", 5, currentRound);
+      return maStyleGate("Hard Style")(snap); // cooldown enforced generically in getAvailable
     },
     pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 7,
     damagePool: (a) => (a.strength ?? 0) + 3,
     damageType: "B",
     addsSuccessesToDamage: true,
+    dodgeDoesNotReduceDamageBonus: true,
     cooldownTurns: 5,
   });
 
   registry.register("snake-step", {
     label: "Snake Step",
-    description: "Defensive evasive movement. Adds 3 dice to dodge pool. Diff 6.",
-    group: "martial-arts",
-    actionIds: ["attack-cqc"],
+    description: "Defensive evasive movement (R32). Dex + Athletics + 3 dice. Diff 6. Any MA style.",
+    // STORY-11.7 (PO ruling 2026-04-24): reclassified as a defensive maneuver — appears in the
+    // defense picker, not the attack picker. The M20 "+3 dice to dodge" bonus is applied by
+    // adding 3 to the Dex+Athletics pool. Any MA style qualifies.
+    group: "defensive",
+    actionIds: ["defense"],
     gate: maGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    pool: (a, ab) => (a.dexterity ?? 0) + (ab.athletics ?? 0) + 3,
+    poolAbilities: ["dexterity", "athletics"],
     difficulty: 6,
-    damagePool: () => 0,
-    damageType: "B",
+    defenseType: "dodge",
     specialEffects: ["dodge-bonus"],
   });
 
@@ -813,11 +968,12 @@ export function registerManeuvers(registry) {
 
   registry.register("arrow-cutting", {
     label: "Arrow Cutting",
-    description: "Deflect projectile (diff 7) or catch and throw back (diff 9). Do 2+.",
+    description: "Deflect projectile or catch and throw back (R33). Deflect at base difficulty; catch and return raises to diff 9. Do 2+.",
     group: "do",
     actionIds: ["attack-cqc"],
     gate: doGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["dexterity", "do"],
     difficulty: 7,
     damagePool: () => 0,
     damageType: "B",
@@ -826,41 +982,80 @@ export function registerManeuvers(registry) {
 
   registry.register("hurricane-throw", {
     label: "Hurricane Throw",
-    description: "Devastating throw. Str+3+successes/B at diff 8. Do 2+.",
+    description: "Devastating throw (R33). Str+3+successes/B. Do 2+.",
     group: "do",
     actionIds: ["attack-cqc"],
     gate: doGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["dexterity", "do"],
     difficulty: 8,
     damagePool: (a) => (a.strength ?? 0) + 3,
     damageType: "B",
     specialEffects: ["knockdown", "throw", "damage-adds-successes"],
   });
 
+  // Iron Shirt: PASSIVE ability (not a selectable maneuver). Applied automatically in SoakCalculator.
+  // +1 soak die per Do dot (bashing only). Gate: Do 2+. Minimum damage: 1 if raw > Stamina.
+  // Registered for documentation/reference only — empty actionIds means it never appears in picker.
   registry.register("iron-shirt", {
     label: "Iron Shirt",
-    description: "Passive soak bonus: +1 soak die per Do dot (bashing). Always take at least 1 level if damage exceeds Stamina. Do 2+.",
+    description: "Passive soak bonus (R33): +1 soak die per Do dot (bashing only). Always take at least 1 health level if damage exceeds Stamina. Do 2+. Applied automatically — not a selectable maneuver.",
     group: "do",
-    actionIds: ["attack-cqc"],
+    actionIds: [],
     gate: doGate,
-    pool: (a, ab) => (a.stamina ?? 0) + (ab.do ?? 0),
-    difficulty: 6,
+    pool: () => 0,
+    poolAbilities: [],
+    difficulty: 0,
     damagePool: () => 0,
     damageType: "B",
-    specialEffects: ["iron-shirt-soak"],
   });
 
-  registry.register("kiaijutsu", {
-    label: "Kiaijutsu (Spirit Shout)",
-    description: "Three modes: Stamina boost (Sta+Do diff 7), frighten (Manip+Do diff Wil+3), or hold shout (Cha+Do diff 8). Do 2+.",
+  // STORY 11-5: Kiaijutsu split into 3 modes. Shared "once per combat" cooldown via cooldownKey.
+  const kiaijutsuGate = (snap) => (snap.system?.abilities?.do ?? 0) >= 2; // once-per-combat via cooldownKey
+
+  registry.register("kiaijutsu-stamina", {
+    label: "Kiaijutsu: Stamina",
+    description: "Iron Shout — toughen against blows (R33). +1 Stamina per success for 3 turns. Do 2+. Once per combat.",
     group: "do",
     actionIds: ["attack-cqc"],
-    gate: doGate,
+    gate: kiaijutsuGate,
     pool: (a, ab) => (a.stamina ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["stamina", "do"],
     difficulty: 7,
     damagePool: () => 0,
     damageType: "B",
-    specialEffects: ["kiaijutsu-multimode"],
+    cooldownKey: "kiaijutsu",
+    cooldownTurns: 999,
+  });
+
+  registry.register("kiaijutsu-terror", {
+    label: "Kiaijutsu: Terror",
+    description: "Iron Shout — frighten enemies (R33). Each success adds +1 difficulty to target's next action (max +3). Exceeding target's Willpower = stunned or flee. Do 2+. Once per combat.",
+    group: "do",
+    actionIds: ["attack-cqc"],
+    gate: kiaijutsuGate,
+    pool: (a, ab) => (a.manipulation ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["manipulation", "do"],
+    difficulty: 8,
+    damagePool: () => 0,
+    damageType: "B",
+    cooldownKey: "kiaijutsu",
+    cooldownTurns: 999,
+  });
+
+  registry.register("kiaijutsu-eloquence", {
+    label: "Kiaijutsu: Eloquence",
+    description: "Iron Shout — empower next social roll (R33). Each success adds +1 to next Expression, Leadership, Intimidation, or performance Art roll. Do 2+. Once per combat.",
+    group: "do",
+    actionIds: ["attack-cqc"],
+    gate: kiaijutsuGate,
+    pool: (a, ab) => (a.charisma ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["charisma", "do"],
+    difficulty: 8,
+    damagePool: () => 0,
+    damageType: "B",
+    cooldownKey: "kiaijutsu",
+    cooldownTurns: 999,
   });
 
   registry.register("plum-blossom", {
@@ -870,6 +1065,7 @@ export function registerManeuvers(registry) {
     actionIds: ["attack-cqc"],
     gate: doGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["dexterity", "do"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "B",
@@ -883,6 +1079,7 @@ export function registerManeuvers(registry) {
     actionIds: ["attack-cqc"],
     gate: doGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["dexterity", "do"],
     difficulty: 7,
     damagePool: () => 0,
     damageType: "B",
@@ -891,77 +1088,124 @@ export function registerManeuvers(registry) {
 
   registry.register("ten-thousand-weapons", {
     label: "Ten Thousand Weapons",
-    description: "Any object becomes a weapon. 1 die per Do dot/B, or weapon damage/L+1. Do 2+.",
+    description: "Any object becomes a weapon (R33). Improvised: 1 die per Do dot/B. B-weapon: becomes L. L-weapon: weapon+1/L. Do 2+.",
     group: "do",
     actionIds: ["attack-cqc", "attack-melee"],
     gate: doGate,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["dexterity", "do"],
     difficulty: 6,
-    damagePool: (a, ab) => ab.do ?? 0,
-    damageType: "B",
-    specialEffects: ["improvised-weapon"],
+    // STORY 11-3: Context-aware damage — reads weapon context to determine damage/type
+    damagePool: (a, ab, ctx) => {
+      const doDots = ab.do ?? 0;
+      const weaponDmg = ctx?.weaponDamage ?? 0;
+      const weaponType = ctx?.weaponDamageType ?? null;
+      if (weaponDmg === 0 && !weaponType) return doDots; // Improvised: Do dots
+      if (weaponType === "L") return weaponDmg + 1; // L weapon: weapon+1
+      return weaponDmg; // B weapon: weapon damage
+    },
+    // STORY 11-3 review fix: context-aware damage type
+    damageType: (ctx) => {
+      const weaponDmg = ctx?.weaponDamage ?? 0;
+      const weaponType = ctx?.weaponDamageType ?? null;
+      if (weaponDmg > 0 || weaponType) return "L"; // Any weapon → lethal
+      return "B"; // Improvised → bashing
+    },
   });
 
   registry.register("typhoon-kick", {
     label: "Typhoon Kick",
-    description: "Devastating kick. Str+5+successes/B or L. Once per 5 turns. Self-damage if target soaks all. Do 2+.",
+    description: "Devastating kick (R33). Str+5+successes/B or L. Once per 5 turns. If target soaks all damage, attacker takes self-damage. Do 2+.",
     group: "do",
     actionIds: ["attack-cqc"],
     gate: (snap) => (snap.system?.abilities?.do ?? 0) >= 3,
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.do ?? 0),
+    poolAbilities: ["dexterity", "do"],
     difficulty: 8,
     damagePool: (a) => (a.strength ?? 0) + 5,
     damageType: "B",
-    specialEffects: ["damage-adds-successes", "cooldown-5-turns", "self-damage-if-all-soaked"],
+    damageTypeChoice: ["B", "L"],
+    addsSuccessesToDamage: true,
+    dodgeDoesNotReduceDamageBonus: true,
+    cooldownTurns: 5,
+    specialEffects: ["cooldown-5-turns", "self-damage-if-all-soaked"],
   });
 
   registry.register("weapon-art", {
     label: "Weapon Art",
-    description: "Familiar weapon mastery. -1 difficulty. Weapon deals L even if normally B. 1 weapon per Melee dot. Do 2+.",
+    description: "Familiar weapon mastery (R33). -1 difficulty with familiar weapons. Bashing weapons deal lethal instead. 1 familiar weapon per Melee dot. Requires Dex+Do >= Dex+Melee. GM validates familiarity. Do 2+, Melee 1+.",
     group: "do",
     actionIds: ["attack-melee"],
-    gate: (snap) => (snap.system?.abilities?.do ?? 0) >= 2 && (snap.system?.abilities?.melee ?? 0) >= 1,
+    // STORY 11-4: M20 gate — Do 2+, Melee 1+, AND Do >= Melee, AND weapon equipped
+    gate: (snap, ctx) => {
+      const doDots = snap.system?.abilities?.do ?? 0;
+      const melee = snap.system?.abilities?.melee ?? 0;
+      if (doDots < 2 || melee < 1) return false;
+      if (doDots < melee) return false; // M20: Dex+Do >= Dex+Melee (Dex cancels)
+      if (ctx?.weaponDifficulty == null) return false; // Requires equipped weapon
+      return true;
+    },
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    difficulty: 5,
+    poolAbilities: ["dexterity", "melee"],
+    // STORY 11-4: weapon difficulty -1 (not flat 5)
+    difficulty: (ctx) => (ctx.weaponDifficulty ?? 6) - 1,
     damagePool: (a, ab, ctx) => ctx.weaponDamage ?? 0,
-    damageType: "L",
-    specialEffects: ["weapon-art-familiar"],
+    damageType: "L", // B weapons become L per M20
   });
 
   // --- Defensive Maneuvers (STORY-077) — available for "defense" action ---
 
   registry.register("dodge", {
     label: "Dodge",
-    description: "Dex + Athletics, diff 6. Each success cancels one attacker success.",
+    description: "Dex + Athletics. Each success cancels one attacker success.",
     group: "defensive",
     actionIds: ["defense"],
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.athletics ?? 0),
+    poolAbilities: ["dexterity", "athletics"],
     difficulty: 6,
     defenseType: "dodge",
   });
 
   registry.register("block", {
     label: "Block",
-    description: "Dex + Brawl, diff 6. Bashing attacks only.",
+    description: "Dex + Brawl. Bashing attacks only.",
     group: "defensive",
     actionIds: ["defense"],
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["dexterity", "brawl"],
     difficulty: 6,
     defenseType: "block",
   });
 
-  registry.register("parry", {
-    label: "Parry",
-    description: "Dex + Melee, diff 6. Requires melee weapon. Excess successes may trigger rebound (R21).",
+  // M20 "Armor and Shields": blocking a specific attack (a volley of bullets, a swung fire axe)
+  // with a shield is Dexterity + Melee and a dedicated shield-blocking action. Works against
+  // hand-to-hand AND projectiles; against projectiles the shield also acts as armor (its
+  // Rating comes off the damage — CombatResolver).
+  registry.register("shield-block", {
+    label: "Shield Block",
+    description: "Dex + Melee with your shield. Works against hand-to-hand attacks and projectiles (bottles, arrows, bullets); against projectiles the shield also counts as armor: its Rating comes off the damage.",
     group: "defensive",
     actionIds: ["defense"],
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
+    difficulty: 6,
+    defenseType: "shield-block",
+    gate: (snap) => !!snap.capabilities?.shield,
+  });
+
+  registry.register("parry", {
+    label: "Parry",
+    description: "Dex + Melee. Requires melee weapon. Excess successes may trigger rebound (R21).",
+    group: "defensive",
+    actionIds: ["defense"],
+    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
+    poolAbilities: ["dexterity", "melee"],
     difficulty: 6,
     defenseType: "parry",
     gate: (snap) => {
       // Requires melee weapon — check items for equipped melee weapon
       const items = snap.items ?? [];
-      return items.some(i => i.type === "weapon" && i.system?.weaponType === "melee" && i.system?.equipped);
+      return items.some(i => i.type === "weapon" && (i.system?.weapon_category?.startsWith("melee-") ?? false) && i.system?.equipped);
     },
   });
 
@@ -970,7 +1214,8 @@ export function registerManeuvers(registry) {
     description: "Full dice pool on defense. No attack this turn. -1 die per additional attacker after first.",
     group: "defensive",
     actionIds: ["defense"],
-    pool: (a, ab) => (a.dexterity ?? 0) + Math.max(ab.athletics ?? 0, ab.brawl ?? 0),
+    pool: (a, ab) => (a.dexterity ?? 0) + (ab.athletics ?? 0),
+    poolAbilities: ["dexterity", "athletics"],
     difficulty: 6,
     defenseType: "desperate-defense",
     isDesperateDefense: true,
@@ -978,10 +1223,11 @@ export function registerManeuvers(registry) {
 
   registry.register("countermagick", {
     label: "Countermagick",
-    description: "Arete vs diff 7. Subtracts successes from incoming magical attack.",
+    description: "Arete roll. Subtracts successes from incoming magical attack.",
     group: "defensive",
     actionIds: ["defense"],
     pool: (a, ab, snap) => snap?.capabilities?.aretePool ?? snap?.system?.arete ?? 0,
+    poolAbilities: ["arete"],
     difficulty: 7,
     defenseType: "countermagick",
     gate: (snap) => !!snap.capabilities?.canCountermagick,
@@ -992,6 +1238,7 @@ export function registerManeuvers(registry) {
     description: "Go prone behind cover. Ranged attackers get +1 difficulty to hit.",
     group: "defensive",
     actionIds: ["defense"],
+    poolAbilities: [],
     defenseType: "cover",
     appliesEffect: "coverLyingFlat",
   });
@@ -1001,6 +1248,7 @@ export function registerManeuvers(registry) {
     description: "Take cover behind wall/object. +1 difficulty to shoot from cover, +2 difficulty for ranged attackers.",
     group: "defensive",
     actionIds: ["defense"],
+    poolAbilities: [],
     defenseType: "cover",
     appliesEffect: "coverPartial",
   });
@@ -1010,6 +1258,7 @@ export function registerManeuvers(registry) {
     description: "Expose only head. +2 difficulty to shoot from cover, +3 difficulty for ranged attackers.",
     group: "defensive",
     actionIds: ["defense"],
+    poolAbilities: [],
     defenseType: "cover",
     appliesEffect: "coverHeadOnly",
   });
@@ -1023,6 +1272,7 @@ export function registerManeuvers(registry) {
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.strength ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["strength", "brawl"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "B",
@@ -1037,6 +1287,7 @@ export function registerManeuvers(registry) {
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.strength ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["strength", "brawl"],
     difficulty: 6,
     damagePool: (a) => a.strength ?? 0,
     damageType: "B",
@@ -1048,24 +1299,28 @@ export function registerManeuvers(registry) {
 
   registry.register("joint-lock", {
     label: "Joint Lock",
-    description: "Lock a joint for lethal damage. Grapple + net successes / L. Requires Hold. (R32)",
-    group: "martial-arts",
+    description: "Lock a joint for lethal damage (R32). Each success = 1 level lethal injury. Requires active Hold. MA 2+ (any style) and Athletics or Acrobatics 2+.",
+    group: "grapple",
     actionIds: ["attack-cqc"],
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.martialArts || ab.brawl || 0),
+    pool: (a, ab) => (a.dexterity ?? 0) + (ab["martial arts"] ?? ab.martialarts ?? 0),
+    poolAbilities: ["dexterity", "martial arts"],
     difficulty: 5,
-    damagePool: (a) => a.strength ?? 0,
+    damagePool: () => 0,
     damageType: "L",
-    gate: (snap) => ManeuverRegistry.hasGateEffect(snap, "joint-lock"),
+    addsSuccessesToDamage: true,
+    gate: (snap) => ManeuverRegistry.hasGateEffect(snap, "joint-lock")
+      && ma2Gate(snap) && athAcro2Gate(snap),
   });
 
   registry.register("shiv", {
     label: "Shiv",
-    description: "Stab with weapon while grappling. Bypasses armor. +1A/turn. Requires Hold + weapon. (R34)",
+    description: "Wrapping herself around her opponent, the attacker shoves a short stabbing weapon into a sensitive location — armpit, belly, eye-slit (R34). Two-action: requires successful Grapple first. Bypasses all armor. Weapon+1 damage (diff 9 for targets with few vulnerable spots). So long as weapon stays in the target, +1A per turn (cannot be soaked). Both combatants vulnerable to others at -2 diff.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    difficulty: 6,
-    damagePool: (a, ab, ctx) => ctx.weaponDamage ?? 0,
+    poolAbilities: ["dexterity", "melee"],
+    difficulty: 7,
+    damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 1,
     damageType: "L",
     armorInteraction: { bypasses: true },
     ongoingEffect: { damage: "fixed:1", damageType: "A", perTurn: true, until: "removed" },
@@ -1075,13 +1330,15 @@ export function registerManeuvers(registry) {
 
   registry.register("curbstomp", {
     label: "Curbstomp",
-    description: "Brutal attack on stunned/immobilized target. Str+2/L. Requires Brawl 3+. (R31)",
+    description: "An ugly way of rearranging someone's face — propping said face against a curb or hard surface and stomping down (R31). Requires a stunned or immobilized target, plus one turn to position. Inflicts lethal damage and may inflict lasting injuries (broken teeth, shattered jaw) at ST discretion. Brawl 3+.",
     group: "dirty-fighting",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.strength ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["strength", "brawl"],
     difficulty: 6,
     damagePool: (a) => (a.strength ?? 0) + 2,
     damageType: "L",
+    twoAction: true,
     gate: (snap, ctx) => {
       // R31: Dirty fighting requires Brawl 3+
       if ((snap.system?.abilities?.brawl ?? 0) < 3) return false;
@@ -1101,6 +1358,7 @@ export function registerManeuvers(registry) {
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     pool: (a, ab) => (a.strength ?? 0) + (ab.brawl ?? 0),
+    poolAbilities: ["strength", "brawl"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "B",
@@ -1113,6 +1371,7 @@ export function registerManeuvers(registry) {
     group: "general-h2h",
     actionIds: ["attack-cqc"],
     pool: () => 0,
+    poolAbilities: [],
     difficulty: 0,
     damagePool: () => 0,
     damageType: "B",
@@ -1121,12 +1380,70 @@ export function registerManeuvers(registry) {
 
   // --- Preparation Maneuvers (STORY-085) ---
 
+  // Plain weapon swing — always available with a melee weapon, whatever the Melee rating
+  // (the other weapon maneuvers need Melee 3+). isStandardAttack: declared with no overrides,
+  // so AttackMeleeAction computes it: Dex + Melee vs the weapon's difficulty (+1 untrained),
+  // damage Strength + weapon.
+  registry.register("melee-strike", {
+    label: "Strike",
+    description: "A plain attack with your equipped melee weapon: Dexterity + Melee against the weapon's difficulty (+1 if you have no Melee dots). Damage: Strength + the weapon's bonus.",
+    group: "general-h2h",
+    actionIds: ["attack-melee"],
+    isStandardAttack: true,
+    pool: (a, ab, snap) => AttackMeleeAction.buildAttackContext(snap ?? {}, {}).pool,
+    poolAbilities: ["dexterity", "melee"],
+    difficulty: (ctx, snap) => AttackMeleeAction.buildAttackContext(snap ?? {}, {}).difficulty,
+    damagePool: (a, ab, ctx) => ctx.weaponDamage ?? 0,
+    damageType: (ctx) => ctx.weaponDamageType ?? "L",
+  });
+
+  // Plain shot — the picker's default for ranged attacks (so Aim can be offered beside it).
+  // isStandardAttack: the palette declares it with NO overrides; AttackRangedAction computes
+  // pool, range, fire mode and damage exactly as a ranged attack without a maneuver.
+  registry.register("ranged-fire", {
+    label: "Fire",
+    description: "A normal ranged attack with your equipped weapon. Fire mode and range apply as usual; an Aim bonus is spent on this shot.",
+    group: "general-h2h",
+    actionIds: ["attack-ranged"],
+    isStandardAttack: true,
+    pool: (a, ab, snap, ctx) => AttackRangedAction.buildAttackContext(snap ?? {}, { weaponKey: ctx?.weaponKey ?? null }).pool,
+    poolAbilities: ["dexterity", "firearms", "athletics"],
+    difficulty: (ctx, snap) => AttackRangedAction.buildAttackContext(snap ?? {}, { weaponKey: ctx?.weaponKey ?? null }).difficulty,
+    damagePool: () => 0,
+    damageType: "L",
+  });
+
+  // M20 firing maneuvers (R13, A12): a plain shot fired as a burst, full auto or strafe. They
+  // declare like "Fire" (no overrides) plus their fire mode; AttackRangedAction adds the dice and
+  // difficulty. Shown whenever the chosen ranged weapon is a gun; greyed out with the reason
+  // when the gun can't do it right now (context.fireModeReasons, from the palette).
+  const firing = (id, label, fireMode, bonusDice, plusDiff, description) => registry.register(id, {
+    label, description, fireMode,
+    group: "general-h2h",
+    actionIds: ["attack-ranged"],
+    isStandardAttack: true,
+    gate: (snap, ctx) => ctx.isGun === true,
+    unavailable: (snap, ctx) => ctx.fireModeReasons?.[fireMode] ?? null,
+    pool: (a, ab, snap, ctx) => AttackRangedAction.buildAttackContext(snap ?? {}, { weaponKey: ctx?.weaponKey ?? null }).pool + bonusDice,
+    poolAbilities: ["dexterity", "firearms"],
+    difficulty: (ctx, snap) => AttackRangedAction.buildAttackContext(snap ?? {}, { weaponKey: ctx?.weaponKey ?? null }).difficulty + plusDiff,
+    damagePool: () => 0,
+    damageType: "L",
+  });
+  firing("ranged-burst", "3-Round Burst", "burst", 3, 1,
+    "Three rounds at one target: +3 dice, +1 difficulty. Needs RAT 3+ and 3 rounds loaded. (R13)");
+  firing("ranged-autofire", "Full Auto", "autofire", 10, 2,
+    "Empty the clip at one target: +10 dice, +2 difficulty. Needs AUTO and at least half a clip. (R13)");
+  firing("ranged-strafe", "Strafing", "strafe", 10, 2,
+    "Full auto sprayed across several targets (hold Shift to target two or more tokens): +10 dice, +2 difficulty, one roll, the successes are split between the targets. Empties the clip.");
+
   registry.register("aim", {
     label: "Aim",
     description: "Aim at target. +1 die per turn (max Perception). Bonus consumed on next ranged attack. (R16)",
     group: "general-h2h",
     actionIds: ["attack-ranged"],
     pool: () => 0,
+    poolAbilities: [],
     difficulty: 0,
     damagePool: () => 0,
     damageType: "B",
@@ -1139,7 +1456,8 @@ export function registerManeuvers(registry) {
     description: "Study opponent. Resisted Per+Combat vs Wits+Combat. +1 die/success to next action vs target. (R30)",
     group: "general-h2h",
     actionIds: ["attack-cqc", "attack-melee"],
-    pool: (a, ab) => (a.perception ?? a.wits ?? 0) + (ab.brawl ?? ab.melee ?? 0),
+    pool: (a, ab) => (a.perception ?? 0) + Math.max(ab.brawl ?? 0, ab.melee ?? 0, ab["martial arts"] ?? ab.martialarts ?? 0, ab.do ?? 0),
+    poolAbilities: ["perception", "brawl", "melee", "martial arts", "do"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "B",

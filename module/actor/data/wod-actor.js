@@ -1,4 +1,5 @@
 import { TraitFactory } from "../scripts/trait-factory.js";
+import { ConditionLifecycle } from "../../combat/condition-lifecycle.js";
 import { WodDicePool } from "../../dice/wod-dice-pool.js";
 import { i18n } from "../../helpers/i18n.js";
 
@@ -35,6 +36,17 @@ export class WodActor extends Actor {
             }
         }
         
+        // Paragon Hybrids: when permanent Rage/Gnosis change, reset the temporary pool to match
+        // (same convention as Spirits). Essence itself is derived in _calculateHybridEssence.
+        if (this.type === "Paragon-NPC" && changed.system?.attributes) {
+            for (const trait of ["rage", "gnosis"]) {
+                const permanent = changed.system.attributes[trait]?.current;
+                if (permanent !== undefined) {
+                    changed.system.attributes[trait].maximum = Number(permanent) || 0;
+                }
+            }
+        }
+
         // Recalculate Essence for Spirits when willpower, rage, or gnosis current (permanent) values change
         if (this.type === "Spirit" && 
             changed.system?.attributes &&
@@ -60,8 +72,11 @@ export class WodActor extends Actor {
                     : (this.system.attributes?.gnosis?.current ?? 1)
             );
             
-            // Calculate new essence maximum from permanent attribute values
-            const newEssenceMax = willpowerCurrent + rageCurrent + gnosisCurrent;
+            // Calculate new essence maximum from permanent attribute values (+ Storyteller bonus)
+            const essenceBonus = Math.max(0, Number(
+                changed.system.advantages?.essence?.bonus ?? this.system.advantages?.essence?.bonus ?? 0
+            ) || 0);
+            const newEssenceMax = willpowerCurrent + rageCurrent + gnosisCurrent + essenceBonus;
             
             // Update essence maximum in the changed data
             if (!changed.system.advantages) {
@@ -199,6 +214,11 @@ export class WodActor extends Actor {
         // Calculate Essence for Spirits
         if (this.type === "Spirit") {
             this._calculateEssence();
+        }
+
+        // Paragon Hybrids: Essence = Willpower + Rage + Gnosis, plus a GM-set bonus
+        if (this.type === "Paragon-NPC") {
+            this._calculateHybridEssence();
         }
         
         // Calculate derived stats for all creature types
@@ -632,6 +652,35 @@ export class WodActor extends Actor {
      * Formula: Willpower Current (permanent) + Rage Current (permanent) + Gnosis Current (permanent)
      * @private
      */
+    /**
+     * Paragon Hybrid Essence (derived, never persisted - no update loops, no multi-client writes).
+     * Base follows the spirit rule: permanent Willpower + Rage + Gnosis. The GM can raise it
+     * above that with `essence.bonus` (e.g. the Subjugator's Essence 20).
+     */
+    _calculateHybridEssence() {
+        const essence = this.system.advantages?.essence;
+        if (!essence) return;
+        const base = WodActor.hybridEssenceBase(this.system);
+        const bonus = Math.max(0, Number(essence.bonus) || 0);
+        essence.base = base;
+        essence.bonus = bonus;
+        essence.maximum = base + bonus;
+        const current = Number(essence.current);
+        essence.current = Math.max(0, Math.min(Number.isFinite(current) ? current : 0, essence.maximum));
+    }
+
+    /**
+     * Base Essence for a Paragon Hybrid: permanent Willpower (mortal track) + Rage + Gnosis.
+     * @param {Object} system - actor.system
+     * @returns {number}
+     */
+    static hybridEssenceBase(system) {
+        const willpower = Number(system?.miscellaneous?.willpower?.permanent) || 0;
+        const rage = Number(system?.attributes?.rage?.current) || 0;
+        const gnosis = Number(system?.attributes?.gnosis?.current) || 0;
+        return willpower + rage + gnosis;
+    }
+
     _calculateEssence() {
         if (!this.system.advantages?.essence) return;
         
@@ -644,7 +693,11 @@ export class WodActor extends Actor {
         const calculatedEssence = willpowerCurrent + rageCurrent + gnosisCurrent;
         
         // Always update maximum essence based on formula (automatically recalculates when attributes change)
-        this.system.advantages.essence.maximum = calculatedEssence;
+        // Storyteller bonus above the formula (e.g. book entities with a fixed, higher Essence)
+        const essenceBonus = Math.max(0, Number(this.system.advantages.essence.bonus) || 0);
+        this.system.advantages.essence.base = calculatedEssence;
+        this.system.advantages.essence.bonus = essenceBonus;
+        this.system.advantages.essence.maximum = calculatedEssence + essenceBonus;
         
         // Ensure current doesn't exceed maximum
         if (this.system.advantages.essence.current > this.system.advantages.essence.maximum) {
@@ -685,15 +738,17 @@ export class WodActor extends Actor {
      */
     _findAttributeValue(attributeName) {
         if (!this.system.attributes) return 0;
-        
+
         for (const category in this.system.attributes) {
-            if (this.system.attributes[category][attributeName]) {
-                return parseInt(this.system.attributes[category][attributeName]) || 0;
-            }
+            const val = this.system.attributes[category][attributeName];
+            if (val == null) continue;
+            // STORY-10.1: Handle nested { value, specialty } format
+            if (typeof val === "object" && "value" in val) return Number(val.value) || 0;
+            return parseInt(val) || 0;
         }
         return 0;
     }
-    
+
     /**
      * Find ability value across all categories
      * Works generically - doesn't care about creature type
@@ -702,13 +757,15 @@ export class WodActor extends Actor {
      */
     _findAbilityValue(abilityName) {
         if (!this.system.abilities) return 0;
-        
+
         for (const category in this.system.abilities) {
-            if (this.system.abilities[category][abilityName]) {
-                return parseInt(this.system.abilities[category][abilityName]) || 0;
-            }
+            const val = this.system.abilities[category][abilityName];
+            if (val == null) continue;
+            // STORY-10.1: Handle nested { value, specialty } format
+            if (typeof val === "object" && "value" in val) return Number(val.value) || 0;
+            return parseInt(val) || 0;
         }
-        
+
         // Check secondary abilities
         if (this.system.secondaryAbilities) {
             for (const category in this.system.secondaryAbilities) {
@@ -772,6 +829,8 @@ export class WodActor extends Actor {
         if (game.wod?.coreEffectsManager) {
             await game.wod.coreEffectsManager.checkAndApplyCoreEffects(this);
         }
+        // A stun lasts only while the damage that caused it stands (healing / clearing wounds lifts it)
+        try { await ConditionLifecycle.checkStunAfterHealthChange(this); } catch (err) { console.error("WoD | stun re-check failed", err); }
         
         return health;
     }
@@ -807,6 +866,8 @@ export class WodActor extends Actor {
         if (game.wod?.coreEffectsManager) {
             await game.wod.coreEffectsManager.checkAndApplyCoreEffects(this);
         }
+        // A stun lasts only while the damage that caused it stands (healing / clearing wounds lifts it)
+        try { await ConditionLifecycle.checkStunAfterHealthChange(this); } catch (err) { console.error("WoD | stun re-check failed", err); }
         
         return health;
     }
@@ -832,6 +893,8 @@ export class WodActor extends Actor {
         if (game.wod?.coreEffectsManager) {
             await game.wod.coreEffectsManager.checkAndApplyCoreEffects(this);
         }
+        // A stun lasts only while the damage that caused it stands (healing / clearing wounds lifts it)
+        try { await ConditionLifecycle.checkStunAfterHealthChange(this); } catch (err) { console.error("WoD | stun re-check failed", err); }
         
         return health;
     }
@@ -910,7 +973,8 @@ export class WodActor extends Actor {
         if (updates.penalty !== undefined) {
             health.levels[index].penalty = parseInt(updates.penalty);
         }
-        
+
+        health.derived = this._calculateDerivedHealth(health);
         await this.update({ "system.miscellaneous.health": health });
         return health;
     }
@@ -1443,7 +1507,8 @@ export class WodActor extends Actor {
         // Format and send to chat
         await this._sendRollToChat(traitName, result, {
             rollType: 'Trait Roll',
-            specialty
+            specialty,
+            modifiers
         });
         
         return result;
@@ -1467,7 +1532,8 @@ export class WodActor extends Actor {
         await this._sendRollToChat(poolName, result, {
             rollType: 'Dice Pool',
             traits: options.traits,
-            specialty
+            specialty,
+            modifiers
         });
         
         return result;

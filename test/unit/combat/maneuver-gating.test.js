@@ -9,7 +9,7 @@ function makeSnapshot(overrides = {}) {
         ...overrides.attributes,
       },
       abilities: {
-        melee: 3, brawl: 3, firearms: 2, athletics: 2, martialArts: 2,
+        melee: 3, brawl: 3, firearms: 2, athletics: 2, martialarts: 2,
         ...overrides.abilities,
       },
       health: { derived: { currentPenalty: 0 } },

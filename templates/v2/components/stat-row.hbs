@@ -1,0 +1,11 @@
+{{!-- wod-stat-row — trait label + dot tracker + popover button. --}}
+<div class="wod-stat-row {{#if requiredButEmpty}}is-required-but-empty{{/if}}">
+  <span class="wod-stat-label">{{label}}</span>
+  <div class="wod-stat-dots" data-slot="dots"></div>
+  {{#if showPopoverButton}}
+    <div class="wod-stat-popover" data-slot="popover"></div>
+  {{/if}}
+  {{#if requiredButEmpty}}
+    <span class="wod-stat-required-marker" aria-hidden="true">*</span>
+  {{/if}}
+</div>

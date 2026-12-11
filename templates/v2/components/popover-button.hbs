@@ -1,0 +1,8 @@
+{{!-- wod-popover-button — button that opens a focused popover. --}}
+<button type="button"
+        class="wod-popover-button"
+        aria-expanded="false"
+        aria-haspopup="dialog">
+  {{#if icon}}<i class="wod-popover-icon {{icon}}" aria-hidden="true"></i>{{/if}}
+  <span class="wod-popover-label">{{label}}</span>
+</button>

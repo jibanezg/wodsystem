@@ -45,6 +45,24 @@ export class CoreEffectsManager {
         await this.checkAndApplyCoreEffects(actor);
     }
 
+    /**
+     * Forget every enable/disable source for an effect and take the effect off.
+     * Uses Foundry's "-=" deletion: setFlag() merges objects, so deleting a key from the
+     * sources object and writing it back never actually removed anything.
+     */
+    async clearCoreEffectSources(actor, effectId) {
+        if (!actor || !effectId) return;
+        await actor.update({ [`flags.wodsystem.coreEffectSources.-=${effectId}`]: null });
+        await this._removeCoreEffect(actor, effectId);
+    }
+
+    /** Forget one source of an effect (e.g. a stale "removal" disable), without re-evaluating. */
+    async dropCoreEffectSource(actor, effectId, sourceId) {
+        if (!actor || !effectId || !sourceId) return;
+        if (!this._getCoreEffectSources(actor)?.[effectId]?.[sourceId]) return;
+        await actor.update({ [`flags.wodsystem.coreEffectSources.${effectId}.-=${sourceId}`]: null });
+    }
+
     isCoreEffectEnabled(actor, effectId) {
         if (!actor || !effectId) return false;
         const effectConfig = this.coreEffects.get(effectId);

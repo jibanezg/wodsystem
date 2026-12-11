@@ -31,6 +31,10 @@ export class CombatConditionApplicator {
       return { applied: false, conditionId, actorId: actor.id, alreadyActive: true };
     }
 
+    // Older removals left a permanent top-priority "removal" disable behind, which silently
+    // blocked the condition from ever being applied again (e.g. stunned only once per actor).
+    await manager.dropCoreEffectSource?.(actor, conditionId, "removal");
+
     // Build optional data payload for the effect
     const data = {};
     if (options.toxinConfig) data.toxinConfig = options.toxinConfig;
@@ -57,14 +61,13 @@ export class CombatConditionApplicator {
     const manager = CombatConditionApplicator.#getManager();
     if (!manager) return { removed: false, conditionId, actorId: actor.id };
 
-    // Clear ALL sources for this effect to ensure full removal (prevents stale re-application)
-    const sources = actor.getFlag?.("wodsystem", "coreEffectSources") ?? {};
-    if (sources[conditionId]) {
-      delete sources[conditionId];
-      await actor.setFlag("wodsystem", "coreEffectSources", sources);
+    // Clear ALL sources for this effect and take it off. No lingering "disable" entry, so the
+    // condition can be applied again later (a character can be stunned more than once).
+    if (typeof manager.clearCoreEffectSources === "function") {
+      await manager.clearCoreEffectSources(actor, conditionId);
+    } else {
+      await manager.disableCoreEffect(actor, conditionId, "removal", 999); // minimal managers (tests)
     }
-    // Disable via manager to remove the ActiveEffect
-    await manager.disableCoreEffect(actor, conditionId, "removal", 999);
 
     const result = { removed: true, conditionId, actorId: actor.id };
     await WodHooks.callSequential(WOD_HOOKS.CONDITION_REMOVED, result);
@@ -89,6 +92,14 @@ export class CombatConditionApplicator {
     if (result.wasStunned) {
       const r = await CombatConditionApplicator.apply(actor, "stunned", { sourceId: "damage" });
       if (r.applied) applied.push("stunned");
+      // Remember what caused it, so healing those wounds lifts the stun (ConditionLifecycle)
+      const total = result.newHealthState?.derived?.totalDamage;
+      if (Number.isFinite(total) && actor.setFlag) {
+        await actor.setFlag("wodsystem", "stunInfo", {
+          damageBefore: Math.max(0, total - (Number(result.damageApplied) || 0)),
+          threshold: Number(result.stunThreshold) || Number(result.damageApplied) || 1,
+        });
+      }
     }
 
     if (result.isUnconscious) {

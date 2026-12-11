@@ -4,7 +4,7 @@ import { IEffectProvider } from "./i-effect-provider.js";
  * WodActiveEffectProvider — Reads WodActiveEffect changes[] from actor effects
  * and returns them as WodModifier objects for the EffectRegistry pipeline.
  *
- * ADR-021: Unified key paths — system.modifiers.pool, .difficulty, .stamina
+ * ADR-021: Unified key paths — system.modifiers.pool, .difficulty (.stamina/.magickArmor: see CombatSnapshot)
  * ADR-022: Directional modifiers — effects with direction:"opponent" modify the
  *          attacker when they attack the bearer, not the bearer's own rolls.
  *
@@ -14,12 +14,26 @@ import { IEffectProvider } from "./i-effect-provider.js";
  */
 export class WodActiveEffectProvider extends IEffectProvider {
 
+  /**
+   * Effects that only touch some rolls. An effect can declare flags.wodsystem.rollTypes itself;
+   * these are the built-in ones. R10: being surrounded hurts attack and defense rolls only
+   * (not soak, damage or Willpower).
+   */
+  static ROLL_TYPE_SCOPE = { surrounded: ["attack", "defense"] };
+
+  static appliesToRoll(effect, rollContext = {}) {
+    const id = effect?.flags?.wodsystem?.coreEffectId ?? effect?.flags?.wodsystem?.conditionId;
+    const scope = effect?.flags?.wodsystem?.rollTypes ?? WodActiveEffectProvider.ROLL_TYPE_SCOPE[id];
+    if (!Array.isArray(scope) || !rollContext?.rollType) return true;
+    return scope.includes(rollContext.rollType);
+  }
+
   /** Key paths we recognize as dice/difficulty modifiers */
   static MODIFIER_KEYS = {
     "system.modifiers.pool": "dice",
     "system.modifiers.difficulty": "difficulty",
-    "system.modifiers.stamina": "dice", // stamina bonus treated as dice for soak rolls
-    "system.modifiers.magickArmor": "dice", // magick armor soak bonus
+    // system.modifiers.stamina / .magickArmor are NOT dice on every roll: CombatSnapshot folds
+    // them into effective Stamina and armor, so they reach soak (and Stamina pools) only.
   };
 
   /**
@@ -51,6 +65,7 @@ export class WodActiveEffectProvider extends IEffectProvider {
 
     for (const effect of effects) {
       if (effect.disabled) continue;
+      if (!WodActiveEffectProvider.appliesToRoll(effect, rollContext)) continue;
       const changes = effect.changes ?? [];
 
       for (const change of changes) {

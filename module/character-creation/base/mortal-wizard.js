@@ -331,6 +331,7 @@ export class MortalWizard extends FormApplication {
         this.wizardData.freebies.baselines = {
           attributes: JSON.parse(JSON.stringify(this.wizardData.attributes.values)),
           abilities: JSON.parse(JSON.stringify(this.wizardData.abilities.values)),
+          abilitiesSecondary: JSON.parse(JSON.stringify(this.wizardData.abilities.secondary || {})),
           backgrounds: this.wizardData.advantages.backgrounds.map(bg => ({
             name: bg.name,
             value: bg.value || 0
@@ -2921,6 +2922,21 @@ export class MortalWizard extends FormApplication {
     for (const [cat, abilities] of Object.entries(this.wizardData.abilities.values)) {
       for (const [abilityName, currentValue] of Object.entries(abilities)) {
         const baselineValue = baselines.abilities[cat][abilityName] || 0;
+        const spent = Math.max(0, currentValue - baselineValue);
+        if (spent > 0) {
+          totalSpent += spent * this.config.freebies.costs.ability;
+        }
+      }
+    }
+
+    // Calculate spent on custom (secondary) abilities — match by name to baseline
+    const secondaryBaselines = baselines.abilitiesSecondary || {};
+    for (const [cat, items] of Object.entries(this.wizardData.abilities.secondary || {})) {
+      const baselineList = secondaryBaselines[cat] || [];
+      for (const item of items) {
+        const currentValue = Number(item?.value) || 0;
+        const baselineItem = baselineList.find(b => b?.name === item?.name);
+        const baselineValue = Number(baselineItem?.value) || 0;
         const spent = Math.max(0, currentValue - baselineValue);
         if (spent > 0) {
           totalSpent += spent * this.config.freebies.costs.ability;

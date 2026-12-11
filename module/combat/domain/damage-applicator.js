@@ -58,8 +58,9 @@ export class DamageApplicator {
       }
     }
 
-    // Check if Incapacitated (index 6) is now marked
-    if (levels[6]?.marked) {
+    // Check if Incapacitated (the LAST level — tracks can be longer than 7, e.g.
+    // hybrids with extra Mauled levels) is now marked
+    if (levels[levels.length - 1]?.marked) {
       wasIncapacitated = true;
 
       // Handle overflow at Incapacitated
@@ -115,6 +116,7 @@ export class DamageApplicator {
       damageType,
       newHealthState: { levels, derived: { currentPenalty, totalDamage, bashingDamage, lethalDamage, aggravatedDamage, isIncapacitated: wasIncapacitated } },
       wasStunned,
+      stunThreshold: stamina, // R18: the blow's damage had to reach this to stun
       isDead,
       isUnconscious,
       wasIncapacitated,
@@ -137,9 +139,12 @@ export class DamageApplicator {
    * @returns {Promise<{previous: number, current: number, clamped: boolean}>}
    */
   static async applyEssence(target, amount) {
-    const previous = target.system?.essence ?? 0;
+    // Spirit Essence lives at system.advantages.essence.current (what the Spirit sheet
+    // shows). Older code wrote a stray top-level system.essence; read it only as a fallback.
+    const stored = target.system?.advantages?.essence?.current ?? target.system?.essence ?? 0;
+    const previous = Number(stored) || 0;
     const current = Math.max(0, previous - amount);
-    await target.update({ "system.essence": current });
+    await target.update({ "system.advantages.essence.current": current });
     return { previous, current, clamped: current === 0 && previous > 0 };
   }
 
@@ -188,7 +193,7 @@ export class DamageApplicator {
     const totalDamage = bashingDamage + lethalDamage + aggravatedDamage;
     const highestMarked = levels.filter(l => l.marked).sort((a, b) => b.index - a.index)[0];
     const currentPenalty = highestMarked?.penalty ?? 0;
-    const isIncapacitated = levels[6]?.marked ?? false;
+    const isIncapacitated = levels[levels.length - 1]?.marked ?? false;
 
     await patient.update({
       "system.miscellaneous.health.levels": levels,

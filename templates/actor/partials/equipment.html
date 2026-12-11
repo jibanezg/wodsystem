@@ -32,14 +32,59 @@
                 <input type="text" class="weapon-name" data-item-id="{{this.id}}" data-field="name" value="{{this.name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Weapon'}}" />
             </div>
             <div class="item-stats">
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategoryTooltip'}}"><strong>CAT:</strong>
+                    <select data-item-id="{{this.id}}" data-field="system.weapon_category">
+                        <option value="" {{#unless this.system.weapon_category}}selected{{/unless}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.Choose'}}</option>
+                        <optgroup label="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeGroup'}}">
+                            <option value="melee-axe" {{#if (eq this.system.weapon_category "melee-axe")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeAxe'}}</option>
+                            <option value="melee-blade" {{#if (eq this.system.weapon_category "melee-blade")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeBlade'}}</option>
+                            <option value="melee-club" {{#if (eq this.system.weapon_category "melee-club")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeClub'}}</option>
+                            <option value="melee-fist" {{#if (eq this.system.weapon_category "melee-fist")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeFist'}}</option>
+                            <option value="melee-improvised" {{#if (eq this.system.weapon_category "melee-improvised")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeImprovised'}}</option>
+                            <option value="melee-whip" {{#if (eq this.system.weapon_category "melee-whip")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeWhip'}}</option>
+                        </optgroup>
+                        <optgroup label="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedGroup'}}">
+                            <option value="ranged-gun" {{#if (eq this.system.weapon_category "ranged-gun")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedGun'}}</option>
+                            <option value="ranged-bow" {{#if (eq this.system.weapon_category "ranged-bow")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedBow'}}</option>
+                            <option value="ranged-thrown" {{#if (eq this.system.weapon_category "ranged-thrown")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedThrown'}}</option>
+                            <option value="ranged-military" {{#if (eq this.system.weapon_category "ranged-military")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedMilitary'}}</option>
+                        </optgroup>
+                    </select>
+                </span>
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Damage'}}"><strong>DMG:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.damage" value="{{this.system.damage}}" /></span>
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Difficulty'}}"><strong>DIF:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.difficulty" value="{{this.system.difficulty}}" min="2" max="10" /></span>
+                {{#if this.fields.range}}
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Range'}}"><strong>RNG:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.range" value="{{this.system.range}}" /></span>
+                {{/if}}
+                {{#if this.fields.rate}}
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Rate'}}"><strong>RAT:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.rate" value="{{this.system.rate}}" /></span>
+                {{/if}}
+                {{#if this.fields.clip}}
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Clip'}}"><strong>CLP:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.clip" value="{{this.system.clip}}" /></span>
+                {{#if this.usesClip}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.AmmoTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Ammo'}}:</strong> <input type="text" inputmode="numeric" data-item-id="{{this.id}}" data-field="system.ammo" value="{{this.ammoLoaded}}" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SpareClipsTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SpareClips'}}:</strong> <input type="text" inputmode="numeric" data-item-id="{{this.id}}" data-field="system.spare_clips" value="{{this.system.spare_clips}}" placeholder="∞" /></span>
+                {{/if}}
+                {{/if}}
+                {{#if this.fields.revolver}}{{#if this.usesClip}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.RevolverTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Revolver'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.revolver" {{#if this.system.revolver}}checked{{/if}} /></span>
+                {{/if}}{{/if}}
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Concealment'}}"><strong>CON:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.concealment" value="{{this.system.concealment}}" /></span>
+                {{#if this.fields.auto}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.AutoCapableTooltip'}}"><strong>AUTO:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.auto_capable" {{#if this.system.auto_capable}}checked{{/if}} /></span>
+                {{/if}}
+                {{#if this.fields.twoHanded}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.TwoHandedTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.TwoHanded'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.two_handed" {{#if this.system.two_handed}}checked{{/if}} /></span>
+                {{/if}}
+                {{#if this.fields.grip}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.TwoHandDamageTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.TwoHandDamage'}}:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.two_hand_damage" value="{{this.system.two_hand_damage}}" min="0" max="5" placeholder="0" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.OneHandDifficultyTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.OneHandDifficulty'}}:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.one_hand_difficulty" value="{{this.system.one_hand_difficulty}}" min="0" max="5" placeholder="0" /></span>
+                {{/if}}
             </div>
             <div class="item-actions">
+                <button type="button" class="add-weapon-profile mini-btn" data-item-id="{{this.id}}" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.Add'}}">
+                    <i class="fas fa-code-branch"></i>
+                </button>
                 {{#if ../isGM}}
                 <button type="button" class="manage-item-effects mini-btn" data-item-id="{{this.id}}" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ManageEffects'}}">
                     <i class="fas fa-magic"></i>
@@ -50,8 +95,62 @@
                 </button>
             </div>
         </div>
+        {{#each this.profiles}}
+        <div class="equipment-item weapon-item weapon-profile-item" data-type="weapons" data-item-id="{{../id}}" data-profile-id="{{this.id}}">
+            <div class="item-type-badge weapon-badge" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.Tooltip'}}">
+                <i class="fas fa-code-branch"></i>
+            </div>
+            <div class="item-name">
+                <input type="text" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="name" value="{{this.name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.Name'}}" />
+            </div>
+            <div class="item-stats">
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategoryTooltip'}}"><strong>CAT:</strong>
+                    <select data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="weapon_category">
+                        <option value="" {{#unless this.weapon_category}}selected{{/unless}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.SameAsWeapon'}}</option>
+                        <optgroup label="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeGroup'}}">
+                            <option value="melee-axe" {{#if (eq this.weapon_category "melee-axe")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeAxe'}}</option>
+                            <option value="melee-blade" {{#if (eq this.weapon_category "melee-blade")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeBlade'}}</option>
+                            <option value="melee-club" {{#if (eq this.weapon_category "melee-club")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeClub'}}</option>
+                            <option value="melee-fist" {{#if (eq this.weapon_category "melee-fist")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeFist'}}</option>
+                            <option value="melee-improvised" {{#if (eq this.weapon_category "melee-improvised")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeImprovised'}}</option>
+                            <option value="melee-whip" {{#if (eq this.weapon_category "melee-whip")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.MeleeWhip'}}</option>
+                        </optgroup>
+                        <optgroup label="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedGroup'}}">
+                            <option value="ranged-gun" {{#if (eq this.weapon_category "ranged-gun")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedGun'}}</option>
+                            <option value="ranged-bow" {{#if (eq this.weapon_category "ranged-bow")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedBow'}}</option>
+                            <option value="ranged-thrown" {{#if (eq this.weapon_category "ranged-thrown")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedThrown'}}</option>
+                            <option value="ranged-military" {{#if (eq this.weapon_category "ranged-military")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.WeaponCategory.RangedMilitary'}}</option>
+                        </optgroup>
+                    </select>
+                </span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.BlankUsesWeapon'}}"><strong>DMG:</strong> <input type="text" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="damage" value="{{this.damage}}" placeholder="{{this.base.damage}}" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.BlankUsesWeapon'}}"><strong>DIF:</strong> <input type="text" inputmode="numeric" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="difficulty" value="{{this.difficulty}}" placeholder="{{this.base.difficulty}}" /></span>
+                {{#if this.fields.range}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.BlankUsesWeapon'}}"><strong>RNG:</strong> <input type="text" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="range" value="{{this.range}}" placeholder="{{this.base.range}}" /></span>
+                {{/if}}
+                {{#if this.fields.rate}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.BlankUsesWeapon'}}"><strong>RAT:</strong> <input type="text" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="rate" value="{{this.rate}}" placeholder="{{this.base.rate}}" /></span>
+                {{/if}}
+                {{#if this.fields.clip}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.BlankUsesWeapon'}}"><strong>CLP:</strong> <input type="text" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="clip" value="{{this.clip}}" placeholder="{{this.base.clip}}" /></span>
+                {{/if}}
+                {{#if this.usesClip}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.OwnClip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Ammo'}}:</strong> <input type="text" inputmode="numeric" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="ammo" value="{{this.ammoLoaded}}" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SpareClipsTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SpareClips'}}:</strong> <input type="text" inputmode="numeric" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="spare_clips" value="{{this.spare_clips}}" placeholder="∞" /></span>
+                {{/if}}
+                {{#if this.fields.auto}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.AutoCapableTooltip'}}"><strong>AUTO:</strong> <input type="checkbox" data-item-id="{{../id}}" data-profile-id="{{this.id}}" data-profile-field="auto_capable" {{#if this.auto_capable}}checked{{/if}} /></span>
+                {{/if}}
+            </div>
+            <div class="item-actions">
+                <button type="button" class="delete-weapon-profile mini-btn danger" data-item-id="{{../id}}" data-profile-id="{{this.id}}" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Profile.Delete'}}">
+                    <i class="fas fa-trash"></i>
+                </button>
+            </div>
+        </div>
         {{/each}}
-        
+        {{/each}}
+
         <!-- Armor -->
         {{#each equipment.armor}}
         <div class="equipment-item armor-item" data-type="armor" data-item-id="{{this.id}}">
@@ -68,8 +167,25 @@
                 <input type="text" class="armor-name" data-item-id="{{this.id}}" data-field="name" value="{{this.name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorName'}}" />
             </div>
             <div class="item-stats">
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorTypeTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorType'}}:</strong>
+                    <select data-item-id="{{this.id}}" data-field="system.armor_type">
+                        <option value="armor" {{#unless this.isShield}}selected{{/unless}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorTypeArmor'}}</option>
+                        <option value="shield" {{#if this.isShield}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ArmorTypeShield'}}</option>
+                    </select>
+                </span>
+                {{#if this.isShield}}
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldRatingTooltip'}}"><strong>RAT:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.shield_rating" value="{{this.shield.rating}}" min="0" max="10" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldDifficultyTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldDifficulty'}}:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.shield_difficulty" value="{{this.shield.difficulty}}" min="0" max="2" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Penalty'}}"><strong>PEN:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.penalty" value="{{this.system.penalty}}" min="-5" max="0" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldAggravatedTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksAggravated'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.soaks_aggravated" {{#if this.system.soaks_aggravated}}checked{{/if}} /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldFreeHandTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.ShieldFreeHand'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.shield_free_hand" {{#if this.system.shield_free_hand}}checked{{/if}} /></span>
+                {{else}}
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Rating'}}"><strong>RAT:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.rating" value="{{this.system.rating}}" min="0" max="10" /></span>
                 <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Penalty'}}"><strong>PEN:</strong> <input type="number" data-item-id="{{this.id}}" data-field="system.penalty" value="{{this.system.penalty}}" min="-5" max="0" /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksLethalTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksLethal'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.soaks_lethal" {{#if this.soaksLethal}}checked{{/if}} /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksAggravatedTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.SoaksAggravated'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.soaks_aggravated" {{#if this.system.soaks_aggravated}}checked{{/if}} /></span>
+                <span class="stat-mini" title="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.NoDexPenaltyTooltip'}}"><strong>{{i18n 'WODSYSTEM.CharacterSheet.Equipment.NoDexPenalty'}}:</strong> <input type="checkbox" data-item-id="{{this.id}}" data-field="system.no_dex_penalty" {{#if this.system.no_dex_penalty}}checked{{/if}} /></span>
+                {{/if}}
                 <span class="stat-mini stat-desc"><strong>DESC:</strong> <input type="text" data-item-id="{{this.id}}" data-field="system.description" value="{{this.system.description}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.Equipment.Description'}}" style="max-width: 200px;" /></span>
             </div>
             <div class="item-actions">

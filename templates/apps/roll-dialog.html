@@ -16,20 +16,83 @@
         <div class="roll-config">
             <h3><i class="fas fa-cog"></i> {{i18n 'RollDialog.RollConfiguration'}}</h3>
             
-            <div class="form-group">
+            <div class="form-group quick-adjust">
                 <label>{{i18n 'RollDialog.Difficulty'}}</label>
-                <input type="number" name="difficulty" value="6" min="2" max="10" />
+                <div class="quick-stepper">
+                    <button type="button" class="quick-step" data-field="difficulty" data-step="-1" aria-label="{{i18n 'RollDialog.DecreaseDifficulty'}}"><i class="fas fa-minus"></i></button>
+                    <input type="number" name="difficulty" value="{{difficulty}}" min="2" max="10" />
+                    <button type="button" class="quick-step" data-field="difficulty" data-step="1" aria-label="{{i18n 'RollDialog.IncreaseDifficulty'}}"><i class="fas fa-plus"></i></button>
+                </div>
+            </div>
+
+            <div class="form-group quick-adjust">
+                <label title="{{i18n 'RollDialog.BonusDiceHint'}}">{{i18n 'RollDialog.BonusDice'}}</label>
+                <div class="quick-stepper">
+                    <button type="button" class="quick-step" data-field="diceBonus" data-step="-1" aria-label="{{i18n 'RollDialog.RemoveDie'}}"><i class="fas fa-minus"></i></button>
+                    <input type="number" name="diceBonus" value="{{diceBonus}}" min="-20" max="20" />
+                    <button type="button" class="quick-step" data-field="diceBonus" data-step="1" aria-label="{{i18n 'RollDialog.AddDie'}}"><i class="fas fa-plus"></i></button>
+                </div>
+            </div>
+
+            <div class="form-group checkbox-group willpower-group {{#unless willpowerAvailable}}disabled{{/unless}}">
+                <label title="{{i18n 'RollDialog.SpendWillpowerHint'}}">
+                    <input type="checkbox" name="spendWillpower" {{#if spendWillpower}}checked{{/if}} {{#unless willpowerAvailable}}disabled{{/unless}} />
+                    {{i18n 'RollDialog.SpendWillpower'}}
+                    {{#if willpowerTracked}}<span class="willpower-left">({{willpowerCurrent}}/{{willpowerPermanent}})</span>{{/if}}
+                </label>
             </div>
             
+            {{#if woundApplies}}
+            <div class="form-group checkbox-group willpower-group {{#unless willpowerAvailable}}disabled{{/unless}}">
+                <label title="{{i18n 'RollDialog.IgnoreWoundsHint'}}">
+                    <input type="checkbox" name="ignoreWounds" {{#if ignoreWounds}}checked{{/if}} {{#unless willpowerAvailable}}disabled{{/unless}} />
+                    {{i18n 'RollDialog.IgnoreWounds'}}
+                </label>
+            </div>
+            {{/if}}
+
             <div class="form-group checkbox-group">
                 <label>
-                    <input type="checkbox" name="specialty" />
+                    <input type="checkbox" name="specialty" {{#if specialtyPreChecked}}checked{{/if}} />
                     {{i18n 'RollDialog.UsingSpecialty'}}
+                    {{#if specialtyTooltip}}<span class="specialty-hint" title="{{specialtyTooltip}}">★</span>{{/if}}
                 </label>
             </div>
         </div>
     </div>
     
+    <!-- Live summary of the final roll (effects + quick adjustments) -->
+    <div class="roll-preview">
+        <i class="fas fa-dice-d10"></i>
+        {{i18n 'RollDialog.YouWillRoll'}} <strong class="preview-pool">{{preview.pool}}</strong> {{i18n 'RollDialog.Dice'}}
+        · {{i18n 'RollDialog.Difficulty'}} <strong class="preview-difficulty">{{preview.difficulty}}</strong>
+        <span class="preview-auto" {{#unless preview.netAuto}}style="display:none;"{{/unless}}>· {{i18n 'RollDialog.AutoSuccesses'}} <strong class="preview-auto-value">{{preview.netAutoLabel}}</strong></span>
+        <span class="preview-willpower" {{#unless preview.willpowerSuccesses}}style="display:none;"{{/unless}}>· <i class="fas fa-fist-raised"></i> {{i18n 'RollDialog.PlusWillpowerSuccess'}}</span>
+    </div>
+
+    <!-- Automatic penalties: wounds (GM setting) and armor on Dexterity rolls -->
+    {{#if hasAutoPenalties}}
+    <div class="active-effects-section auto-penalties">
+        <h4>{{i18n 'RollDialog.AutomaticPenalties'}}</h4>
+        <div class="mandatory-effects">
+            {{#if woundApplies}}
+            <div class="effect-item mandatory auto-penalty-wound {{#if ignoreWounds}}ignored{{/if}}">
+                <i class="fas fa-tint"></i>
+                <span class="effect-name">{{i18n 'RollDialog.WoundPenalty'}}</span>
+                <span class="effect-modifier negative">{{woundPenalty}} {{i18n 'RollDialog.Dice'}}</span>
+            </div>
+            {{/if}}
+            {{#if armorApplies}}
+            <div class="effect-item mandatory">
+                <i class="fas fa-shield-alt"></i>
+                <span class="effect-name">{{i18n 'RollDialog.ArmorPenalty'}}</span>
+                <span class="effect-modifier negative">-{{armorPenalty}} {{i18n 'RollDialog.Dice'}}</span>
+            </div>
+            {{/if}}
+        </div>
+    </div>
+    {{/if}}
+
     <!-- ROW 2: Active Status Effects (full width) -->
     {{#if (or mandatoryEffects optionalEffects)}}
     <div class="active-effects-section">

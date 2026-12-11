@@ -179,7 +179,7 @@ describe('STORY-060 — Action Queue', () => {
       });
 
       expect(decl.pool).toBe(7); // Dex 4 + Melee 3
-      expect(decl.weaponRating).toBe(4);
+      expect(decl.weaponRating).toBe(6); // Strength 2 + sword 4 (damage only, not the attack pool)
       expect(decl.damageType).toBe("L");
     });
 
@@ -303,7 +303,7 @@ describe('STORY-060 — Action Queue', () => {
       expect(result.error).toBeDefined();
     });
 
-    it('applies wound penalty to pool', async () => {
+    it('stores the base pool - the wound penalty is applied once, when the defense is rolled', async () => {
       const levels = Array.from({ length: 7 }, (_, i) => ({
         index: i, damageType: i < 4 ? "L" : null, marked: i < 4, penalty: [0, -1, -1, -2, -2, -5, 0][i],
       }));
@@ -315,7 +315,7 @@ describe('STORY-060 — Action Queue', () => {
       game.combat = makeCombat();
 
       const decl = await WodCombatManager.queueDefense(combatant, "dodge");
-      expect(decl.pool).toBe(3); // (3 + 2) - 2 = 3
+      expect(decl.pool).toBe(5); // 3 + 2; WoundPenaltyProvider takes the 2 off at roll time
     });
   });
 

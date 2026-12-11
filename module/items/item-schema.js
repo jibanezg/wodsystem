@@ -34,10 +34,11 @@ export const WEAPON_FIELDS = {
   concealment: "N",
   difficulty: 6,
   range: 0,
-  rate: 1,
+  rate: 1,              // STORY-11.8: bursts/turn. >=3 enables 3-round burst fire mode in the action palette.
   clip: 0,
-  auto_capable: false,
-  weapon_category: "melee-blade",
+  auto_capable: false,  // STORY-11.8: when true, the "Autofire" option is offered in the palette fire-mode dropdown.
+  weapon_category: "",   // no type until one is chosen (a weapon can't attack until it has one)
+  profiles: [],          // extra firing profiles of a special weapon (own stats, own clip) — weapon-profiles.js
   special_notes: [],
   appliedToxin: null,
   loadedAmmo: null,
@@ -89,7 +90,13 @@ export const GEAR_FIELDS = {
   weapons_notes: "",
 };
 
-/** Valid weapon categories. */
+/**
+ * Valid weapon categories.
+ * STORY-11.10: single source of truth for weapon classification (ADR-027).
+ * The `"melee-"` / `"ranged-"` prefix is load-bearing — combat readers derive
+ * melee vs ranged from the prefix rather than a separate `subtype` field.
+ * Gear `subtype` (explosive/toxin/vehicle) is a different concept.
+ */
 export const WEAPON_CATEGORIES = [
   "melee-axe", "melee-blade", "melee-club", "melee-fist",
   "melee-improvised", "melee-whip",

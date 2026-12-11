@@ -34,8 +34,10 @@ export class WodDefenseTargetDialog {
       defenderName, attackerName, attackType,
       defenseActionId, defensePool, defenseDifficulty,
       requiresAbort, defenderWillpower,
+      defenseOptions = null, abortedActionLabel = null,
       timeout = 30,
     } = options;
+    const esc = (v) => foundry.utils.escapeHTML?.(String(v ?? "")) ?? String(v ?? "");
 
     // Headless / test mode
     if (typeof Dialog === "undefined") {
@@ -68,9 +70,18 @@ export class WodDefenseTargetDialog {
       let abortHtml = "";
       if (requiresAbort) {
         const canSpend = defenderWillpower > 0;
+        // R28: choose the defense to switch to (Dodge / Block / Parry) and give up the declared action
+        const choiceHtml = Array.isArray(defenseOptions) && defenseOptions.length > 0
+          ? `<label class="wod-dtt-choice-label">Defend with
+              <select class="wod-dtt-choice">${defenseOptions.map(o =>
+                `<option value="${esc(o.id)}">${esc(o.label)} (${Number(o.pool) || 0}d / ${Number(o.difficulty) || 6})</option>`).join("")}
+              </select></label>`
+          : "";
+        const giveUp = abortedActionLabel ? ` your declared <strong>${esc(abortedActionLabel)}</strong>` : " your declared action";
         abortHtml = `
           <div class="wod-dtt-abort">
-            <p class="wod-dtt-abort-warn">Higher initiative — abort required</p>
+            <p class="wod-dtt-abort-warn">This attack comes before your turn. Abort${giveUp} to defend?</p>
+            ${choiceHtml}
             <div class="wod-dtt-abort-btns">
               <button class="wod-dtt-btn wod-dtt-spend" ${canSpend ? "" : "disabled"}>
                 Spend 1 Willpower${canSpend ? "" : " (none left)"}
@@ -90,9 +101,9 @@ export class WodDefenseTargetDialog {
             <span class="wod-dtt-type">${attackDesc}</span>
           </div>
 
-          <div class="wod-dtt-defense">
+          ${requiresAbort && defenseOptions ? "" : `<div class="wod-dtt-defense">
             <p>Your declared defense: <strong>${defenseLabel}</strong> (${defensePool}d / ${defenseDifficulty})</p>
-          </div>
+          </div>`}
 
           ${requiresAbort ? abortHtml : `
             <button class="wod-dtt-btn wod-dtt-defend-btn">
@@ -100,7 +111,7 @@ export class WodDefenseTargetDialog {
             </button>
           `}
 
-          <button class="wod-dtt-btn wod-dtt-decline">Don't defend</button>
+          <button class="wod-dtt-btn wod-dtt-decline">${requiresAbort ? "Keep my action" : "Don't defend"}</button>
 
           <div class="wod-dtt-timer">${countdown}s</div>
         </div>`;
@@ -129,14 +140,16 @@ export class WodDefenseTargetDialog {
           finish({ defend: true, spendWillpower: false, rollWillpower: false, pool: defensePool, difficulty: defenseDifficulty });
         });
 
+        const chosenDefense = () => el.querySelector(".wod-dtt-choice")?.value ?? defenseActionId;
+
         // Abort: spend WP
         el.querySelector(".wod-dtt-spend")?.addEventListener("click", () => {
-          finish({ defend: true, spendWillpower: true, rollWillpower: false, pool: defensePool, difficulty: defenseDifficulty });
+          finish({ defend: true, spendWillpower: true, rollWillpower: false, defenseActionId: chosenDefense(), pool: defensePool, difficulty: defenseDifficulty });
         });
 
         // Abort: roll WP
         el.querySelector(".wod-dtt-roll")?.addEventListener("click", () => {
-          finish({ defend: true, spendWillpower: false, rollWillpower: true, pool: defensePool, difficulty: defenseDifficulty });
+          finish({ defend: true, spendWillpower: false, rollWillpower: true, defenseActionId: chosenDefense(), pool: defensePool, difficulty: defenseDifficulty });
         });
 
         // Decline

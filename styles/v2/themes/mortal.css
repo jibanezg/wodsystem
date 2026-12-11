@@ -1,0 +1,8 @@
+/* Mortal theme — locked colour: #2D5016
+ * Secondary matches the legacy `--wod-primary-light` so the bridge in
+ * `styles/themes/mortal.css` produces identical visuals. */
+[data-theme="mortal"] {
+  --wod-color-creature-primary:   #2D5016;
+  --wod-color-creature-secondary: #90EE90;
+  --wod-color-creature-ornament:  none;
+}

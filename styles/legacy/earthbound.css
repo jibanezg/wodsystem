@@ -1,0 +1,3676 @@
+/**
+ * Earthbound Theme - Horrific, Corruption, Evil
+ * Color Palette: Dark Blood Red/Corrupted Black - horrific, corruption, evil
+ * Identity: Bound demon, corruption, horrific evil
+ * 
+ * Demon: The Fallen - Earthbounds
+ */
+
+/* Dialog-scope variables — sets theme colors for dialogs opened by earthbound actors */
+.app.dialog.earthbound,
+.window-app.dialog.earthbound,
+.window-app.earthbound.effect-manager {
+    --wod-dialog-primary: #4A3728;
+    --wod-dialog-primary-dark: #2E221A;
+}
+
+/* Color variables for earthbound actor sheets (lowercase) */
+.wod.sheet.actor.earthbound {
+    /* Input Colors - White backgrounds with theme accents */
+    --wod-input-bg: #FFFFFF;
+    --wod-input-text: #000000;
+    --wod-input-border: #2F5F3F;
+    
+    /* Primary Colors - Phantasmagorical/Corruption (subtle ethereal green/corrupted black) - Enhanced gradient */
+    --wod-primary: #2F5F3F !important;            /* Slightly brighter phantasmagorical green */
+    --wod-primary-dark: #000000 !important;       /* Black - deepest corruption */
+    --wod-primary-light: #3F7F5F !important;      /* Slightly brighter ethereal green */
+    
+    /* Background Colors - Light Theme */
+    --wod-bg-main: #F5F5F5 !important;            /* Light gray main background */
+    --wod-bg-secondary: #E8E8E8 !important;       /* Lighter gray secondary background */
+    --wod-bg-tertiary: #FFFFFF !important;        /* White tertiary background */
+    --wod-bg-hover: #E0E0E0 !important;           /* Light hover background */
+    --wod-bg-input: #ffffff !important;           /* White input backgrounds */
+    --wod-bg-subtle: #F0F0F0 !important;          /* Subtle light background */
+    --wod-bg-light: #FAFAFA !important;           /* Very light background */
+    --wod-bg-alt: #F8F8F8 !important;             /* Alternate light background */
+    --wod-bg-hover-light: #F2F2F2 !important;     /* Light hover background */
+    --wod-bg-highlight: #E8E8E8 !important;       /* Light highlight background */
+    --wod-bg-info: #F0F0F0 !important;            /* Light info background */
+    
+    /* Border Colors - Light Theme */
+    --wod-border-main: #2F5F3F !important;        /* Earthbound green main borders */
+    --wod-border-dark: #1A3A1A !important;         /* Dark green borders for sections */
+    --wod-border-light: #3F7F5F !important;       /* Lighter green for inputs */
+    --wod-border-subtle: #D0D0D0 !important;      /* Light subtle borders */
+    --wod-border-info: #4A5016 !important;        /* Green info borders */
+    
+    /* Text Colors - Light Theme */
+    --wod-text-main: #1A1A1A !important;          /* Dark gray primary text */
+    --wod-text-light: #000000 !important;          /* Black text for emphasis */
+    --wod-text-alt: #666666 !important;           /* Gray secondary text */
+    --wod-text-inverse: #FFFFFF !important;       /* White inverse text */
+    --wod-text-dark: #1A1A1A !important;         /* Dark text for labels */
+    
+    /* Status Colors */
+    --wod-success: #2D5016 !important;           /* Corruption green for success */
+    --wod-danger: #8B0000 !important;             /* Dark red for danger */
+    --wod-error: #8B0000 !important;              /* Dark red for errors */
+    --wod-error-dark: #1A0000 !important;         /* Almost black */
+    --wod-danger-dark: #1A0000 !important;         /* Almost black danger */
+    --wod-warning: #3D2817 !important;              /* Decay brown warning */
+    --wod-info: #2A1A1A !important;               /* Dark info background */
+}
+
+/* Make it feel oppressive and horrific */
+.wod.sheet.actor.earthbound {
+    background: var(--wod-bg-main) !important;
+    color: var(--wod-text-main) !important;
+}
+
+/* FoundryVTT Window Chrome - Earthbound Theme - MAXIMUM SPECIFICITY */
+.window-app.earthbound .window-header,
+.app.window-app.earthbound .window-header,
+.window-app.earthbound .window-header,
+.app.window-app.earthbound .window-header,
+.wod.dialog.roll-dialog.earthbound .window-header,
+.app.dialog.earthbound .window-header,
+.window-app.dialog.earthbound .window-header,
+.window-app.earthbound .window-header,
+.wod.dialog.roll-dialog.earthbound .window-header,
+.app.dialog.earthbound .window-header,
+.window-app.dialog.earthbound .window-header,
+.window-app.earthbound .window-header {
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #1A3A1A) 100%) !important;
+    color: #ffffff !important;
+    border-bottom: 2px solid var(--wod-primary) !important;
+}
+
+.window-app.earthbound .window-title,
+.app.window-app.earthbound .window-title,
+.window-app.earthbound .window-title,
+.app.window-app.earthbound .window-title,
+.wod.dialog.roll-dialog.earthbound .window-title,
+.app.dialog.earthbound .window-title,
+.window-app.dialog.earthbound .window-title,
+.window-app.earthbound .window-title,
+.wod.dialog.roll-dialog.earthbound .window-title,
+.app.dialog.earthbound .window-title,
+.window-app.dialog.earthbound .window-title,
+.window-app.earthbound .window-title {
+    color: #ffffff !important;
+    font-weight: bold !important;
+}
+
+.window-app.earthbound .window-header .window-close,
+.app.window-app.earthbound .window-header .window-close,
+.window-app.earthbound .window-header .window-close,
+.app.window-app.earthbound .window-header .window-close,
+.wod.dialog.roll-dialog.earthbound .window-header .window-close,
+.app.dialog.earthbound .window-header .window-close,
+.window-app.dialog.earthbound .window-header .window-close,
+.window-app.earthbound .window-header .window-close,
+.wod.dialog.roll-dialog.earthbound .window-header .window-close,
+.app.dialog.earthbound .window-header .window-close,
+.window-app.dialog.earthbound .window-header .window-close,
+.window-app.earthbound .window-header .window-close {
+    background: var(--wod-primary-dark) !important;
+    border: 1px solid var(--wod-primary-light) !important;
+    color: #ffffff !important;
+}
+
+.window-app.earthbound .window-header .window-close:hover,
+.app.window-app.earthbound .window-header .window-close:hover,
+.window-app.earthbound .window-header .window-close:hover,
+.app.window-app.earthbound .window-header .window-close:hover,
+.wod.dialog.roll-dialog.earthbound .window-header .window-close:hover,
+.app.dialog.earthbound .window-header .window-close:hover,
+.window-app.dialog.earthbound .window-header .window-close:hover,
+.window-app.earthbound .window-header .window-close:hover,
+.wod.dialog.roll-dialog.earthbound .window-header .window-close:hover,
+.app.dialog.earthbound .window-header .window-close:hover,
+.window-app.dialog.earthbound .window-header .window-close:hover,
+.window-app.earthbound .window-header .window-close:hover {
+    background: #dc3545 !important;
+    border-color: #bd2130 !important;
+}
+
+.wod.sheet.actor.earthbound .sheet-header {
+    background: #f8f8f8 !important;
+    border-bottom: 3px solid var(--wod-border-main) !important;
+}
+
+.wod.sheet.actor.earthbound .sheet-tabs {
+    background: #e6e6e6 !important;
+    border-bottom: 2px solid var(--wod-border-main) !important;
+    padding: 4px !important;
+}
+
+.wod.sheet.actor.earthbound .sheet-tabs .item {
+    background: #d9d9d9 !important;
+    border: 1px solid #bdbdbd !important;
+    color: #000000 !important;
+    padding: 6px 12px !important;
+    margin: 2px !important;
+    border-radius: 4px 4px 0 0 !important;
+    font-weight: bold !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .sheet-tabs .item:hover {
+    background: #cfcfcf !important;
+    color: #000000 !important;
+    border-color: #a6a6a6 !important;
+}
+
+.wod.sheet.actor.earthbound .sheet-tabs .item.active {
+    background: var(--wod-primary) !important;
+    color: #ffffff !important;
+    border-color: var(--wod-primary) !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Identity section */
+.wod.sheet.actor.earthbound .identity-section {
+    background: #f8f8f8 !important;
+    padding: 8px !important;
+    border-radius: 3px !important;
+    border: 1px solid var(--wod-border-main) !important;
+}
+
+ .wod.sheet.actor.earthbound .identity-field label {
+    color: var(--wod-primary) !important;
+ }
+
+ .wod.sheet.actor.earthbound .identity-section .identity-field input[type="text"],
+ .wod.sheet.actor.earthbound .identity-section .identity-field input,
+ .wod.sheet.actor.earthbound .identity-section .identity-field select,
+ .wod.sheet.actor.earthbound .identity-section input[type="text"],
+ .wod.sheet.actor.earthbound .identity-section select {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1px solid var(--wod-border-main) !important;
+ }
+
+.wod.sheet.actor.earthbound .identity-section.earthbound-identity,
+.wod.sheet.actor.earthbound .identity-section.demon-identity {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8px !important;
+}
+
+/* Faith section styling - match Demon exactly */
+.wod.sheet.actor.earthbound .faith-section {
+    margin-bottom: 10px;
+    padding: 8px;
+    border: none;
+    border-radius: 8px;
+    background: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.wod.sheet.actor.earthbound .faith-section h4 {
+    margin: -8px -8px 8px -8px;
+    padding: 8px 12px;
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #1A3A1A) 100%) !important;
+    color: white !important;
+    font-size: 0.75em;
+    font-weight: 600;
+    text-transform: uppercase;
+    text-align: center;
+    border: none;
+    border-radius: 8px 8px 0 0;
+}
+
+.wod.sheet.actor.earthbound .faith-tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+    background: transparent;
+    border-radius: 0;
+}
+
+/* Override Faith section layout to match other sections */
+.app.window-app.wod.sheet.actor.demon.earthbound .faith-permanent,
+.app.window-app.wod.sheet.actor.demon.earthbound .faith-temporary,
+.wod.sheet.actor.earthbound .faith-permanent,
+.wod.sheet.actor.earthbound .faith-temporary {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    font-size: 0.7em !important;
+}
+
+/* Old Faith dot container rules removed - now handled by high specificity rule above */
+
+.wod.sheet.actor.earthbound .faith-temporary .dot {
+    border-radius: 0;
+}
+
+/* Torment section styling - match Demon exactly */
+.wod.sheet.actor.earthbound .torment-section {
+    margin-bottom: 10px;
+    padding: 8px;
+    border: none;
+    border-radius: 8px;
+    background: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.wod.sheet.actor.earthbound .torment-section h4 {
+    margin: -8px -8px 8px -8px;
+    padding: 8px 12px;
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #1A3A1A) 100%) !important;
+    color: white !important;
+    font-size: 0.75em;
+    font-weight: 600;
+    text-transform: uppercase;
+    text-align: center;
+    border: none;
+    border-radius: 8px 8px 0 0;
+}
+
+.wod.sheet.actor.earthbound .torment-tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 5px;
+    background: transparent;
+    border-radius: 0;
+}
+
+.wod.sheet.actor.earthbound .torment-permanent,
+.wod.sheet.actor.earthbound .torment-temporary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.7em;
+}
+
+.wod.sheet.actor.earthbound .torment-permanent .dot-container,
+.wod.sheet.actor.earthbound .torment-temporary .dot-container {
+    display: flex;
+    gap: 2px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    flex: 1;
+    min-width: 0;
+    margin-left: 20px;
+}
+
+.wod.sheet.actor.earthbound .torment-temporary .dot {
+    border-radius: 0;
+}
+
+.wod.sheet.actor.earthbound .willpower-section,
+.wod.sheet.actor.earthbound .faith-section,
+.wod.sheet.actor.earthbound .torment-section {
+    margin-bottom: 10px;
+    padding: 8px;
+    border: none;
+    border-radius: 8px;
+    background: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.wod.sheet.actor.earthbound .willpower-section h4,
+.wod.sheet.actor.earthbound .faith-section h4,
+.wod.sheet.actor.earthbound .torment-section h4 {
+    margin: -8px -8px 8px -8px;
+    padding: 8px 12px;
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #1A3A1A) 100%) !important;
+    color: white !important;
+    font-size: 0.75em;
+    font-weight: 600;
+    text-transform: uppercase;
+    text-align: center;
+    border: none;
+    border-radius: 8px 8px 0 0;
+}
+
+/* Dots */
+.wod.sheet.actor.earthbound .dot {
+    background: transparent !important;
+    border: 1px solid #ffffff !important;
+}
+
+/* Override dots in abilities and attributes to have green borders - higher specificity */
+.wod.sheet.actor.earthbound .abilities .dot,
+.wod.sheet.actor.earthbound .attributes .dot,
+.app.window-app.wod.sheet.actor.earthbound .abilities .dot,
+.app.window-app.wod.sheet.actor.earthbound .attributes .dot {
+    border: 1px solid var(--wod-primary, #2F5F3F) !important;
+}
+
+.wod.sheet.actor.earthbound .dot.filled {
+    background: var(--wod-primary, #2F5F3F) !important;
+    border-color: var(--wod-primary-light, #3F7F5F) !important;
+}
+
+/* Labels and text - BLACK like Demon */
+.wod.sheet.actor.earthbound label,
+.wod.sheet.actor.earthbound .trait-label {
+    color: #000000 !important;
+    font-weight: bold !important;
+}
+
+/* Health/Wound labels and values - BLACK like Demon, but penalties stay RED */
+.wod.sheet.actor.earthbound .health-name {
+    color: #000000 !important;
+    font-weight: bold !important;
+}
+
+.wod.sheet.actor.earthbound .health-penalty {
+    color: #dc143c !important;
+    font-weight: bold !important;
+}
+
+.wod.sheet.actor.earthbound .health-stat label {
+    color: #000000 !important;
+}
+
+.wod.sheet.actor.earthbound .health-stat span {
+    color: #000000 !important;
+}
+
+/* Input fields */
+.wod.sheet.actor.earthbound input,
+.wod.sheet.actor.earthbound select,
+.wod.sheet.actor.earthbound textarea {
+    background: var(--wod-bg-input) !important;
+    border: 1px solid var(--wod-border-light) !important;
+    color: var(--wod-text-main) !important;
+}
+
+.wod.sheet.actor.earthbound input:focus,
+.wod.sheet.actor.earthbound select:focus,
+.wod.sheet.actor.earthbound textarea:focus {
+    border-color: var(--wod-primary) !important;
+    box-shadow: 0 0 0 2px rgba(47, 95, 63, 0.2) !important;
+}
+
+/* Background Template Form Fields */
+.wod.sheet.actor.earthbound .template-input,
+.wod.sheet.actor.earthbound .template-select {
+    width: 100% !important;
+    padding: 2px 5px !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    border-radius: 2px !important;
+    font-size: 0.7em !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+.wod.sheet.actor.earthbound .template-input-small {
+    width: 100% !important;
+    padding: 3px 6px !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    border-radius: 2px !important;
+    font-size: 0.75em !important;
+    text-align: center !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+.wod.sheet.actor.earthbound .template-input-number {
+    max-width: 120px !important;
+    width: auto !important;
+    padding: 3px 8px !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    border-radius: 2px !important;
+    font-size: 0.75em !important;
+    text-align: center !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+.wod.sheet.actor.earthbound .template-input-number-tiny {
+    max-width: 80px !important;
+    width: auto !important;
+    padding: 3px 6px !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    border-radius: 2px !important;
+    font-size: 0.75em !important;
+    text-align: center !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+.wod.sheet.actor.earthbound .template-input-tiny {
+    width: 50px !important;
+    padding: 3px !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    border-radius: 2px !important;
+    font-size: 0.7em !important;
+    text-align: center !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+.wod.sheet.actor.earthbound .template-textarea {
+    width: 100% !important;
+    padding: 3px 5px !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    border-radius: 2px !important;
+    font-size: 0.65em !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    color: var(--wod-input-text, #000000) !important;
+    resize: vertical !important;
+    min-height: 28px !important;
+    font-family: inherit !important;
+    line-height: 1.2 !important;
+}
+
+.wod.sheet.actor.earthbound .template-textarea-large {
+    width: 100% !important;
+    padding: 5px 8px !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    border-radius: 2px !important;
+    font-size: 0.65em !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    color: var(--wod-input-text, #000000) !important;
+    resize: vertical !important;
+    min-height: 80px !important;
+    font-family: inherit !important;
+    line-height: 1.4 !important;
+}
+
+/* Allies/Contacts specific styling */
+.wod.sheet.actor.earthbound .ally-name-input,
+.wod.sheet.actor.earthbound .ally-input {
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+.wod.sheet.actor.earthbound .ally-input-small {
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    border: 1px solid var(--wod-input-border, var(--wod-border-light, rgba(47, 95, 63, 0.3))) !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+/* Template field labels */
+.wod.sheet.actor.earthbound .template-field label {
+    font-size: 0.65em !important;
+    font-weight: bold !important;
+    color: var(--wod-primary, #2F5F3F) !important;
+    display: block !important;
+    margin-bottom: 1px !important;
+}
+
+/* Allies Template */
+.wod.sheet.actor.earthbound .allies-list {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    margin-bottom: 10px !important;
+}
+
+/* Allies Template - Add Ally Button */
+.wod.sheet.actor.earthbound .add-ally {
+    background: var(--wod-success, #28a745) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 16px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    box-shadow: none !important;
+}
+
+.wod.sheet.actor.earthbound .add-ally:hover {
+    background: var(--wod-success, #28a745) !important;
+    transform: scale(1.1) !important;
+    box-shadow: none !important;
+}
+
+/* Backgrounds Expanded - Floating Add Button */
+.wod.sheet.actor.earthbound .backgrounds-expanded-section .floating-add-bg,
+.wod.sheet.actor.demon.earthbound .backgrounds-expanded-section .floating-add-bg {
+    background: var(--wod-success, #28a745) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 16px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    box-shadow: none !important;
+}
+
+.wod.sheet.actor.earthbound .backgrounds-expanded-section .floating-add-bg:hover,
+.wod.sheet.actor.demon.earthbound .backgrounds-expanded-section .floating-add-bg:hover {
+    background: var(--wod-success, #28a745) !important;
+    transform: scale(1.1) !important;
+    box-shadow: none !important;
+}
+
+/* Autocomplete Dropdown - Earthbound Theme */
+div.wod-autocomplete-dropdown {
+    background: #ffffff !important;
+    border: 2px solid var(--wod-primary, #2F5F3F) !important;
+    border-radius: 6px !important;
+    box-shadow: 0 4px 12px rgba(47, 95, 63, 0.15) !important;
+    font-family: var(--wod-font-family, "Palatino Linotype", "Book Antiqua", Palatino, serif) !important;
+}
+
+div.wod-autocomplete-dropdown div.autocomplete-item {
+    padding: 10px 14px !important;
+    cursor: pointer !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    border-bottom: 1px solid rgba(47, 95, 63, 0.1) !important;
+    background: #ffffff !important;
+}
+
+div.wod-autocomplete-dropdown div.autocomplete-item:last-child {
+    border-bottom: none !important;
+}
+
+div.wod-autocomplete-dropdown div.autocomplete-item:hover,
+div.wod-autocomplete-dropdown div.autocomplete-item.highlighted {
+    background: linear-gradient(135deg, var(--wod-primary, #2F5F3F) 0%, var(--wod-primary-light, #3F7F5F) 100%) !important;
+    color: #ffffff !important;
+}
+
+div.wod-autocomplete-dropdown div.autocomplete-item span.autocomplete-name {
+    font-weight: 600 !important;
+    flex: 1 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    font-size: 1em !important;
+}
+
+div.wod-autocomplete-dropdown div.autocomplete-item span.autocomplete-meta {
+    font-size: 0.85em !important;
+    opacity: 0.8 !important;
+    margin-left: 12px !important;
+    white-space: nowrap !important;
+}
+
+/* Ensure good contrast on hover */
+div.wod-autocomplete-dropdown div.autocomplete-item:hover span.autocomplete-name,
+div.wod-autocomplete-dropdown div.autocomplete-item.highlighted span.autocomplete-name {
+    color: #ffffff !important;
+}
+
+div.wod-autocomplete-dropdown div.autocomplete-item:hover span.autocomplete-meta,
+div.wod-autocomplete-dropdown div.autocomplete-item.highlighted span.autocomplete-meta {
+    color: #ffffff !important;
+    opacity: 0.9 !important;
+}
+
+/* Earthbound Equipment Tab Styling */
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .equipment-tab {
+    padding: 8px 16px 8px 8px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    overflow-x: hidden !important;
+    background: transparent !important;
+    border: none !important;
+    margin: 0 !important;
+}
+
+/* Compact Header with Tabs - Earthbound Green Theme */
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .equipment-header-compact {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 8px !important;
+    margin-bottom: 8px !important;
+    padding: 6px !important;
+    background: linear-gradient(135deg, var(--wod-primary, #2F5F3F) 0%, var(--wod-primary-dark, #1A2A1A) 100%) !important;
+    border-radius: 4px !important;
+}
+
+/* Type Tabs - Earthbound Theme */
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .equipment-type-tabs {
+    display: flex !important;
+    gap: 4px !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .equipment-type-tab {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: white !important;
+    border: none !important;
+    padding: 4px 8px !important;
+    border-radius: 3px !important;
+    font-size: 0.7em !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .equipment-type-tab:hover {
+    background: rgba(255, 255, 255, 0.3) !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .equipment-type-tab.active {
+    background: var(--wod-success, #28a745) !important;
+    color: white !important;
+    box-shadow: 0 2px 4px rgba(40, 167, 69, 0.3) !important;
+}
+
+/* Equipment Items - Earthbound Theme */
+.wod.sheet.actor.earthbound .equipment-item {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    padding: 8px !important;
+    margin-bottom: 4px !important;
+    background: var(--wod-bg-input, #FFFFFF) !important;
+    border: 1px solid var(--wod-input-border, #2F5F3F) !important;
+    border-radius: 4px !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .equipment-item:hover {
+    border-color: var(--wod-primary, #2F5F3F) !important;
+    box-shadow: 0 2px 8px rgba(47, 95, 63, 0.1) !important;
+}
+
+/* Item Type Badges - Earthbound Theme - MAXIMUM SPECIFICITY */
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .item-type-badge,
+.wod.sheet.actor.earthbound .item-type-badge {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 24px !important;
+    height: 24px !important;
+    border-radius: 50% !important;
+    font-size: 0.7em !important;
+    color: white !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .weapon-badge,
+.wod.sheet.actor.earthbound .weapon-badge {
+    background: var(--wod-danger, #dc3545) !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .armor-badge,
+.wod.sheet.actor.earthbound .armor-badge {
+    background: var(--wod-primary, #2F5F3F) !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="equipment"] .gear-badge,
+.wod.sheet.actor.earthbound .gear-badge {
+    background: var(--wod-success, #28a745) !important;
+}
+
+/* Item Inputs - Earthbound Theme */
+.wod.sheet.actor.earthbound .equipment-item input[type="text"],
+.wod.sheet.actor.earthbound .equipment-item input[type="number"] {
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    border: 1px solid var(--wod-input-border, #2F5F3F) !important;
+    color: var(--wod-input-text, #000000) !important;
+    border-radius: 2px !important;
+    padding: 2px 4px !important;
+    font-size: 0.7em !important;
+}
+
+.wod.sheet.actor.earthbound .equipment-item input:focus {
+    border-color: var(--wod-primary, #2F5F3F) !important;
+    box-shadow: 0 0 0 2px rgba(47, 95, 63, 0.2) !important;
+}
+
+/* Item Name - Earthbound Theme */
+.wod.sheet.actor.earthbound .item-name {
+    flex: 1 !important;
+}
+
+.wod.sheet.actor.earthbound .item-name input {
+    width: 100% !important;
+    font-weight: 500 !important;
+}
+
+/* Item Stats - Earthbound Theme */
+.wod.sheet.actor.earthbound .item-stats {
+    display: flex !important;
+    gap: 6px !important;
+    align-items: center !important;
+}
+
+.wod.sheet.actor.earthbound .stat-mini {
+    display: flex !important;
+    align-items: center !important;
+    gap: 2px !important;
+    font-size: 0.65em !important;
+    color: var(--wod-input-text, #000000) !important;
+}
+
+.wod.sheet.actor.earthbound .stat-mini strong {
+    color: var(--wod-primary, #2F5F3F) !important;
+    font-weight: 600 !important;
+}
+
+.wod.sheet.actor.earthbound .stat-mini input {
+    width: 40px !important;
+    text-align: center !important;
+}
+
+.wod.sheet.actor.earthbound .stat-desc input {
+    width: 120px !important;
+}
+
+/* Item Actions - Earthbound Theme */
+.wod.sheet.actor.earthbound .item-actions {
+    display: flex !important;
+    gap: 4px !important;
+}
+
+.wod.sheet.actor.earthbound .mini-btn {
+    background: var(--wod-primary, #2F5F3F) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 3px !important;
+    padding: 4px 6px !important;
+    font-size: 0.6em !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .mini-btn:hover {
+    background: var(--wod-primary-light, #3F7F5F) !important;
+    transform: scale(1.05) !important;
+}
+
+.wod.sheet.actor.earthbound .mini-btn.danger {
+    background: var(--wod-danger, #dc3545) !important;
+}
+
+.wod.sheet.actor.earthbound .mini-btn.danger:hover {
+    background: #c82333 !important;
+}
+
+/* Footer Add Buttons - Earthbound Theme */
+.wod.sheet.actor.earthbound .equipment-footer {
+    display: flex !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    margin-top: 12px !important;
+    padding-top: 8px !important;
+    border-top: 1px solid var(--wod-border-light, rgba(47, 95, 63, 0.3)) !important;
+}
+
+.wod.sheet.actor.earthbound .footer-add-btn {
+    background: linear-gradient(135deg, var(--wod-primary, #2F5F3F) 0%, var(--wod-primary-light, #3F7F5F) 50%, var(--wod-primary-dark, #1A2A1A) 100%) !important;
+    color: white !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 32px !important;
+    height: 32px !important;
+    font-size: 0.8em !important;
+    font-weight: 600 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    box-shadow: 0 2px 8px rgba(47, 95, 63, 0.3) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.wod.sheet.actor.earthbound .footer-add-btn:hover {
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #1A2A1A) 100%) !important;
+    transform: scale(1.1) !important;
+    box-shadow: 0 4px 12px rgba(47, 95, 63, 0.4) !important;
+}
+
+/* Biography Tab - Earthbound Theme */
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] input[type="text"],
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] textarea {
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    border: 1px solid var(--wod-input-border, #2F5F3F) !important;
+    color: var(--wod-input-text, #000000) !important;
+    border-radius: 2px !important;
+    padding: 4px 8px !important;
+    font-family: inherit !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] input[type="text"]:focus,
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] textarea:focus {
+    border-color: var(--wod-primary, #2F5F3F) !important;
+    box-shadow: 0 0 0 2px rgba(47, 95, 63, 0.2) !important;
+    outline: none !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] .bio-field label {
+    color: var(--wod-text-alt) !important;
+    font-weight: 600 !important;
+    margin-bottom: 4px !important;
+    display: block !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] .backstory-section label,
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] .notes-section label {
+    color: var(--wod-text-main, #FFFFFF) !important;
+    font-weight: 600 !important;
+    margin-bottom: 8px !important;
+    display: block !important;
+}
+
+.wod.sheet.actor.earthbound .tab[data-tab="biography"] h3 {
+    color: var(--wod-primary, #2F5F3F) !important;
+    border-bottom: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    padding-bottom: 4px !important;
+    margin-bottom: 12px !important;
+}
+
+/* Equipment Checkbox - Earthbound Theme */
+.wod.sheet.actor.earthbound .item-equipped input[type="checkbox"] {
+    accent-color: var(--wod-primary, #2F5F3F) !important;
+}
+
+.wod.sheet.actor.earthbound .item-equipped label {
+    color: var(--wod-primary, #2F5F3F) !important;
+    cursor: pointer !important;
+}
+
+.wod.sheet.actor.earthbound .item-equipped label i.fa-check-circle {
+    color: var(--wod-success, #28a745) !important;
+}
+
+/* Earthbound Apocalyptic Form Builder - Compact */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section {
+    background: var(--wod-bg-main, #F5F5F5) !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    border-radius: 4px !important;
+    padding: 12px !important;
+    margin-bottom: 8px !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section h2 {
+    color: var(--wod-primary-dark, #1A3A1A) !important;
+    border-bottom: 2px solid var(--wod-primary, #2F5F3F) !important;
+    padding-bottom: 6px !important;
+    margin-bottom: 12px !important;
+    font-size: 1.2em !important;
+}
+
+/* Form Header Section - Compact Layout */
+.wod.sheet.actor.earthbound .form-header-section {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    background: var(--wod-bg-secondary, #E8E8E8) !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    border-radius: 4px !important;
+    padding: 8px 12px !important;
+    margin-bottom: 10px !important;
+}
+
+.wod.sheet.actor.earthbound .form-type-row {
+    display: flex !important;
+    align-items: center !important;
+}
+
+.wod.sheet.actor.earthbound .form-type-selector {
+    display: flex !important;
+    gap: 15px !important;
+}
+
+.wod.sheet.actor.earthbound .form-type-selector label {
+    color: var(--wod-text-dark, #1A1A1A) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    cursor: pointer !important;
+    font-size: 0.9em !important;
+    font-weight: 600 !important;
+}
+
+.wod.sheet.actor.earthbound .form-type-selector input[type="radio"] {
+    accent-color: var(--wod-primary, #2F5F3F) !important;
+}
+
+.wod.sheet.actor.earthbound .form-points-compact {
+    display: flex !important;
+    gap: 15px !important;
+    align-items: center !important;
+}
+
+.wod.sheet.actor.earthbound .form-points-compact .points-display,
+.wod.sheet.actor.earthbound .form-points-compact .features-count {
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+}
+
+.wod.sheet.actor.earthbound .form-points-compact .points-display label,
+.wod.sheet.actor.earthbound .form-points-compact .features-count label {
+    color: var(--wod-text-dark, #1A1A1A) !important;
+    font-size: 0.8em !important;
+    font-weight: 600 !important;
+}
+
+.wod.sheet.actor.earthbound .form-points-compact .points-remaining,
+.wod.sheet.actor.earthbound .form-points-compact .features-selected {
+    font-size: 1em !important;
+    font-weight: bold !important;
+    color: var(--wod-success, #28a745) !important;
+    min-width: 20px !important;
+    text-align: center !important;
+}
+
+/* Form Filters - Compact */
+.wod.sheet.actor.earthbound .form-filters {
+    background: var(--wod-bg-secondary, #E8E8E8) !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    border-radius: 4px !important;
+    padding: 8px 12px !important;
+    margin-bottom: 12px !important;
+}
+
+.wod.sheet.actor.earthbound .filter-row {
+    display: flex !important;
+    gap: 15px !important;
+    align-items: end !important;
+}
+
+.wod.sheet.actor.earthbound .filter-field {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    flex: 1 !important;
+}
+
+.wod.sheet.actor.earthbound .filter-field label {
+    color: var(--wod-text-dark, #1A1A1A) !important;
+    font-weight: 600 !important;
+    font-size: 0.8em !important;
+}
+
+.wod.sheet.actor.earthbound .filter-field select {
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    border: 1px solid var(--wod-input-border, #2F5F3F) !important;
+    color: var(--wod-input-text, #1A1A1A) !important;
+    border-radius: 3px !important;
+    padding: 4px 6px !important;
+    font-size: 0.85em !important;
+    font-family: inherit !important;
+}
+
+.wod.sheet.actor.earthbound .filter-field select:focus {
+    outline: 2px solid var(--wod-primary, #2F5F3F) !important;
+    outline-offset: 1px !important;
+}
+
+/* Features List - Compact */
+.wod.sheet.actor.earthbound .features-list {
+    max-height: 350px !important;
+    overflow-y: auto !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    border-radius: 4px !important;
+    background: var(--wod-bg-main, #F5F5F5) !important;
+}
+
+.wod.sheet.actor.earthbound .feature-item {
+    border-bottom: 1px solid var(--wod-border-subtle, #D0D0D0) !important;
+    padding: 8px !important;
+    position: relative !important;
+    transition: background-color 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .feature-item:last-child {
+    border-bottom: none !important;
+}
+
+.wod.sheet.actor.earthbound .feature-item:hover {
+    background: var(--wod-bg-hover, #E0E0E0) !important;
+}
+
+.wod.sheet.actor.earthbound .feature-item.selected {
+    background: var(--wod-bg-secondary, #E8E8E8) !important;
+    border-left: 3px solid var(--wod-success, #28a745) !important;
+}
+
+.wod.sheet.actor.earthbound .feature-item.disabled {
+    opacity: 0.5 !important;
+    cursor: not-allowed !important;
+}
+
+.wod.sheet.actor.earthbound .feature-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    margin-bottom: 4px !important;
+}
+
+.wod.sheet.actor.earthbound .feature-name {
+    color: var(--wod-text-dark, #1A1A1A) !important;
+    font-weight: 600 !important;
+    font-size: 0.9em !important;
+}
+
+.wod.sheet.actor.earthbound .feature-cost {
+    color: var(--wod-success, #28a745) !important;
+    font-weight: bold !important;
+    font-size: 0.8em !important;
+    background: var(--wod-bg-secondary, #E8E8E8) !important;
+    padding: 1px 4px !important;
+    border-radius: 2px !important;
+}
+
+.wod.sheet.actor.earthbound .feature-description {
+    color: var(--wod-text-alt, #666666) !important;
+    font-size: 0.8em !important;
+    line-height: 1.3 !important;
+    margin-bottom: 6px !important;
+}
+
+.wod.sheet.actor.earthbound .feature-category {
+    color: var(--wod-primary, #2F5F3F) !important;
+    font-size: 0.7em !important;
+    text-transform: uppercase !important;
+    font-weight: 600 !important;
+    margin-bottom: 6px !important;
+}
+
+.wod.sheet.actor.earthbound .select-feature-btn {
+    background: var(--wod-primary, #2F5F3F) !important;
+    border: 1px solid var(--wod-primary, #2F5F3F) !important;
+    color: var(--wod-text-main, #FFFFFF) !important;
+    padding: 4px 8px !important;
+    border-radius: 2px !important;
+    cursor: pointer !important;
+    font-size: 0.8em !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .select-feature-btn:hover:not(:disabled) {
+    background: var(--wod-success, #28a745) !important;
+    border-color: var(--wod-success, #28a745) !important;
+}
+
+.wod.sheet.actor.earthbound .select-feature-btn:disabled {
+    background: var(--wod-bg-input, #FFFFFF) !important;
+    color: var(--wod-text-alt, #666666) !important;
+    border-color: var(--wod-border-subtle, #D0D0D0) !important;
+    cursor: not-allowed !important;
+}
+
+/* Selected Features - Compact */
+.wod.sheet.actor.earthbound .selected-features {
+    background: var(--wod-bg-secondary, #E8E8E8) !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    border-radius: 4px !important;
+    padding: 10px !important;
+    margin-bottom: 15px !important;
+}
+
+.wod.sheet.actor.earthbound .selected-features h3 {
+    color: var(--wod-primary-dark, #1A3A1A) !important;
+    margin: 0 0 10px 0 !important;
+    font-size: 1em !important;
+}
+
+.wod.sheet.actor.earthbound .selected-feature {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    background: var(--wod-bg-main, #F5F5F5) !important;
+    border: 1px solid var(--wod-border-subtle, #D0D0D0) !important;
+    border-radius: 3px !important;
+    padding: 6px 8px !important;
+    margin-bottom: 4px !important;
+}
+
+.wod.sheet.actor.earthbound .selected-feature:last-child {
+    margin-bottom: 0 !important;
+}
+
+.wod.sheet.actor.earthbound .selected-feature-info {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+}
+
+.wod.sheet.actor.earthbound .selected-feature-name {
+    color: var(--wod-text-dark, #1A1A1A) !important;
+    font-weight: 600 !important;
+    font-size: 0.9em !important;
+}
+
+.wod.sheet.actor.earthbound .selected-feature-cost {
+    color: var(--wod-success, #28a745) !important;
+    font-size: 0.8em !important;
+    font-weight: bold !important;
+}
+
+.wod.sheet.actor.earthbound .remove-feature-btn {
+    background: var(--wod-danger, #dc3545) !important;
+    border: 1px solid var(--wod-danger, #dc3545) !important;
+    color: var(--wod-text-main, #FFFFFF) !important;
+    width: 20px !important;
+    height: 20px !important;
+    border-radius: 50% !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    transition: all 0.2s ease !important;
+    font-size: 0.8em !important;
+}
+
+.wod.sheet.actor.earthbound .remove-feature-btn:hover {
+    background: #c82333 !important;
+    transform: scale(1.1) !important;
+}
+
+/* Form Actions - Compact */
+.wod.sheet.actor.earthbound .form-actions {
+    display: flex !important;
+    gap: 8px !important;
+    justify-content: center !important;
+    margin-top: 15px !important;
+}
+
+.wod.sheet.actor.earthbound .reset-form-btn,
+.wod.sheet.actor.earthbound .save-form-btn,
+.wod.sheet.actor.earthbound .create-custom-feature-btn {
+    background: var(--wod-bg-input, #FFFFFF) !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    color: var(--wod-primary, #2F5F3F) !important;
+    padding: 6px 12px !important;
+    border-radius: 3px !important;
+    cursor: pointer !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 4px !important;
+    transition: all 0.2s ease !important;
+    font-size: 0.9em !important;
+}
+
+.wod.sheet.actor.earthbound .reset-form-btn:hover,
+.wod.sheet.actor.earthbound .create-custom-feature-btn:hover {
+    background: var(--wod-bg-hover, #E0E0E0) !important;
+}
+
+.wod.sheet.actor.earthbound .save-form-btn {
+    background: var(--wod-primary, #2F5F3F) !important;
+    color: var(--wod-text-main, #FFFFFF) !important;
+}
+
+.wod.sheet.actor.earthbound .save-form-btn:hover:not(:disabled) {
+    background: var(--wod-success, #28a745) !important;
+}
+
+.wod.sheet.actor.earthbound .save-form-btn.valid {
+    background: var(--wod-success, #28a745) !important;
+    border-color: var(--wod-success, #28a745) !important;
+}
+
+.wod.sheet.actor.earthbound .save-form-btn:disabled {
+    background: var(--wod-bg-input, #FFFFFF) !important;
+    color: var(--wod-text-alt, #666666) !important;
+    border-color: var(--wod-border-subtle, #D0D0D0) !important;
+    cursor: not-allowed !important;
+}
+
+/* Custom Feature Modal */
+.wod.sheet.actor.earthbound .custom-feature-modal {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    background: rgba(0, 0, 0, 0.8) !important;
+    display: none !important;
+    align-items: center !important;
+    justify-content: center !important;
+    z-index: 1000 !important;
+}
+
+/* Show modal when active */
+.wod.sheet.actor.earthbound .custom-feature-modal[style*="display: block"],
+.wod.sheet.actor.earthbound .custom-feature-modal.show {
+    display: flex !important;
+}
+
+.wod.sheet.actor.earthbound .modal-content {
+    background: var(--wod-bg-main, #F5F5F5) !important;
+    border: 2px solid var(--wod-primary, #2F5F3F) !important;
+    border-radius: 8px !important;
+    width: 500px !important;
+    max-width: 90% !important;
+    max-height: 90% !important;
+    overflow-y: auto !important;
+}
+
+.wod.sheet.actor.earthbound .modal-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 15px !important;
+    border-bottom: 1px solid var(--wod-border-main, #2F5F3F) !important;
+}
+
+.wod.sheet.actor.earthbound .modal-header h3 {
+    color: var(--wod-primary-dark, #1A3A1A) !important;
+    margin: 0 !important;
+}
+
+.wod.sheet.actor.earthbound .modal-close {
+    background: none !important;
+    border: none !important;
+    color: var(--wod-text-alt, #666666) !important;
+    font-size: 1.5em !important;
+    cursor: pointer !important;
+    padding: 0 !important;
+    width: 30px !important;
+    height: 30px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.wod.sheet.actor.earthbound .modal-close:hover {
+    color: var(--wod-danger, #dc3545) !important;
+}
+
+.wod.sheet.actor.earthbound .modal-body {
+    padding: 20px !important;
+}
+
+.wod.sheet.actor.earthbound .modal-body .form-field {
+    margin-bottom: 15px !important;
+}
+
+.wod.sheet.actor.earthbound .modal-body label {
+    display: block !important;
+    color: var(--wod-text-dark, #1A1A1A) !important;
+    margin-bottom: 5px !important;
+    font-weight: 600 !important;
+}
+
+.wod.sheet.actor.earthbound .modal-body input,
+.wod.sheet.actor.earthbound .modal-body select,
+.wod.sheet.actor.earthbound .modal-body textarea {
+    width: 100% !important;
+    background: var(--wod-input-bg, #FFFFFF) !important;
+    border: 1px solid var(--wod-input-border, #2F5F3F) !important;
+    color: var(--wod-input-text, #1A1A1A) !important;
+    border-radius: 4px !important;
+    padding: 8px !important;
+    font-family: inherit !important;
+}
+
+.wod.sheet.actor.earthbound .modal-footer {
+    display: flex !important;
+    justify-content: flex-end !important;
+    gap: 10px !important;
+    padding: 15px !important;
+    border-top: 1px solid var(--wod-border-main, #2F5F3F) !important;
+}
+
+.wod.sheet.actor.earthbound .cancel-btn,
+.wod.sheet.actor.earthbound .submit-btn {
+    padding: 8px 16px !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .cancel-btn {
+    background: var(--wod-bg-input, #FFFFFF) !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    color: var(--wod-primary, #2F5F3F) !important;
+}
+
+.wod.sheet.actor.earthbound .cancel-btn:hover {
+    background: var(--wod-bg-hover, #E0E0E0) !important;
+}
+
+.wod.sheet.actor.earthbound .submit-btn {
+    background: var(--wod-primary, #2F5F3F) !important;
+    border: 1px solid var(--wod-primary, #2F5F3F) !important;
+    color: var(--wod-text-main, #FFFFFF) !important;
+}
+
+.wod.sheet.actor.earthbound .submit-btn:hover {
+    background: var(--wod-success, #28a745) !important;
+}
+
+/* Current Form Display - Power Cards */
+.wod.sheet.actor.earthbound .current-form-display {
+    background: var(--wod-bg-secondary, #E8E8E8) !important;
+    border: 1px solid var(--wod-border-main, #2F5F3F) !important;
+    border-radius: 4px !important;
+    padding: 15px !important;
+    margin-top: 20px !important;
+}
+
+.wod.sheet.actor.earthbound .current-form-display h3 {
+    color: var(--wod-primary-dark, #1A3A1A) !important;
+    margin: 0 0 15px 0 !important;
+}
+
+.wod.sheet.actor.earthbound .power-cards {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)) !important;
+    gap: 15px !important;
+}
+
+.wod.sheet.actor.earthbound .power-card {
+    background: var(--wod-bg-main, #F5F5F5) !important;
+    border: 1px solid var(--wod-border-subtle, #D0D0D0) !important;
+    border-radius: 6px !important;
+    padding: 15px !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .power-card:hover {
+    border-color: var(--wod-primary, #2F5F3F) !important;
+    box-shadow: 0 2px 8px rgba(47, 95, 63, 0.2) !important;
+}
+
+.wod.sheet.actor.earthbound .power-card-header {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    margin-bottom: 10px !important;
+}
+
+.wod.sheet.actor.earthbound .power-card-header h4 {
+    color: var(--wod-text-dark, #1A1A1A) !important;
+    margin: 0 !important;
+    font-size: 1.1em !important;
+}
+
+.wod.sheet.actor.earthbound .power-cost {
+    color: var(--wod-success, #28a745) !important;
+    font-weight: bold !important;
+    font-size: 0.9em !important;
+    background: var(--wod-bg-secondary, #E8E8E8) !important;
+    padding: 2px 6px !important;
+    border-radius: 3px !important;
+}
+
+.wod.sheet.actor.earthbound .power-card-description {
+    color: var(--wod-text-alt, #666666) !important;
+    font-size: 0.9em !important;
+    line-height: 1.4 !important;
+    margin-bottom: 10px !important;
+}
+
+.wod.sheet.actor.earthbound .power-card-category {
+    color: var(--wod-primary-dark, #1A3A1A) !important;
+    font-size: 0.8em !important;
+    text-transform: uppercase !important;
+    font-weight: 600 !important;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .wod.sheet.actor.earthbound .form-type-selector {
+        flex-direction: column !important;
+        gap: 10px !important;
+    }
+    
+    .wod.sheet.actor.earthbound .category-tabs,
+    .wod.sheet.actor.earthbound .point-filters {
+        justify-content: center !important;
+    }
+    
+    .wod.sheet.actor.earthbound .form-actions {
+        flex-direction: column !important;
+    }
+    
+    .wod.sheet.actor.earthbound .power-cards {
+        grid-template-columns: 1fr !important;
+    }
+    
+    .wod.sheet.actor.earthbound .modal-content {
+        width: 95% !important;
+    }
+}
+
+/* Buttons - White background with green borders like Demon/Technocrat */
+.wod.sheet.actor.earthbound button,
+.wod.sheet.actor.earthbound .button {
+    background: #ffffff !important;
+    border: 1px solid var(--wod-primary) !important;
+    color: var(--wod-primary) !important;
+}
+
+.wod.sheet.actor.earthbound button:hover,
+.wod.sheet.actor.earthbound .button:hover {
+    background: var(--wod-primary) !important;
+    color: #ffffff !important;
+}
+
+.wod.sheet.actor.earthbound .health-damage-buttons .damage-btn {
+    background: transparent !important;
+    border: none !important;
+    color: #ffffff !important;
+}
+
+.wod.sheet.actor.earthbound .health-damage-buttons .bashing-btn {
+    background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%) !important;
+    color: #ffffff !important;
+}
+
+.wod.sheet.actor.earthbound .health-damage-buttons .bashing-btn:hover {
+    background: linear-gradient(135deg, #5a6268 0%, #495057 100%) !important;
+}
+
+.wod.sheet.actor.earthbound .health-damage-buttons .lethal-btn {
+    background: linear-gradient(135deg, #dc3545 0%, #c82333 100%) !important;
+    color: #ffffff !important;
+}
+
+.wod.sheet.actor.earthbound .health-damage-buttons .lethal-btn:hover {
+    background: linear-gradient(135deg, #c82333 0%, #bd2130 100%) !important;
+}
+
+.wod.sheet.actor.earthbound .health-damage-buttons .aggravated-btn {
+    background: linear-gradient(135deg, #343a40 0%, #23272b 100%) !important;
+    color: #ffffff !important;
+}
+
+.wod.sheet.actor.earthbound .health-damage-buttons .aggravated-btn:hover {
+    background: linear-gradient(135deg, #23272b 0%, #1d2124 100%) !important;
+}
+
+/* Backgrounds section */
+.wod.sheet.actor.earthbound .advantages-bottom {
+    display: grid !important;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr) !important;
+    gap: 10px !important;
+    margin-top: 10px !important;
+    overflow: hidden !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-column-1,
+.wod.sheet.actor.earthbound .earthbound-column-2,
+.wod.sheet.actor.earthbound .demon-column-1,
+.wod.sheet.actor.earthbound .demon-column-2 {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+}
+
+/* Backgrounds section - match Demon/Technocrat pattern */
+.wod.sheet.actor.earthbound .backgrounds-section {
+    border: 1px solid var(--wod-border-main);
+    border-radius: 2px;
+    padding: 8px;
+    background: #FFFFFF;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Backgrounds section - constrain dimensions */
+.wod.sheet.actor.earthbound .backgrounds-section {
+    max-height: 300px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+/* Earthbound background items - white cards with green left border */
+.wod.sheet.actor.earthbound .background-item.earthbound-background-item {
+    background: #ffffff !important;
+    border: none !important;
+    border-left: 4px solid var(--wod-primary) !important;
+    border-radius: 4px !important;
+    padding: 8px 10px !important;
+    margin-bottom: 6px !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .background-item.earthbound-background-item:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2) !important;
+}
+
+.wod.sheet.actor.earthbound .background-item.earthbound-background-item.locked {
+border-left-color: #43A047 !important;
+}
+
+/* Hover Preview Tooltip */
+.wod.sheet.actor.demon.earthbound .bg-preview-tooltip,
+.wod.sheet.actor.earthbound .bg-preview-tooltip {
+    position: absolute;
+    background: var(--wod-primary, #2F5F3F);
+    color: white;
+    padding: 10px 14px;
+    border-radius: 4px;
+    border: 2px solid var(--wod-primary-dark, #1F3F2F);
+    font-size: 0.8em;
+    z-index: 1000;
+    pointer-events: none;
+    max-width: 280px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    line-height: 1.4;
+}
+
+/* Earthbound background dropdown */
+.wod.sheet.actor.earthbound .earthbound-background-name-select {
+background: var(--wod-bg-input) !important;
+border: 1px solid var(--wod-border-light) !important;
+color: var(--wod-text-main) !important;
+flex: 0 0 auto !important;
+min-width: 80px !important;
+max-width: 100px !important;
+padding: 4px 6px !important;
+border-radius: 3px !important;
+font-size: 0.85em !important;
+    min-width: 80px !important;
+    max-width: 100px !important;
+    padding: 4px 6px !important;
+    border-radius: 3px !important;
+    font-size: 0.85em !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-background-name-select:focus {
+    border-color: var(--wod-primary) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(47, 95, 63, 0.2) !important;
+}
+
+/* Earthbound dropdown options - black text for better contrast */
+.wod.sheet.actor.earthbound .earthbound-background-name-select option {
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+
+/* Earthbound background custom name input */
+.wod.sheet.actor.earthbound .earthbound-background-custom-name {
+    background: var(--wod-bg-input) !important;
+    border: 1px solid var(--wod-border-light) !important;
+    color: var(--wod-text-main) !important;
+    flex: 1 !important;
+    min-width: 120px !important;
+    max-width: 200px !important;
+    padding: 4px 8px !important;
+    border-radius: 3px !important;
+    font-size: 0.9em !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-background-custom-name:focus {
+    border-color: var(--wod-primary) !important;
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(47, 95, 63, 0.2) !important;
+}
+
+/* Earthbound background reference button - icon only */
+.wod.sheet.actor.earthbound .earthbound-background-reference-btn {
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 2px 0 2px !important;
+    color: var(--wod-primary) !important;
+    cursor: pointer !important;
+    font-size: 12px !important;
+    width: auto !important;
+    height: auto !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    visibility: visible !important;
+    opacity: 0.7 !important;
+    position: relative !important;
+    z-index: 1 !important;
+    transition: opacity 0.2s ease !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-background-reference-btn:hover {
+    opacity: 1 !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-background-reference-btn i {
+    font-size: 10px !important;
+    display: block !important;
+    width: 10px !important;
+    height: 10px !important;
+}
+
+/* Earthbound lock button */
+.wod.sheet.actor.earthbound .earthbound-lock-background {
+    color: #999 !important;
+    transition: all 0.2s ease !important;
+    background: transparent !important;
+    border: none !important;
+    margin: 0 1px 0 2px !important;
+    cursor: pointer !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: unset !important;
+    min-height: unset !important;
+    border-radius: 2px !important;
+    flex-shrink: 0 !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-lock-background.locked {
+    color: #43A047 !important;
+}
+
+/* Earthbound delete button */
+.wod.sheet.actor.earthbound .earthbound-delete-background {
+    color: #dc3545 !important;
+    transition: all 0.2s ease !important;
+    background: transparent !important;
+    border: none !important;
+    margin: 0 0 0 0 !important;
+    cursor: pointer !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: unset !important;
+    min-height: unset !important;
+    border-radius: 2px !important;
+    flex-shrink: 0 !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-delete-background:hover {
+    color: #c82333 !important;
+    transform: scale(1.15) !important;
+}
+
+/* Earthbound add button - circular green style */
+.wod.sheet.actor.earthbound .earthbound-add-background {
+    background: linear-gradient(135deg, var(--wod-success, #28a745) 0%, #218838 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    border-radius: 50% !important;
+    width: 28px !important;
+    height: 28px !important;
+    padding: 0 !important;
+    font-size: 1.1em !important;
+    font-weight: bold !important;
+    line-height: 1 !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+    margin: 0 !important;
+}
+
+.wod.sheet.actor.earthbound .earthbound-add-background:hover {
+    transform: scale(1.1) !important;
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Dot container styling for Earthbound backgrounds */
+.wod.sheet.actor.earthbound .background-item.earthbound-background-item .dot-container {
+    flex-shrink: 0 !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2px !important;
+    max-width: 60px !important;
+    margin-left: 2px !important;
+}
+
+.wod.sheet.actor.earthbound .background-item.earthbound-background-item .dot-container .dot {
+    width: 8px !important;
+    height: 8px !important;
+}
+
+/* Disabled dots - grayed out and non-clickable */
+.wod.sheet.actor.earthbound .background-item.earthbound-background-item .dot-container .dot.disabled {
+    opacity: 0.3 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    border-color: #999 !important;
+}
+
+.wod.sheet.actor.earthbound .background-item.earthbound-background-item .dot-container .dot.disabled.filled {
+    background-color: #999 !important;
+}
+
+/* Experience section */
+.wod.sheet.actor.earthbound .experience-section {
+    padding: 12px !important;
+    background: rgba(139, 0, 0, 0.1) !important;
+    border: 1px solid var(--wod-primary) !important;
+    border-radius: 4px !important;
+    margin-top: 10px !important;
+}
+
+.wod.sheet.actor.earthbound .experience-section h3 {
+    margin: 0 0 8px 0 !important;
+    font-size: 0.9em !important;
+    text-align: center !important;
+    color: var(--wod-primary-light) !important;
+    font-weight: bold !important;
+    letter-spacing: 1px !important;
+}
+
+.wod.sheet.actor.earthbound .xp-field input[type='number'] {
+    background: var(--wod-bg-input) !important;
+    border: 1px solid var(--wod-border-light) !important;
+    color: var(--wod-text-main) !important;
+}
+
+/* Lore sections */
+.wod.sheet.actor.earthbound .tab[data-tab="lore"] {
+    padding: 5px 25px 5px 5px !important;
+    background: var(--wod-bg-main) !important;
+}
+
+.wod.sheet.actor.earthbound .lore-section {
+    padding: 15px !important;
+    background: var(--wod-bg-main) !important;
+}
+.wod.sheet.actor.earthbound .lore-category {
+    margin-bottom: 25px !important;
+}
+
+.wod.sheet.actor.earthbound .lore-category h4,
+.wod.sheet.actor.earthbound .lore-category-title {
+    color: var(--wod-primary-light) !important;
+}
+
+/* Three-column grid layout for lore cards */
+.wod.sheet.actor.earthbound .lore-cards-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 10px !important;
+}
+
+/* Dedicated lore card styling - separate from background items */
+.wod.sheet.actor.earthbound .lore-card {
+    background: #ffffff !important;
+    border: none !important;
+    border-left: 4px solid var(--wod-primary) !important;
+    border-radius: 4px !important;
+    padding: 6px 10px !important;
+    margin-bottom: 6px !important;
+    transition: all 0.2s ease !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+.wod.sheet.actor.earthbound .lore-card:hover {
+    transform: translateY(-1px) !important;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2) !important;
+}
+
+.wod.sheet.actor.earthbound .lore-card.locked {
+    border-left-color: #43A047 !important;
+}
+
+.wod.sheet.actor.earthbound .lore-name {
+    color: var(--wod-primary-light) !important;
+    font-weight: bold !important;
+    font-size: 0.9em !important;
+    flex: 1 !important;
+    margin: 0 !important;
+}
+
+/* Lore header - horizontal layout */
+.wod.sheet.actor.earthbound .lore-header {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    flex: 1 !important;
+}
+
+/* Lore actions - small icon only */
+.wod.sheet.actor.earthbound .lore-actions {
+    display: flex !important;
+    align-items: center !important;
+}
+
+.wod.sheet.actor.earthbound .lore-actions .lore-reference-btn {
+    background: none !important;
+    border: none !important;
+    padding: 2px !important;
+    margin: 0 !important;
+    color: var(--wod-primary) !important;
+    cursor: pointer !important;
+    font-size: 12px !important;
+    line-height: 1 !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: unset !important;
+    min-height: unset !important;
+}
+
+.wod.sheet.actor.earthbound .lore-actions .lore-reference-btn:hover {
+    color: var(--wod-primary-light) !important;
+}
+
+/* Lore rating container - horizontal layout */
+.wod.sheet.actor.earthbound .lore-rating {
+    display: flex !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+}
+
+.wod.sheet.actor.earthbound .lore-rating .dot-container {
+    flex-shrink: 0 !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2px !important;
+    max-width: 60px !important;
+}
+
+/* Smaller dots for lore paths */
+.wod.sheet.actor.earthbound .lore-rating .dot-container .dot {
+    width: 8px !important;
+    height: 8px !important;
+    border: 1px solid var(--wod-primary, #2F5F3F) !important;
+}
+
+/* Lore path filled dots */
+.wod.sheet.actor.earthbound .lore-rating .dot-container .dot.filled {
+    background: var(--wod-primary, #2F5F3F) !important;
+    border-color: var(--wod-primary-light, #3F7F5F) !important;
+}
+
+/* Color variables for Earthbound dialogs */
+.wod.dialog.earthbound {
+    /* Primary Colors - Phantasmagorical/Corruption */
+    --wod-primary: #2F5F3F;
+    --wod-primary-dark: #000000;
+    --wod-primary-light: #3F7F5F;
+    
+    /* Background Colors */
+    --wod-bg-main: #0D0D0D;
+    --wod-bg-secondary: #1A1A1A;
+    --wod-bg-tertiary: #1A2A1A;
+    --wod-bg-hover: #2A3A2A;
+    --wod-bg-input: #2A2A2A;
+    --wod-bg-subtle: #0F0F0F;
+    --wod-bg-light: #FFFEF0;
+    
+    /* Border Colors */
+    --wod-border-main: #2F5F3F;
+    --wod-border-light: #3F7F5F;
+    --wod-border-info: #4A5016;
+    
+    /* Text Colors */
+    --wod-text-main: #F0F0F0;
+    --wod-text-light: #FFFFFF;
+    --wod-text-alt: #2F5F3F;
+    
+    /* Status Colors */
+    --wod-success: #2D5016;
+    --wod-danger: #8B0000;
+    --wod-danger-dark: #1A0000;
+}
+
+/* Earthbound-Specific Component Styles */
+
+/* Earthbound Identity Grid - same as demon */
+.wod.sheet.actor.demon.earthbound .identity-section.demon-identity,
+.wod.sheet.actor.earthbound .identity-section.demon-identity,
+.wod.sheet.earthbound .identity-section.demon-identity,
+.wod.earthbound .identity-section.demon-identity {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+/* Make it feel oppressive and horrific */
+.wod.sheet.actor.demon.earthbound,
+.wod.sheet.actor.earthbound,
+.wod.sheet.earthbound,
+.wod.earthbound,
+form.wod.sheet.actor.demon.earthbound,
+form.wod.sheet.actor.earthbound {
+    background: var(--wod-bg-main);
+    color: var(--wod-text-main);
+}
+
+.wod.sheet.actor.demon.earthbound .sheet-header,
+.wod.sheet.actor.earthbound .sheet-header,
+form.wod.sheet.actor.demon.earthbound .sheet-header,
+form.wod.sheet.actor.earthbound .sheet-header {
+    background: var(--wod-bg-secondary);
+    border-bottom: 3px solid var(--wod-border-main);
+}
+
+/* Corruption accents */
+.wod.sheet.actor.demon.earthbound .dot.filled,
+.wod.sheet.actor.earthbound .dot.filled,
+.app.window-app.wod.sheet.actor.demon.earthbound .dot.filled {
+    background: var(--wod-primary, #2F5F3F) !important;
+    border-color: var(--wod-primary-light, #3F7F5F) !important;
+}
+
+/* Override all Demon theme colors for Earthbound */
+.app.window-app.wod.sheet.actor.demon.earthbound {
+    /* Force Earthbound colors */
+    --wod-primary: #2F5F3F !important;
+    --wod-primary-dark: #000000 !important;
+    --wod-primary-light: #3F7F5F !important;
+    --wod-bg-main: #0D0D0D !important;
+    --wod-bg-secondary: #1A1A1A !important;
+    --wod-bg-tertiary: #1A2A1A !important;
+    --wod-border-main: #2F5F3F !important;
+    --wod-border-dark: #1A0000 !important;
+    --wod-border-light: #3F7F5F !important;
+    --wod-text-main: #F0F0F0 !important;
+    --wod-text-light: #FFFFFF !important;
+    --wod-text-alt: #2F5F3F !important;
+}
+
+/* Override ALL Demon-specific elements with maximum specificity */
+.app.window-app.wod.sheet.actor.demon.earthbound .sheet-body {
+    background: var(--wod-text-main) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .sheet-header {
+    background: var(--wod-bg-secondary) !important;
+    border-bottom: 3px solid var(--wod-border-main) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .identity-section {
+    background: var(--wod-bg-secondary) !important;
+    padding: 8px !important;
+    border-radius: 3px !important;
+    border: 1px solid var(--wod-border-main) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .identity-section.demon-identity {
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 8px !important;
+}
+
+/* Override ALL section backgrounds with maximum specificity - WHITE CARDS */
+.app.window-app.wod.sheet.actor.demon.earthbound .willpower-section,
+.app.window-app.wod.sheet.actor.demon.earthbound .faith-section,
+.app.window-app.wod.sheet.actor.demon.earthbound .torment-section,
+.wod.sheet.actor.earthbound .willpower-section,
+.wod.sheet.actor.earthbound .faith-section,
+.wod.sheet.actor.earthbound .torment-section {
+    margin-bottom: 10px !important;
+    padding: 8px !important;
+    border: none !important;
+    border-radius: 8px !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+/* Override ALL section headers with maximum specificity - MATCH DEMON */
+.app.window-app.wod.sheet.actor.demon.earthbound .willpower-section h4,
+.app.window-app.wod.sheet.actor.demon.earthbound .faith-section h4,
+.app.window-app.wod.sheet.actor.demon.earthbound .torment-section h4,
+.wod.sheet.actor.earthbound .willpower-section h4,
+.wod.sheet.actor.earthbound .faith-section h4,
+.wod.sheet.actor.earthbound .torment-section h4 {
+    margin: -8px -8px 8px -8px !important;
+    padding: 8px 12px !important;
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+    font-size: 0.75em !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    text-align: center !important;
+    border: none !important;
+    border-radius: 8px 8px 0 0 !important;
+    display: block !important;
+    width: calc(100% + 16px) !important;
+    margin-left: -8px !important;
+    margin-right: -8px !important;
+    box-sizing: border-box !important;
+}
+
+/* Override ALL dots and dot containers */
+.app.window-app.wod.sheet.actor.demon.earthbound .dot {
+    background: transparent !important;
+    border: 1px solid #ffffff !important;
+}
+
+/* Override dots in abilities and attributes to have green borders */
+.app.window-app.wod.sheet.actor.demon.earthbound .abilities .dot,
+.app.window-app.wod.sheet.actor.demon.earthbound .attributes .dot {
+    border: 1px solid var(--wod-primary, #2F5F3F) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .dot.filled {
+    background: var(--wod-primary, #2F5F3F) !important;
+    border-color: var(--wod-primary-light, #3F7F5F) !important;
+}
+
+/* Keep lore path dots green */
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-rating .dot-container .dot {
+    border: 1px solid var(--wod-primary, #2F5F3F) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-rating .dot-container .dot.filled {
+    background: var(--wod-primary, #2F5F3F) !important;
+    border-color: var(--wod-primary-light, #3F7F5F) !important;
+}
+
+/* Override ALL labels and text - BLACK like Demon */
+.app.window-app.wod.sheet.actor.demon.earthbound label,
+.app.window-app.wod.sheet.actor.demon.earthbound .trait-label {
+    color: #000000 !important;
+    font-weight: bold !important;
+}
+
+/* Extra specificity for Faith Permanent trait-label */
+.app.window-app.wod.sheet.actor.demon.earthbound .faith-permanent .trait-label,
+.wod.sheet.actor.earthbound .faith-permanent .trait-label {
+    color: #000000 !important;
+    font-weight: bold !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .demon-column-1,
+.app.window-app.wod.sheet.actor.demon.earthbound .demon-column-2 {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .backgrounds-section {
+    border: 1px solid var(--wod-border-main) !important;
+    border-radius: 2px !important;
+    padding: 8px !important;
+    background: var(--wod-bg-tertiary) !important;
+    margin-bottom: 10px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .background-item {
+    background: var(--wod-bg-secondary) !important;
+    border: 1px solid var(--wod-border-subtle) !important;
+    border-radius: 2px !important;
+    padding: 4px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .background-name-select {
+    background: var(--wod-bg-input) !important;
+    border: 1px solid var(--wod-border-light) !important;
+    color: var(--wod-text-main) !important;
+}
+
+/* Override ALL experience section */
+.app.window-app.wod.sheet.actor.demon.earthbound .experience-section {
+    padding: 12px !important;
+    background: rgba(139, 0, 0, 0.1) !important;
+    border: 1px solid var(--wod-primary) !important;
+    border-radius: 4px !important;
+    margin-top: 10px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .experience-section h3 {
+    margin: 0 0 8px 0 !important;
+    font-size: 0.9em !important;
+    text-align: center !important;
+    color: var(--wod-primary-light) !important;
+    font-weight: bold !important;
+    letter-spacing: 1px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .xp-field input[type='number'] {
+    background: var(--wod-bg-input) !important;
+    border: 1px solid var(--wod-border-light) !important;
+    color: var(--wod-text-main) !important;
+}
+
+/* Override ALL lore sections */
+.app.window-app.wod.sheet.actor.demon.earthbound .tab[data-tab="lore"] {
+    padding: 5px 25px 5px 5px !important;
+    background: var(--wod-bg-main) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-section {
+    padding: 15px !important;
+    background: var(--wod-bg-main) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-category {
+    margin-bottom: 20px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-category h4,
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-category-title {
+    color: var(--wod-primary-light) !important;
+    border-bottom: 2px solid var(--wod-border-main) !important;
+    padding-bottom: 5px !important;
+    margin-bottom: 10px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-card {
+    background: var(--wod-bg-secondary) !important;
+    border: 1px solid var(--wod-border-main) !important;
+    border-radius: 4px !important;
+    padding: 8px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-card-header {
+    border-bottom: 1px solid var(--wod-border-subtle) !important;
+    padding-bottom: 4px !important;
+    margin-bottom: 4px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-name {
+    color: var(--wod-text-main) !important;
+    font-weight: bold !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-reference-btn {
+    background: var(--wod-primary) !important;
+    border: 1px solid var(--wod-primary-dark) !important;
+    color: var(--wod-text-light) !important;
+    border-radius: 2px !important;
+    padding: 2px 4px !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .lore-reference-btn:hover {
+    background: var(--wod-primary-light) !important;
+    border-color: var(--wod-primary) !important;
+}
+
+/* Override specific Demon elements - Tab styling */
+.app.window-app.wod.sheet.actor.demon.earthbound .sheet-header,
+.app.window-app.wod.sheet.actor.demon.earthbound .sheet-tabs .item.active {
+    background: #f8f8f8 !important;
+    border-color: var(--wod-border-main) !important;
+    color: #000000 !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .sheet-tabs .item {
+    background: #d9d9d9 !important;
+    border: 1px solid #bdbdbd !important;
+    color: #000000 !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .sheet-tabs .item:hover {
+    background: #cfcfcf !important;
+    color: #000000 !important;
+    border-color: #a6a6a6 !important;
+}
+
+ .app.window-app.wod.sheet.actor.demon.earthbound .sheet-tabs .item.active {
+    background: var(--wod-primary) !important;
+    color: #ffffff !important;
+    border-color: var(--wod-primary) !important;
+ }
+
+ .app.window-app.wod.sheet.actor.demon.earthbound .identity-section {
+    background: #f8f8f8 !important;
+ }
+
+ .app.window-app.wod.sheet.actor.demon.earthbound .identity-field label {
+    color: var(--wod-primary) !important;
+ }
+
+ .app.window-app.wod.sheet.actor.demon.earthbound .identity-section .identity-field input[type="text"],
+ .app.window-app.wod.sheet.actor.demon.earthbound .identity-section .identity-field input,
+ .app.window-app.wod.sheet.actor.demon.earthbound .identity-section .identity-field select,
+ .app.window-app.wod.sheet.actor.demon.earthbound .identity-section input[type="text"],
+ .app.window-app.wod.sheet.actor.demon.earthbound .identity-section select {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    color: #000000 !important;
+    border: 1px solid var(--wod-border-main) !important;
+ }
+
+.app.window-app.wod.sheet.actor.demon.earthbound .health-damage-buttons .damage-btn {
+    background: transparent !important;
+    border: none !important;
+    color: #ffffff !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .health-damage-buttons .bashing-btn {
+    background: linear-gradient(135deg, #6c757d 0%, #5a6268 100%) !important;
+    color: #ffffff !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .health-damage-buttons .bashing-btn:hover {
+    background: linear-gradient(135deg, #5a6268 0%, #495057 100%) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .health-damage-buttons .lethal-btn {
+    background: linear-gradient(135deg, #dc3545 0%, #c82333 100%) !important;
+    color: #ffffff !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .health-damage-buttons .lethal-btn:hover {
+    background: linear-gradient(135deg, #c82333 0%, #bd2130 100%) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .health-damage-buttons .aggravated-btn {
+    background: linear-gradient(135deg, #343a40 0%, #23272b 100%) !important;
+    color: #ffffff !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound .health-damage-buttons .aggravated-btn:hover {
+    background: linear-gradient(135deg, #23272b 0%, #1d2124 100%) !important;
+}
+
+/* Override buttons - White background with green borders like Demon/Technocrat */
+.app.window-app.wod.sheet.actor.demon.earthbound button,
+.app.window-app.wod.sheet.actor.demon.earthbound .button {
+    background: #ffffff !important;
+    border: 1px solid var(--wod-primary) !important;
+    color: var(--wod-primary) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound button:hover,
+.app.window-app.wod.sheet.actor.demon.earthbound .button:hover {
+    background: var(--wod-primary) !important;
+    color: #ffffff !important;
+}
+
+/* Override input fields */
+.app.window-app.wod.sheet.actor.demon.earthbound input,
+.app.window-app.wod.sheet.actor.demon.earthbound select,
+.app.window-app.wod.sheet.actor.demon.earthbound textarea {
+    background: var(--wod-bg-input) !important;
+    border-color: var(--wod-border-light) !important;
+    color: var(--wod-text-main) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound input:focus,
+.app.window-app.wod.sheet.actor.demon.earthbound select:focus,
+.app.window-app.wod.sheet.actor.demon.earthbound textarea:focus {
+    border-color: var(--wod-primary) !important;
+    box-shadow: 0 0 0 2px rgba(139, 0, 0, 0.2) !important;
+}
+
+.app.window-app.wod.sheet.actor.demon.earthbound textarea:focus {
+    border-color: var(--wod-primary) !important;
+    box-shadow: 0 0 0 2px rgba(139, 0, 0, 0.2) !important;
+}
+
+/* Willpower Section */
+.wod.sheet.actor.demon.earthbound .willpower-section,
+.wod.sheet.actor.earthbound .willpower-section {
+    margin-bottom: 10px;
+    padding: 8px;
+    border: 1px solid var(--wod-border-main);
+    border-radius: 2px;
+    background: var(--wod-bg-main);
+}
+
+.wod.sheet.actor.demon.earthbound .willpower-section h4,
+.wod.sheet.actor.earthbound .willpower-section h4 {
+    margin: 0 0 8px 0;
+    padding: 3px 5px;
+    background: var(--wod-bg-tertiary);
+    font-size: 0.75em;
+    text-align: center;
+    border-bottom: 1px solid var(--wod-border-light);
+}
+
+/* Faith and Torment sections */
+.wod.sheet.actor.demon.earthbound .faith-section,
+.wod.sheet.actor.demon.earthbound .torment-section,
+.wod.sheet.actor.earthbound .faith-section,
+.wod.sheet.actor.earthbound .torment-section {
+    margin-bottom: 10px;
+    padding: 8px;
+    border: 1px solid var(--wod-border-main);
+    border-radius: 2px;
+    background: var(--wod-bg-main);
+}
+
+.wod.sheet.actor.demon.earthbound .faith-section h4,
+.wod.sheet.actor.demon.earthbound .torment-section h4,
+.wod.sheet.actor.earthbound .faith-section h4,
+.wod.sheet.actor.earthbound .torment-section h4 {
+    margin: 0 0 8px 0;
+    padding: 3px 5px;
+    background: var(--wod-bg-tertiary);
+    font-size: 0.75em;
+    text-align: center;
+    border-bottom: 1px solid var(--wod-border-light);
+}
+
+.wod.sheet.actor.demon.earthbound .faith-tracks,
+.wod.sheet.actor.earthbound .faith-tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+/* Remove conflicting Faith column layout - now handled by high specificity rule above */
+
+.wod.sheet.actor.demon.earthbound .torment-section .dot-container,
+.wod.sheet.actor.earthbound .torment-section .dot-container {
+    display: flex;
+    justify-content: center;
+    padding: 5px;
+}
+
+/* Fix dot positioning for ALL sections with maximum specificity */
+.app.window-app.wod.sheet.actor.demon.earthbound .willpower-permanent .dot-container,
+.app.window-app.wod.sheet.actor.demon.earthbound .willpower-temporary .dot-container,
+.app.window-app.wod.sheet.actor.demon.earthbound .faith-permanent .dot-container,
+.app.window-app.wod.sheet.actor.demon.earthbound .faith-temporary .dot-container,
+.app.window-app.wod.sheet.actor.demon.earthbound .torment-permanent .dot-container,
+.app.window-app.wod.sheet.actor.demon.earthbound .torment-temporary .dot-container,
+.wod.sheet.actor.earthbound .willpower-permanent .dot-container,
+.wod.sheet.actor.earthbound .willpower-temporary .dot-container,
+.wod.sheet.actor.earthbound .faith-permanent .dot-container,
+.wod.sheet.actor.earthbound .faith-temporary .dot-container,
+.wod.sheet.actor.earthbound .torment-permanent .dot-container,
+.wod.sheet.actor.earthbound .torment-temporary .dot-container {
+    display: flex;
+    gap: 2px;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    flex: 1;
+    min-width: 0;
+    margin-left: 30px !important;
+}
+
+.wod.sheet.actor.earthbound .willpower-temporary .dot,
+.wod.sheet.actor.earthbound .faith-temporary .dot,
+.wod.sheet.actor.earthbound .torment-temporary .dot {
+    border-radius: 0;
+}
+
+.wod.sheet.actor.demon.earthbound .demon-column-1,
+.wod.sheet.actor.demon.earthbound .demon-column-2,
+.wod.sheet.actor.earthbound .demon-column-1,
+.wod.sheet.actor.earthbound .demon-column-2 {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+/* Backgrounds section - constrain dimensions */
+.wod.sheet.actor.demon.earthbound .backgrounds-section,
+.wod.sheet.actor.earthbound .backgrounds-section {
+    max-height: 300px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+}
+
+/* Background item styling */
+.wod.sheet.actor.demon.earthbound .background-item,
+.wod.sheet.actor.earthbound .background-item {
+    display: flex !important;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+/* Constrain dropdown width */
+.wod.sheet.actor.demon.earthbound .background-name-select,
+.wod.sheet.actor.earthbound .background-name-select {
+    flex: 1 1 auto;
+    min-width: 80px;
+    max-width: 150px;
+}
+
+/* Dot container - force 5 dots per row */
+.wod.sheet.actor.demon.earthbound .background-item .dot-container,
+.wod.sheet.actor.earthbound .background-item .dot-container {
+    flex-shrink: 0 !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 2px !important;
+    max-width: 50px !important;
+    width: 50px !important;
+}
+
+/* Smaller dots for all backgrounds */
+.wod.sheet.actor.demon.earthbound .background-item .dot-container .dot,
+.wod.sheet.actor.earthbound .background-item .dot-container .dot {
+    width: 8px !important;
+    height: 8px !important;
+}
+
+/* Disabled dots */
+.wod.sheet.actor.demon.earthbound .background-item .dot-container .dot.disabled,
+.wod.sheet.actor.earthbound .background-item .dot-container .dot.disabled {
+    opacity: 0.3 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+    background-color: #ccc !important;
+    border-color: #999 !important;
+}
+
+.wod.sheet.actor.demon.earthbound .background-item .dot-container .dot.disabled.filled,
+.wod.sheet.actor.earthbound .background-item .dot-container .dot.disabled.filled {
+    background-color: #999 !important;
+}
+
+/* Experience Points Section */
+.wod.sheet.actor.demon.earthbound .experience-section,
+.wod.sheet.actor.earthbound .experience-section {
+    padding: 12px;
+    background: rgba(139, 0, 0, 0.1); /* Light dark red background */
+    border: 1px solid var(--wod-primary);
+    border-radius: 4px;
+    margin-top: 10px;
+}
+
+.wod.sheet.actor.demon.earthbound .experience-section h3,
+.wod.sheet.actor.earthbound .experience-section h3 {
+    margin: 0 0 8px 0;
+    font-size: 0.9em;
+    text-align: center;
+    color: var(--wod-primary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.wod.sheet.actor.demon.earthbound .xp-fields,
+.wod.sheet.actor.earthbound .xp-fields {
+    display: flex;
+    gap: 12px;
+}
+
+.wod.sheet.actor.demon.earthbound .xp-field,
+.wod.sheet.actor.earthbound .xp-field {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wod.sheet.actor.demon.earthbound .xp-field label,
+.wod.sheet.actor.earthbound .xp-field label {
+    font-size: 0.75em;
+    font-weight: bold;
+    color: #000000;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.wod.sheet.actor.demon.earthbound .xp-field input[type='number'],
+.wod.sheet.actor.earthbound .xp-field input[type='number'] {
+    width: 100%;
+    padding: 4px 8px;
+    background: var(--wod-bg-light);
+    border: 1px solid var(--wod-primary);
+    color: var(--wod-text-main);
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+
+.wod.sheet.actor.demon.earthbound .xp-field input[type='number']:focus,
+.wod.sheet.actor.earthbound .xp-field input[type='number']:focus {
+    outline: none;
+    border-color: var(--wod-primary-light);
+    box-shadow: 0 0 0 2px rgba(139, 0, 0, 0.2);
+}
+
+/* Lore paths styling - card-based design matching backgrounds */
+.wod.sheet.actor.earthbound .tab[data-tab="lore"] {
+    padding: 5px 25px 5px 5px;
+    background: #f8f8f8 !important;
+}
+
+.wod.sheet.actor.earthbound .lore-section {
+    padding: 15px;
+    background: #f8f8f8 !important;
+}
+
+.wod.sheet.actor.demon.earthbound .lore-section,
+.wod.sheet.actor.earthbound .lore-section {
+    padding: 15px;
+}
+
+/* Three-column grid layout for lore cards */
+.wod.sheet.actor.demon.earthbound .lore-cards-grid,
+.wod.sheet.actor.earthbound .lore-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+/* Position book icon to the left of dots in lore rating section */
+.wod.sheet.actor.demon.earthbound .background-item[data-lore-id] .background-rating,
+.wod.sheet.actor.earthbound .background-item[data-lore-id] .background-rating {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wod.sheet.actor.demon.earthbound .background-item[data-lore-id] .background-actions,
+.wod.sheet.actor.earthbound .background-item[data-lore-id] .background-actions {
+    order: 1; /* Position before dots */
+}
+
+.wod.sheet.actor.demon.earthbound .background-item[data-lore-id] .dot-container,
+.wod.sheet.actor.earthbound .background-item[data-lore-id] .dot-container {
+    order: 2; /* Position after book icon */
+}
+
+/* ========================================
+   DIALOG THEMING - EARTHBOUND
+   Must override hardcoded blue colors in foundry-dialog-override.css
+   ======================================== */
+
+/* Window header styling - Override hardcoded blue colors */
+.wod.dialog.roll-dialog.earthbound .window-header,
+.app.dialog.earthbound .window-header,
+.window-app.dialog.earthbound .window-header,
+.window-app.earthbound .window-header,
+.wod.dialog.roll-dialog.earthbound .window-header,
+.app.dialog.earthbound .window-header,
+.window-app.dialog.earthbound .window-header,
+.window-app.earthbound .window-header {
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: #fff !important;
+    border-bottom: 2px solid var(--wod-primary) !important;
+}
+
+.wod.dialog.roll-dialog.earthbound .window-title,
+.app.dialog.earthbound .window-title,
+.window-app.dialog.earthbound .window-title,
+.window-app.earthbound .window-title,
+.wod.dialog.roll-dialog.earthbound .window-title,
+.app.dialog.earthbound .window-title,
+.window-app.dialog.earthbound .window-title,
+.window-app.earthbound .window-title {
+    color: #fff !important;
+}
+
+/* Override window-content h3 and h4 hardcoded blue colors */
+.app.dialog.earthbound .window-content h3,
+.window-app.dialog.earthbound .window-content h3,
+.window-app.earthbound .window-content h3,
+.app.dialog.earthbound .window-content h3,
+.window-app.dialog.earthbound .window-content h3,
+.window-app.earthbound .window-content h3,
+.app.dialog.earthbound.equipment-effects-dialog .window-content h3,
+.window-app.dialog.earthbound.equipment-effects-dialog .window-content h3,
+.window-app.earthbound.equipment-effects-dialog .window-content h3,
+.app.dialog.earthbound.equipment-effects-dialog .window-content h3,
+.window-app.dialog.earthbound.equipment-effects-dialog .window-content h3,
+.window-app.earthbound.equipment-effects-dialog .window-content h3 {
+    background: linear-gradient(135deg, var(--wod-primary-light, #3F7F5F) 0%, var(--wod-primary, #2F5F3F) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+}
+
+.app.dialog.earthbound .window-content h4,
+.window-app.dialog.earthbound .window-content h4,
+.window-app.earthbound .window-content h4,
+.app.dialog.earthbound .window-content h4,
+.window-app.dialog.earthbound .window-content h4,
+.window-app.earthbound .window-content h4 {
+    color: var(--wod-primary) !important;
+}
+
+/* Effect manager section headers - removed gradient styling, handled by status-effect-manager.css */
+
+/* Roll Dialog - Trait chips and total pool */
+.wod.dialog.roll-dialog.earthbound .trait-chip,
+form.wod-roll-dialog.earthbound .trait-chip,
+.app.dialog.earthbound .trait-chip,
+.window-app.dialog.earthbound .trait-chip,
+.window-app.earthbound form.wod-roll-dialog .trait-chip,
+.wod.dialog.roll-dialog.earthbound .trait-chip,
+form.wod-roll-dialog.earthbound .trait-chip,
+.app.dialog.earthbound .trait-chip,
+.window-app.dialog.earthbound .trait-chip,
+.window-app.earthbound form.wod-roll-dialog .trait-chip {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+}
+
+.wod.dialog.roll-dialog.earthbound .total-pool strong,
+form.wod-roll-dialog.earthbound .total-pool strong,
+.app.dialog.earthbound .total-pool strong,
+.window-app.dialog.earthbound .total-pool strong,
+.window-app.earthbound form.wod-roll-dialog .total-pool strong,
+.wod.dialog.roll-dialog.earthbound .total-pool strong,
+form.wod-roll-dialog.earthbound .total-pool strong,
+.app.dialog.earthbound .total-pool strong,
+.window-app.dialog.earthbound .total-pool strong,
+.window-app.earthbound form.wod-roll-dialog .total-pool strong {
+    color: var(--wod-primary, #8B0000) !important;
+}
+
+/* Roll Dialog - Pool summary and roll config h3 */
+.wod.roll-dialog.earthbound .pool-summary h3,
+.app.dialog.earthbound .pool-summary h3,
+.window-app.dialog.earthbound .pool-summary h3,
+.window-app.earthbound form.wod-roll-dialog .pool-summary h3,
+.app.dialog.earthbound .pool-summary h3,
+.window-app.dialog.earthbound .pool-summary h3,
+.window-app.earthbound form.wod-roll-dialog .pool-summary h3 {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+    padding: 8px 12px !important;
+    border-radius: 3px !important;
+    margin: 0 0 12px 0 !important;
+    text-align: center !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+}
+
+.wod.roll-dialog.earthbound .roll-config h3,
+.app.dialog.earthbound .roll-config h3,
+.window-app.dialog.earthbound .roll-config h3,
+.window-app.earthbound form.wod-roll-dialog .roll-config h3,
+.app.dialog.earthbound .roll-config h3,
+.window-app.dialog.earthbound .roll-config h3,
+.window-app.earthbound form.wod-roll-dialog .roll-config h3 {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+    padding: 8px 12px !important;
+    border-radius: 3px !important;
+    margin: 0 0 12px 0 !important;
+    text-align: center !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px !important;
+}
+
+.wod.roll-dialog.earthbound .active-effects-section h4,
+.app.dialog.earthbound .active-effects-section h4,
+.window-app.dialog.earthbound .active-effects-section h4,
+.window-app.earthbound form.wod-roll-dialog .active-effects-section h4,
+.app.dialog.earthbound .active-effects-section h4,
+.window-app.dialog.earthbound .active-effects-section h4,
+.window-app.earthbound form.wod-roll-dialog .active-effects-section h4 {
+    color: var(--wod-primary, #8B0000) !important;
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+    padding: 8px 12px !important;
+    border-radius: 3px !important;
+    margin: 0 0 12px 0 !important;
+}
+
+.app.dialog.earthbound .effects-category,
+.window-app.dialog.earthbound .effects-category,
+.window-app.earthbound form.wod-roll-dialog .effects-category,
+.app.dialog.earthbound .effects-category,
+.window-app.dialog.earthbound .effects-category,
+.window-app.earthbound form.wod-roll-dialog .effects-category {
+    color: var(--wod-primary, #8B0000) !important;
+}
+
+.app.dialog.earthbound .effect-item.optional,
+.window-app.dialog.earthbound .effect-item.optional,
+.window-app.earthbound form.wod-roll-dialog .effect-item.optional,
+.app.dialog.earthbound .effect-item.optional,
+.window-app.dialog.earthbound .effect-item.optional,
+.window-app.earthbound form.wod-roll-dialog .effect-item.optional {
+    border-left-color: var(--wod-primary, #8B0000) !important;
+}
+
+/* Effect Manager Dialog Buttons */
+.wod.dialog.earthbound form.wod-effect-manager .save-effect,
+.window-app.earthbound form.wod-effect-manager .save-effect,
+.window-app.earthbound form.wod-effect-manager .save-effect,
+form.wod-effect-manager.earthbound .save-effect,
+.wod.dialog.earthbound form.wod-effect-manager .save-effect {
+    background: var(--wod-primary, #8B0000) !important;
+    color: white !important;
+}
+
+.wod.dialog.earthbound form.wod-effect-manager .save-effect:hover,
+.window-app.earthbound form.wod-effect-manager .save-effect:hover,
+.window-app.earthbound form.wod-effect-manager .save-effect:hover,
+form.wod-effect-manager.earthbound .save-effect:hover,
+.wod.dialog.earthbound form.wod-effect-manager .save-effect:hover {
+    background: var(--wod-primary-dark, #1A0000) !important;
+}
+
+.wod.dialog.earthbound form.wod-effect-manager .cancel-effect,
+.window-app.earthbound form.wod-effect-manager .cancel-effect,
+.window-app.earthbound form.wod-effect-manager .cancel-effect,
+form.wod-effect-manager.earthbound .cancel-effect,
+.wod.dialog.earthbound form.wod-effect-manager .cancel-effect {
+    background: var(--wod-text-alt, #B8860B) !important;
+    color: white !important;
+}
+
+.wod.dialog.earthbound form.wod-effect-manager .cancel-effect:hover,
+.window-app.earthbound form.wod-effect-manager .cancel-effect:hover,
+.window-app.earthbound form.wod-effect-manager .cancel-effect:hover,
+form.wod-effect-manager.earthbound .cancel-effect:hover,
+.wod.dialog.earthbound form.wod-effect-manager .cancel-effect:hover {
+    background: var(--wod-primary-dark, #1A0000) !important;
+}
+
+.wod.dialog.earthbound form.wod-effect-manager .add-modifier-row,
+.window-app.earthbound form.wod-effect-manager .add-modifier-row,
+.window-app.earthbound form.wod-effect-manager .add-modifier-row,
+form.wod-effect-manager.earthbound .add-modifier-row,
+.wod.dialog.earthbound form.wod-effect-manager .add-modifier-row {
+    background: var(--wod-primary, #8B0000) !important;
+    color: white !important;
+}
+
+.wod.dialog.earthbound form.wod-effect-manager .add-modifier-row:hover,
+.window-app.earthbound form.wod-effect-manager .add-modifier-row:hover,
+.window-app.earthbound form.wod-effect-manager .add-modifier-row:hover,
+form.wod-effect-manager.earthbound .add-modifier-row:hover,
+.wod.dialog.earthbound form.wod-effect-manager .add-modifier-row:hover {
+    background: var(--wod-primary-dark, #1A0000) !important;
+}
+
+/* Effect Manager Input Focus */
+.wod.dialog.earthbound form.wod-effect-manager input:focus,
+.wod.dialog.earthbound form.wod-effect-manager select:focus,
+.window-app.earthbound form.wod-effect-manager input:focus,
+.window-app.earthbound form.wod-effect-manager select:focus,
+.window-app.earthbound form.wod-effect-manager input:focus,
+.window-app.earthbound form.wod-effect-manager select:focus,
+form.wod-effect-manager.earthbound input:focus,
+form.wod-effect-manager.earthbound select:focus,
+.wod.dialog.earthbound form.wod-effect-manager input:focus,
+.wod.dialog.earthbound form.wod-effect-manager select:focus {
+    border-color: var(--wod-primary, #8B0000) !important;
+    box-shadow: 0 0 0 2px rgba(139, 0, 0, 0.2) !important;
+}
+
+/* Override dialog window header for Earthbound effect-manager */
+.window-app.earthbound.effect-manager .window-header,
+.window-app.earthbound.effect-manager .window-header,
+.app.dialog.earthbound.effect-manager .window-header,
+.app.dialog.earthbound.effect-manager .window-header {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+}
+
+.window-app.earthbound.effect-manager .window-title,
+.window-app.earthbound.effect-manager .window-title,
+.app.dialog.earthbound.effect-manager .window-title,
+.app.dialog.earthbound.effect-manager .window-title {
+    color: white !important;
+}
+
+/* Roll Dialog Buttons */
+.wod.dialog.roll-dialog.earthbound button.roll-button,
+.wod.dialog.roll-dialog.earthbound button.roll-button {
+    background: var(--wod-primary, #8B0000) !important;
+    color: var(--wod-text-light, white) !important;
+    border: none !important;
+    padding: 6px 12px !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    font-weight: bold !important;
+    font-size: 0.9em !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.dialog.roll-dialog.earthbound button.cancel-button,
+.wod.dialog.roll-dialog.earthbound button.cancel-button {
+    background: var(--wod-text-alt, #B8860B) !important;
+    color: white !important;
+    border: none !important;
+    padding: 6px 12px !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    font-size: 0.9em !important;
+    transition: all 0.2s ease !important;
+}
+
+/* Effect Manager Section Headers Icons - removed, handled by status-effect-manager.css */
+
+/* ========================================
+   STATUS EFFECTS - ICONS AND INDICATORS
+   ======================================== */
+
+/* Effect type indicators - Player (green -> dark red) */
+.wod.sheet.actor.demon.earthbound .effect-type-indicator.player,
+.wod.sheet.actor.earthbound .effect-type-indicator.player {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+}
+
+/* Effect type indicators - ST (yellow -> dark red) */
+.wod.sheet.actor.demon.earthbound .effect-type-indicator.st,
+.wod.sheet.actor.earthbound .effect-type-indicator.st {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+}
+
+/* Add effect button (green -> dark red) */
+.wod.sheet.actor.demon.earthbound .add-effect-btn,
+.wod.sheet.actor.earthbound .add-effect-btn {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    color: white !important;
+}
+
+.wod.sheet.actor.demon.earthbound .add-effect-btn:hover,
+.wod.sheet.actor.earthbound .add-effect-btn:hover {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    box-shadow: 0 4px 8px rgba(139, 0, 0, 0.3) !important;
+}
+
+/* Effect icon background (gray -> dark red gradient) */
+.wod.sheet.actor.demon.earthbound .effect-icon-small,
+.wod.sheet.actor.earthbound .effect-icon-small {
+    background: linear-gradient(135deg, var(--wod-primary-light, #FF4500) 0%, var(--wod-primary, #8B0000) 50%, var(--wod-primary-dark, #000000) 100%) !important;
+    border-color: var(--wod-primary-dark, #1A0000) !important;
+}
+
+/* ========================================
+   CHARACTER CREATION WIZARD OVERLAY
+   ======================================== */
+
+.wod.sheet.actor.demon.earthbound .wizard-overlay,
+.wod.sheet.actor.earthbound .wizard-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.92);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    backdrop-filter: blur(3px);
+}
+
+.wod.sheet.actor.demon.earthbound .wizard-overlay-content,
+.wod.sheet.actor.earthbound .wizard-overlay-content {
+    text-align: center;
+    max-width: 500px;
+    padding: 3rem;
+    animation: fadeInScale 0.4s ease-out;
+}
+
+.wod.sheet.actor.demon.earthbound .wizard-overlay-icon,
+.wod.sheet.actor.earthbound .wizard-overlay-icon {
+    font-size: 4rem;
+    color: var(--wod-primary, #8B0000);
+    margin-bottom: 1.5rem;
+    animation: float 3s ease-in-out infinite;
+}
+
+.wod.sheet.actor.demon.earthbound .wizard-overlay-content h2,
+.wod.sheet.actor.earthbound .wizard-overlay-content h2 {
+    color: white;
+    font-size: 2rem;
+    margin: 0 0 1rem 0;
+    font-weight: 700;
+}
+
+.wod.sheet.actor.demon.earthbound .wizard-overlay-description,
+.wod.sheet.actor.earthbound .wizard-overlay-description {
+    color: #b0b0b0;
+    font-size: 1rem;
+    line-height: 1.6;
+    margin: 0 0 2rem 0;
+}
+
+.wod.sheet.actor.demon.earthbound button.start-character-wizard-overlay,
+.wod.sheet.actor.earthbound button.start-character-wizard-overlay {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 1rem 2rem;
+    background: var(--wod-primary, #8B0000);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 1.125rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 12px rgba(139, 0, 0, 0.4);
+}
+
+.wod.sheet.actor.demon.earthbound button.start-character-wizard-overlay:hover,
+.wod.sheet.actor.earthbound button.start-character-wizard-overlay:hover {
+    background: var(--wod-primary-dark, #1A0000);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(139, 0, 0, 0.6);
+}
+
+.wod.sheet.actor.demon.earthbound button.start-character-wizard-overlay i,
+.wod.sheet.actor.earthbound button.start-character-wizard-overlay i {
+    font-size: 1.25rem;
+}
+
+.wod.sheet.actor.demon.earthbound .wizard-overlay-hint,
+.wod.sheet.actor.earthbound .wizard-overlay-hint {
+    margin-top: 1.5rem;
+    color: #666;
+    font-size: 0.875rem;
+    font-style: italic;
+}
+
+/* ========================================
+   BACKGROUNDS (EXPANDED) TAB - EARTHBOUND
+   ======================================== */
+
+.wod.sheet.actor.demon.earthbound .backgrounds-expanded-section,
+.wod.sheet.actor.earthbound .backgrounds-expanded-section {
+    padding: 5px;
+}
+
+.wod.sheet.actor.demon.earthbound .backgrounds-expanded-section h2,
+.wod.sheet.actor.earthbound .backgrounds-expanded-section h2 {
+    margin: 0 0 3px 0;
+    font-size: 1.1em;
+    color: var(--wod-primary, #2F5F3F);
+    text-align: center;
+    border-bottom: 2px solid var(--wod-primary, #2F5F3F);
+    padding-bottom: 3px;
+}
+
+.wod.sheet.actor.demon.earthbound .backgrounds-expanded-section .section-description,
+.wod.sheet.actor.earthbound .backgrounds-expanded-section .section-description {
+    font-size: 0.7em;
+    color: var(--wod-text-alt, #b0b0b0);
+    text-align: center;
+    margin-bottom: 8px;
+    font-style: italic;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-category-section,
+.wod.sheet.actor.earthbound .bg-category-section {
+    margin-bottom: 8px;
+    border: 1px solid var(--wod-border-light);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-category-header,
+.wod.sheet.actor.earthbound .bg-category-header {
+    background: var(--wod-primary, #2F5F3F);
+    color: white;
+    padding: 4px 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-category-header:hover,
+.wod.sheet.actor.earthbound .bg-category-header:hover {
+    background: var(--wod-primary-dark, #1F3F2F);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-category-header h3,
+.wod.sheet.actor.earthbound .bg-category-header h3 {
+    margin: 0;
+    font-size: 0.85em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wod.sheet.actor.demon.earthbound .category-toggle,
+.wod.sheet.actor.earthbound .category-toggle {
+    transition: transform 0.2s;
+    font-size: 0.8em;
+}
+
+.wod.sheet.actor.demon.earthbound .category-count,
+.wod.sheet.actor.earthbound .category-count {
+    font-size: 0.85em;
+    opacity: 0.9;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-category-content,
+.wod.sheet.actor.earthbound .bg-category-content {
+    padding: 6px;
+    background: var(--wod-bg-light);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-cards-grid,
+.wod.sheet.actor.earthbound .bg-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-card-mini,
+.wod.sheet.actor.earthbound .bg-card-mini {
+    border: 1px solid var(--wod-border-light);
+    border-radius: 3px;
+    background: white;
+    padding: 4px;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-card-mini:hover,
+.wod.sheet.actor.earthbound .bg-card-mini:hover {
+    border-color: var(--wod-primary, #2F5F3F);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transform: translateY(-1px);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-card-mini-header,
+.wod.sheet.actor.earthbound .bg-card-mini-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--wod-border-light);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-name,
+.wod.sheet.actor.earthbound .bg-name {
+    font-weight: bold;
+    font-size: 0.75em;
+    color: var(--wod-primary, #2F5F3F);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-rating,
+.wod.sheet.actor.earthbound .bg-rating {
+    font-size: 0.7em;
+    color: var(--wod-primary-dark, #1F3F2F);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-card-mini-actions,
+.wod.sheet.actor.earthbound .bg-card-mini-actions {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-card-mini-actions a,
+.wod.sheet.actor.earthbound .bg-card-mini-actions a {
+    color: var(--wod-text-alt);
+    font-size: 0.75em;
+    padding: 1px 3px;
+    transition: color 0.2s;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-card-mini-actions a:hover,
+.wod.sheet.actor.earthbound .bg-card-mini-actions a:hover {
+    color: var(--wod-primary, #2F5F3F);
+}
+
+.wod.sheet.actor.demon.earthbound .backgrounds-expanded-section .background-controls,
+.wod.sheet.actor.earthbound .backgrounds-expanded-section .background-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-top: 15px;
+    padding-top: 10px;
+    border-top: 1px solid var(--wod-border-main);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-modal-overlay,
+.wod.sheet.actor.earthbound .bg-modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 90;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-modal,
+.wod.sheet.actor.earthbound .bg-modal {
+    width: 60%;
+    height: 70%;
+    max-width: 900px;
+    max-height: 800px;
+    background: var(--wod-bg-main);
+    border: 2px solid var(--wod-primary, #2F5F3F);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-modal-header,
+.wod.sheet.actor.earthbound .bg-modal-header {
+    background: var(--wod-primary, #2F5F3F);
+    color: white;
+    padding: 10px 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--wod-primary-dark, #1F3F2F);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-modal-body,
+.wod.sheet.actor.earthbound .bg-modal-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 15px;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-modal-step-category,
+.wod.sheet.actor.earthbound .bg-modal-step-category,
+.wod.sheet.actor.demon.earthbound .bg-modal-step-background,
+.wod.sheet.actor.earthbound .bg-modal-step-background {
+    margin-bottom: 15px;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-modal-step-category label,
+.wod.sheet.actor.earthbound .bg-modal-step-category label,
+.wod.sheet.actor.demon.earthbound .bg-modal-step-background label,
+.wod.sheet.actor.earthbound .bg-modal-step-background label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 5px;
+    color: var(--wod-primary, #2F5F3F);
+}
+
+.wod.sheet.actor.demon.earthbound .select-bg-category,
+.wod.sheet.actor.earthbound .select-bg-category,
+.wod.sheet.actor.demon.earthbound .bg-modal-step-background select,
+.wod.sheet.actor.earthbound .bg-modal-step-background select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--wod-border-light);
+    border-radius: 3px;
+    font-size: 0.9em;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-modal-footer,
+.wod.sheet.actor.earthbound .bg-modal-footer {
+    padding: 10px 15px;
+    border-top: 1px solid var(--wod-border-light);
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.wod.sheet.actor.demon.earthbound .cancel-bg-modal,
+.wod.sheet.actor.earthbound .cancel-bg-modal,
+.wod.sheet.actor.demon.earthbound .save-bg-modal,
+.wod.sheet.actor.earthbound .save-bg-modal {
+    padding: 6px 16px;
+    border: none;
+    border-radius: 3px;
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.wod.sheet.actor.demon.earthbound .cancel-bg-modal,
+.wod.sheet.actor.earthbound .cancel-bg-modal {
+    background: var(--wod-bg-light);
+    color: var(--wod-text-main);
+    border: 1px solid var(--wod-border-light);
+}
+
+.wod.sheet.actor.demon.earthbound .cancel-bg-modal:hover,
+.wod.sheet.actor.earthbound .cancel-bg-modal:hover {
+    background: var(--wod-bg-hover);
+}
+
+.wod.sheet.actor.demon.earthbound .save-bg-modal,
+.wod.sheet.actor.earthbound .save-bg-modal {
+    background: var(--wod-primary, #2F5F3F);
+    color: white;
+}
+
+.wod.sheet.actor.demon.earthbound .save-bg-modal:hover,
+.wod.sheet.actor.earthbound .save-bg-modal:hover {
+    background: var(--wod-primary-dark, #1F3F2F);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-expanded-pagination,
+.wod.sheet.actor.earthbound .bg-expanded-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-top: 15px;
+    padding-top: 10px;
+    gap: 12px;
+    border-top: 1px solid var(--wod-border-light);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-expanded-pagination .pagination-btn,
+.wod.sheet.actor.earthbound .bg-expanded-pagination .pagination-btn {
+    padding: 5px 10px;
+    border: 1px solid var(--wod-border-light);
+    border-radius: 3px;
+    background: var(--wod-bg-light);
+    color: var(--wod-text-main);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.wod.sheet.actor.demon.earthbound .bg-expanded-pagination .pagination-btn:hover:not(:disabled),
+.wod.sheet.actor.earthbound .bg-expanded-pagination .pagination-btn:hover:not(:disabled) {
+    background: var(--wod-primary, #2F5F3F);
+    color: white;
+    border-color: var(--wod-primary, #2F5F3F);
+}
+
+.wod.sheet.actor.demon.earthbound .bg-expanded-pagination .pagination-btn:disabled,
+.wod.sheet.actor.earthbound .bg-expanded-pagination .pagination-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+/* Earthbound Apocalyptic Form Section Headers */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section h2 {
+    color: white !important;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+    border-bottom: 2px solid var(--wod-primary, #2d5016);
+    padding-bottom: 5px;
+    margin-bottom: 15px;
+}
+
+/* Earthbound Apocalyptic Form - New Panel Layout */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .apocalyptic-form-layout {
+    display: flex;
+    gap: 12px;
+    height: 70%;
+}
+
+/* Left Panel - Controls & Selections */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .left-panel {
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .panel-section {
+    background: var(--wod-bg-light, #F8F8F8);
+    border: 1px solid var(--wod-primary, #2d5016);
+    border-radius: 4px;
+    padding: 8px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .panel-section h4 {
+    color: var(--wod-primary, #2d5016);
+    font-size: 12px;
+    font-weight: bold;
+    margin: 0 0 8px 0;
+    border-bottom: 1px solid var(--wod-border-subtle, #d4d4aa);
+    padding-bottom: 4px;
+}
+
+/* Form Header Section */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .form-header {
+    background: var(--wod-bg-main, #F0F0F0);
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .form-type-selector {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .form-type-selector label {
+    color: var(--wod-primary, #2d5016);
+    font-size: 11px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .points-display {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: var(--wod-bg-subtle, #E8E8E8);
+    padding: 6px;
+    border-radius: 3px;
+    font-size: 10px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .points-remaining,
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .features-selected {
+    color: var(--wod-primary, #2d5016);
+    font-weight: bold;
+}
+
+/* Filters Section */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .filter-controls {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .filter-field label {
+    color: var(--wod-primary, #2d5016);
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .filter-field select {
+    background: white;
+    border: 1px solid var(--wod-primary, #2d5016);
+    border-radius: 3px;
+    padding: 4px;
+    font-size: 10px;
+    color: black;
+}
+
+/* Selected Features Stack */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-features-section {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 200px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-features-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-feature-item {
+    background: var(--wod-bg-success, #E8F4E8);
+    border: 1px solid var(--wod-primary, #2d5016);
+    border-radius: 3px;
+    padding: 6px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-feature-item:hover {
+    background: var(--wod-bg-success-hover, #d4e8d4);
+    transform: translateY(-1px);
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-feature-name {
+    color: var(--wod-primary, #2d5016);
+    font-size: 11px;
+    font-weight: bold;
+    flex: 1;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-feature-info {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-feature-cost {
+    background: var(--wod-bg-light, #F8F8F8);
+    color: var(--wod-primary, #2d5016);
+    border: 1px solid var(--wod-primary, #2d5016);
+    font-size: 10px;
+    padding: 3px 5px;
+    border-radius: 3px;
+    font-weight: bold;
+    min-width: 18px;
+    text-align: center;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .selected-feature-icon {
+    color: var(--wod-primary, #2d5016);
+    font-size: 11px;
+    cursor: help;
+}
+
+/* Actions Section */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .actions-section {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    justify-content: space-between;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .actions-section button {
+    background: var(--wod-primary, #2d5016);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    padding: 6px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    flex: 1;
+    min-width: 0;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .actions-section button:hover {
+    background: var(--wod-primary-hover, #3a6b1f);
+    transform: translateY(-1px);
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .actions-section button:disabled {
+    background: var(--wod-text-disabled, #999);
+    cursor: not-allowed;
+    transform: none;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .create-custom-feature-btn {
+    background: var(--wod-success, #4a7c2f);
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .create-custom-feature-btn:hover {
+    background: var(--wod-success-hover, #5a8f3f);
+}
+
+/* Right Panel - Available Powers */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .right-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    height: 380px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .panel-header {
+    background: var(--wod-bg-main, #F0F0F0);
+    border: 1px solid var(--wod-primary, #2d5016);
+    border-radius: 4px 4px 0 0;
+    padding: 8px 12px;
+    margin-bottom: 0;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .panel-header h4 {
+    color: var(--wod-primary, #2d5016);
+    font-size: 13px;
+    font-weight: bold;
+    margin: 0;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .powers-list {
+    flex: 1;
+    background: white;
+    border: 1px solid var(--wod-primary, #2d5016);
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-item {
+    background: var(--wod-bg-light, #F8F8F8);
+    border: 1px solid var(--wod-border-subtle, #d4d4aa);
+    border-radius: 4px;
+    padding: 8px;
+    margin-bottom: 6px;
+    transition: all 0.2s ease;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-item:hover {
+    background: var(--wod-bg-success, #F0F8F0);
+    border-color: var(--wod-primary, #2d5016);
+    transform: translateY(-1px);
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 6px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-title {
+    color: var(--wod-primary, #2d5016);
+    font-size: 12px;
+    font-weight: bold;
+    flex: 1;
+    margin-right: 8px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-cost {
+    background: var(--wod-primary, #2d5016);
+    color: white;
+    font-size: 9px;
+    padding: 2px 4px;
+    border-radius: 2px;
+    font-weight: bold;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-category {
+    background: var(--wod-border-subtle, #d4d4aa);
+    color: var(--wod-primary, #2d5016);
+    font-size: 8px;
+    padding: 1px 3px;
+    border-radius: 2px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-description {
+    color: var(--wod-text-dark, #333);
+    font-size: 10px;
+    line-height: 1.3;
+    margin-bottom: 8px;
+    max-height: 30px;
+    overflow: hidden;
+    position: relative;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-description::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 8px;
+    background: linear-gradient(transparent, var(--wod-bg-light, #F8F8F8));
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-select-btn {
+    background: var(--wod-primary, #2d5016);
+    color: white;
+    border: none;
+    border-radius: 2px;
+    padding: 4px 8px;
+    font-size: 9px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-select-btn:hover {
+    background: var(--wod-primary-hover, #3a6b1f);
+    transform: translateY(-1px);
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .power-select-btn:disabled {
+    background: var(--wod-text-disabled, #999);
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Tooltip for selected features */
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .feature-tooltip {
+    position: absolute;
+    background: var(--wod-primary, #2d5016);
+    color: white;
+    padding: 6px 10px;
+    border-radius: 3px;
+    font-size: 10px;
+    line-height: 1.3;
+    max-width: 200px;
+    z-index: 1000;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .feature-tooltip .tooltip-title {
+    font-weight: bold;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--wod-success, #4a7c2f);
+    padding-bottom: 2px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .feature-tooltip .tooltip-cost {
+    color: var(--wod-border-subtle, #d4d4aa);
+    font-size: 9px;
+    margin-bottom: 2px;
+}
+
+.wod.sheet.actor.earthbound .earthbound-apocalyptic-form-section .feature-tooltip .tooltip-description {
+    font-size: 9px;
+    line-height: 1.2;
+}
+
+/* Apocalyptic Power Tooltip Styling */
+.wod-reference-tooltip .type-badge.apocalyptic-power {
+    background: var(--wod-primary, #2d5016);
+    color: white;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: bold;
+    text-transform: uppercase;
+}
+
+.wod-reference-tooltip .cost-badge {
+    background: var(--wod-bg-success, #E8F4E8);
+    color: var(--wod-primary, #2d5016);
+    border: 1px solid var(--wod-primary, #2d5016);
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.wod-reference-tooltip .tooltip-header {
+    border-bottom: 2px solid var(--wod-primary, #2d5016);
+    padding: 12px;
+    padding-bottom: 8px;
+    margin-bottom: 0;
+}
+
+.wod-reference-tooltip .tooltip-header h4 {
+    color: var(--wod-primary, #2d5016);
+    margin: 0 0 6px 0;
+    font-size: 14px;
+}
+
+.wod-reference-tooltip .tooltip-meta {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.wod-reference-tooltip .tooltip-description {
+    color: var(--wod-text-dark, #333);
+    line-height: 1.4;
+    padding: 12px;
+}

@@ -29,6 +29,9 @@ function makeSnapshot(memory = {}) {
     system: {
       attributes: { dexterity: 3, strength: 3 },
       abilities: { "martial arts": 4, martialarts: 4, athletics: 3 },
+      // STORY-11.7: thunder-kick now requires Hard Style specialty (combat-rules.md R32).
+      // Fixture includes both so picker-availability assertions still hit the expected paths.
+      specialties: { "martial arts": ["Hard Style"] },
       health: { derived: { currentPenalty: 0 } },
     },
     flags: {

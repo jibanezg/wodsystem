@@ -10,7 +10,8 @@
             "Earthbound",
             "Mortal-NPC",
             "Technocrat-NPC",
-            "Mage-NPC"
+            "Mage-NPC",
+            "Paragon-NPC"
         ],
         "baseTraits": {
             "identity": {
@@ -98,6 +99,8 @@
                 "notes": "",
                 "image": ""
             },
+            "attributeSpecialties": {},
+            "abilitySpecialties": {},
             "secondaryAbilities": {
                 "talents": [],
                 "skills": [],
@@ -366,6 +369,7 @@
                 "traits": {
                     "inherit": "Demon",
                     "add": {
+                        "reliquary": "",
                         "miscellaneous": {
                             "isNPC": true,
                             "disposition": "neutral"
@@ -1075,6 +1079,63 @@
                     },
                     "detectionModes": []
                 }
+            },
+            "Paragon-NPC": {
+                "name": "Paragon-NPC",
+                "label": "Paragon Hybrid (NPC)",
+                "traits": {
+                    "inherit": "baseTraits",
+                    "add": {
+                        "attributes": {
+                            "rage": {
+                                "current": 0,
+                                "maximum": 0
+                            },
+                            "gnosis": {
+                                "current": 0,
+                                "maximum": 0
+                            }
+                        },
+                        "advantages": {
+                            "essence": {
+                                "current": 0,
+                                "maximum": 0,
+                                "bonus": 0,
+                                "formula": "Willpower + Rage + Gnosis (+ bonus)"
+                            },
+                            "charms": [],
+                            "sAdvantages": [],
+                            "assimilate": {
+                                "enabled": false,
+                                "threshold": 3,
+                                "rangeMeters": 2,
+                                "group": ""
+                            }
+                        },
+                        "miscellaneous": {
+                            "isNPC": true,
+                            "disposition": "neutral"
+                        }
+                    }
+                },
+                "prototypeToken": {
+                    "actorLink": false,
+                    "displayName": 30,
+                    "displayBars": 20,
+                    "disposition": -1,
+                    "width": 1,
+                    "height": 1,
+                    "texture": {
+                        "src": "icons/svg/mystery-man.svg"
+                    },
+                    "sight": {
+                        "enabled": true,
+                        "range": 30,
+                        "angle": 360,
+                        "visionMode": "basic"
+                    },
+                    "detectionModes": []
+                }
             }
         },
         "system": {
@@ -1104,12 +1165,18 @@
                 "label": "Weapon",
                 "system": {
                     "equipped": false,
-                    "subtype": "melee",
+                    "weapon_category": "",
                     "damage": "1",
                     "difficulty": 6,
                     "range": "-",
-                    "rate": "1",
+                    "rate": 1,
+                    "auto_capable": false,
+                    "two_handed": false,
                     "clip": "-",
+                    "ammo": null,
+                    "spare_clips": "",
+                    "revolver": false,
+                    "profiles": [],
                     "concealment": "P",
                     "description": "",
                     "grantsEffects": [],
@@ -1127,6 +1194,9 @@
                     "equipped": false,
                     "rating": 1,
                     "penalty": 0,
+                    "soaks_lethal": true,
+                    "soaks_aggravated": false,
+                    "no_dex_penalty": false,
                     "description": "",
                     "grantsEffects": [],
                     "equipmentEffects": {

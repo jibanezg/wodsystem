@@ -8,10 +8,11 @@
 
 /* Color variables for technocrat actor sheets (lowercase) */
 .wod.sheet.actor.technocrat {
-    /* Primary Colors - Blue/Steel (technology/precision) - Enhanced gradient */
-    --wod-primary: #4682B4;           /* Steel Blue - technology */
-    --wod-primary-dark: #2F4F6F;      /* Dark slate - precision */
-    --wod-primary-light: #87CEEB;     /* Bright Sky Blue - enlightenment */
+    /* Primary Colors — bridged to v2 design tokens (Story 12-5b 2026-04-27).
+     * Hex fallbacks preserve pre-v2 behaviour. v2 source: styles/v2/themes/technocrat.css. */
+    --wod-primary: var(--wod-color-creature-primary, #4682B4);    /* Steel Blue — technology */
+    --wod-primary-dark: #2F4F6F;                                  /* Dark slate — no v2 equivalent */
+    --wod-primary-light: var(--wod-color-creature-secondary, #87CEEB); /* Bright Sky Blue — enlightenment */
     
     /* Background Colors - Clinical/Sterile */
     --wod-bg-main: #F8F9FA;           /* Clean white */
@@ -60,10 +61,10 @@
 
 /* Color variables for Technocrat dialogs (capital T - Foundry auto-capitalizes) */
 .wod.dialog.technocrat {
-    /* Primary Colors - Blue/Steel (technology/precision) - Enhanced gradient */
-    --wod-primary: #4682B4;
+    /* Primary Colors — bridged to v2 tokens (Story 12-5b). */
+    --wod-primary: var(--wod-color-creature-primary, #4682B4);
     --wod-primary-dark: #2F4F6F;
-    --wod-primary-light: #87CEEB;
+    --wod-primary-light: var(--wod-color-creature-secondary, #87CEEB);
     
     /* Background Colors */
     --wod-bg-main: #F8F9FA;

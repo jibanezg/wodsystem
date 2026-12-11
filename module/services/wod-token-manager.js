@@ -116,6 +116,14 @@ export class WodTokenManager {
         this._propertyHandlers.set(property, handler);
     }
 
+    /**
+     * Visual rules are evaluated on every client, but only the active GM persists
+     * token document changes — prevents duplicate updates and player permission errors.
+     */
+    _isWriter() {
+        return !!game.users?.activeGM?.isSelf;
+    }
+
     /** Register built-in property handlers */
     _registerDefaultPropertyHandlers() {
         // Opacity handler
@@ -133,12 +141,12 @@ export class WodTokenManager {
         this.registerPropertyHandler('tint', {
             apply: async (token, value, transition) => {
                 if (value && token.document) {
-                    await token.document.update({ 'texture.tint': value }, { animate: false });
+                    if (this._isWriter()) await token.document.update({ 'texture.tint': value }, { animate: false });
                 }
             },
             reset: async (token, defaultValue, transition) => {
                 if (token.document) {
-                    await token.document.update({ 'texture.tint': defaultValue || '#ffffff' }, { animate: false });
+                    if (this._isWriter()) await token.document.update({ 'texture.tint': defaultValue || '#ffffff' }, { animate: false });
                 }
             }
         });
@@ -147,7 +155,7 @@ export class WodTokenManager {
         this.registerPropertyHandler('scale', {
             apply: async (token, value, transition) => {
                 if (token.document && typeof value === 'number') {
-                    await token.document.update({
+                    if (this._isWriter()) await token.document.update({
                         'texture.scaleX': value,
                         'texture.scaleY': value
                     }, { animate: false });
@@ -156,7 +164,7 @@ export class WodTokenManager {
             reset: async (token, defaultValue, transition) => {
                 const val = defaultValue ?? 1.0;
                 if (token.document) {
-                    await token.document.update({
+                    if (this._isWriter()) await token.document.update({
                         'texture.scaleX': val,
                         'texture.scaleY': val
                     }, { animate: false });
@@ -606,12 +614,15 @@ export class WodTokenManager {
             this._pendingTransitions.delete(transKey);
         }
 
-        // Persist final value to the document immediately (no visual change yet)
-        try {
-            await token.document.update({ [docProperty]: targetValue }, { animate: false });
-        } catch (err) {
-            console.error(`WoD TokenManager | Failed to update document ${docProperty}:`, err);
-            return;
+        // Persist final value to the document immediately (no visual change yet).
+        // Only one client (the active GM) writes; every client still animates locally.
+        if (this._isWriter()) {
+            try {
+                await token.document.update({ [docProperty]: targetValue }, { animate: false });
+            } catch (err) {
+                console.error(`WoD TokenManager | Failed to update document ${docProperty}:`, err);
+                return;
+            }
         }
 
         // Smooth PIXI-level animation

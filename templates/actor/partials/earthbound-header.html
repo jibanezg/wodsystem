@@ -17,5 +17,14 @@
             <label>{{i18n 'WODSYSTEM.CharacterSheet.Header.Demeanor'}}</label>
             <input type="text" name="system.demeanor" value="{{actor.system.demeanor}}" />
         </div>
+        <div class="identity-field">
+            <label title="{{i18n 'WODSYSTEM.CharacterSheet.Header.ReliquaryHint'}}">{{i18n 'WODSYSTEM.CharacterSheet.Header.Reliquary'}}</label>
+            <select name="system.reliquary" title="{{i18n 'WODSYSTEM.CharacterSheet.Header.ReliquaryHint'}}">
+                <option value="" {{#unless actor.system.reliquary}}selected{{/unless}}>—</option>
+                <option value="improvised" {{#if (eq actor.system.reliquary "improvised")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Header.ReliquaryImprovised'}}</option>
+                <option value="perfect" {{#if (eq actor.system.reliquary "perfect")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Header.ReliquaryPerfect'}}</option>
+                <option value="location" {{#if (eq actor.system.reliquary "location")}}selected{{/if}}>{{i18n 'WODSYSTEM.CharacterSheet.Header.ReliquaryLocation'}}</option>
+            </select>
+        </div>
     </div>
 </section>

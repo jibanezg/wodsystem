@@ -45,6 +45,7 @@ export class WodCombatSettingsDialog {
       label: "Recovery",
       settings: [
         { key: "patchEmUpEnabled", type: "checkbox" },
+        { key: "sheetRollWoundPenalties", type: "checkbox" },
       ],
     },
     {

@@ -1,0 +1,8 @@
+/* Demon theme — locked colour: #FF8C00
+ * Secondary matches the legacy `--wod-primary-light` so the bridge in
+ * `styles/themes/demon.css` produces identical visuals. */
+[data-theme="demon"] {
+  --wod-color-creature-primary:   #FF8C00;
+  --wod-color-creature-secondary: #FFD700;
+  --wod-color-creature-ornament:  none;
+}

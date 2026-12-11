@@ -1,5 +1,6 @@
 import { CombatSnapshot } from "../combat-snapshot.js";
 import { DamageApplicator } from "./damage-applicator.js";
+import { SoakCalculator } from "./soak-calculator.js";
 import { WOD_HOOKS, WodHooks } from "../../hooks/wod-hooks.js";
 
 /**
@@ -64,7 +65,7 @@ export class SpiritCombatResolver {
     attackPool = Math.max(1, attackPool);
 
     // Step 5: Roll attack
-    const attackRoll = await WodDicePool.roll({ rollType: "attack", actor: attacker, pool: attackPool, difficulty: attackDiff });
+    const attackRoll = await WodDicePool.roll({ rollType: "attack", actor: attacker, pool: attackPool, difficulty: attackDiff, effectsApplied: !!game.wod?.effects });
     if (attackRoll.botch) {
       return SpiritCombatResolver.#botchResult(attackRoll);
     }
@@ -104,7 +105,24 @@ export class SpiritCombatResolver {
     // Step 8: Soak
     let soakRoll = null;
     let soakSuccesses = 0;
-    if (pair.target.capabilities.soaksWithWillpower) {
+    // An Earthbound's reliquary takes the hit (same rules as CombatResolver): location — no
+    // harm unless mass damage; perfect — permanent Willpower off the damage; improvised — roll.
+    let reliquary = null;
+    if (pair.target.capabilities.reliquarySoak && !pair.target.capabilities.soaksWithWillpower) {
+      reliquary = SoakCalculator.build(pair.target, damageType, context);
+    }
+    if (reliquary) {
+      if (reliquary.immune) {
+        soakSuccesses = Infinity;
+      } else if (reliquary.autoSoak !== undefined) {
+        soakSuccesses = reliquary.autoSoak;
+      } else if (reliquary.static != null) {
+        soakSuccesses = reliquary.static; // Swift mode: static soak
+      } else if (reliquary.canSoak && reliquary.pool > 0) {
+        soakRoll = await WodDicePool.roll({ rollType: "soak", actor: target, pool: reliquary.pool, difficulty: reliquary.difficulty });
+        soakSuccesses = soakRoll.successes;
+      }
+    } else if (pair.target.capabilities.soaksWithWillpower) {
       // Spirit: Willpower, diff 6
       const soakPool = SpiritCombatResolver.#getWillpower(pair.target);
       soakRoll = await WodDicePool.roll({ rollType: "soak", actor: target, pool: soakPool, difficulty: 6 });
@@ -150,6 +168,8 @@ export class SpiritCombatResolver {
       defenseRoll,
       damageRoll,
       soakRoll,
+      soakNote: (reliquary?.immune || reliquary?.autoSoak !== undefined) ? reliquary.source?.[0] ?? null : null,
+      targetImmune: reliquary?.immune === true,
       netDamage,
       damageType,
       essenceUpdate,

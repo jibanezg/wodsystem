@@ -238,3 +238,17 @@ describe('CombatResolver', () => {
     });
   });
 });
+
+describe('CombatResolver — declared values are authoritative (audit 2026-11)', () => {
+  it('keeps caller pool/difficulty instead of the handler defaults (maneuvers, split pools, Aim)', async () => {
+    global.WodDicePool.roll.mockClear();
+    const handler = {
+      buildAttackContext: (snap, ctx) => ({ ...ctx, pool: 5, difficulty: 6, damageType: "B" }),
+      buildDefenseContext: () => null,
+    };
+    await CombatResolver.resolve(makeActor("a1"), makeActor("a2"), handler, { pool: 9, difficulty: 7, damageType: "L", weaponRating: 1 });
+    const attackCall = global.WodDicePool.roll.mock.calls[0][0];
+    expect(attackCall.pool).toBe(9);
+    expect(attackCall.difficulty).toBe(7);
+  });
+});

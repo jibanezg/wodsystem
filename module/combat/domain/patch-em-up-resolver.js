@@ -33,7 +33,7 @@ export class PatchEmUpResolver {
 
     // Check if patient is at Crippled (index 5) or Incapacitated (index 6)
     const crippled = health.levels[5]?.marked;
-    const incapacitated = health.levels[6]?.marked;
+    const incapacitated = health.levels[health.levels.length - 1]?.marked;
     if (crippled || incapacitated) {
       return { eligible: false, reason: "Patient is Crippled or Incapacitated" };
     }

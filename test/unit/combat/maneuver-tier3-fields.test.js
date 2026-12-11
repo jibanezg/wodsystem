@@ -46,9 +46,12 @@ describe('ManeuverDef Tier 3 Fields — compute() returns all fields', () => {
       expect(config.damageTypeChoice).toEqual(["B", "L"]);
     });
 
-    it('bite has ["B", "L"]', () => {
+    it('bite has no B/L choice — natural weapons are lethal (aggravated at double cost)', () => {
       const config = registry.compute("bite", makeSnapshot({ capabilities: { hasNaturalWeapons: true } }));
-      expect(config.damageTypeChoice).toEqual(["B", "L"]);
+      expect(config.damageTypeChoice).toBeNull();
+      expect(config.damageType).toBe("L");
+      const agg = registry.compute("bite", makeSnapshot({ capabilities: { hasNaturalWeapons: true, naturalWeaponDamageType: "A" } }));
+      expect(agg.damageType).toBe("A");
     });
   });
 

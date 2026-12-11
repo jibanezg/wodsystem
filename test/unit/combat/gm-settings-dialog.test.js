@@ -14,9 +14,9 @@ describe('WodCombatSettingsDialog', () => {
       expect(WodCombatSettingsDialog.SECTIONS).toHaveLength(7);
     });
 
-    it('covers all 19 setting keys', () => {
+    it('covers all 20 setting keys (incl. sheetRollWoundPenalties)', () => {
       const keys = WodCombatSettingsDialog.getAllSettingKeys();
-      expect(keys).toHaveLength(19);
+      expect(keys).toHaveLength(20);
     });
 
     it('section labels are correct', () => {

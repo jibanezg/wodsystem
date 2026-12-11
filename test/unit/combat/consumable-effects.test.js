@@ -46,7 +46,7 @@ describe('Consumable Status Effects — JSON Definitions', () => {
   });
 
   it('total effects count updated', () => {
-    expect(statusEffectsData.effects.length).toBe(30);
+    expect(statusEffectsData.effects.length).toBe(31);
   });
 });
 

@@ -5,19 +5,25 @@
         <div class="secondary-ability-category">
             <h4>{{i18n 'WODSYSTEM.CharacterSheet.Sections.SecondaryTalents'}}</h4>
             <div class="secondary-ability-list">
-                {{#each actor.system.secondaryAbilities.talents as |ability abilityIndex|}}
+                {{#each secondaryRows.talents}}
                 <div class="secondary-ability">
-                    <input type="text" value="{{ability.name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.SecondaryAbilities.AbilityName'}}" 
-                           class="ability-name-input {{#if ability.name}}trait-label{{/if}}"
-                           data-secondary-category="talents" data-index="{{abilityIndex}}"
-                           {{#if ability.name}}data-trait="{{ability.name}}" data-value="{{ability.value}}" data-category="talents" readonly{{/if}}/>
-                    <div class="dot-container" data-secondary-ability="talents" data-secondary-index="{{abilityIndex}}">
+                    <input type="text" value="{{name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.SecondaryAbilities.AbilityName'}}"
+                           class="ability-name-input {{#if name}}trait-label{{/if}}{{#if warning}} specialty-required missing{{/if}}"
+                           data-secondary-category="talents" data-index="{{idx}}"
+                           {{#if name}}data-trait="{{name}}" data-value="{{value}}" data-category="talents" readonly{{/if}}
+                           {{#if warning}}title="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyRequired.Tooltip'}}"{{else if tooltip}}title="{{tooltip}}"{{/if}}/>
+                    <div class="dot-container" data-secondary-ability="talents" data-secondary-index="{{idx}}">
+                        {{#if showButton}}
+                        <button type="button" class="specialty-button" data-specialty-type="secondary" data-secondary-category="talents" data-secondary-index="{{idx}}" data-trait="{{name}}" aria-label="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyPopover.OpenAriaLabel' trait=name}}">
+                            <i class="fas fa-bookmark"></i>
+                        </button>
+                        {{/if}}
                         {{#times 5}}
-                        <div class="dot {{#if (lt @index ../ability.value)}}filled{{/if}}" data-index="{{@index}}"></div>
+                        <div class="dot {{#if (lt @index ../value)}}filled{{/if}}" data-index="{{@index}}"></div>
                         {{/times}}
-                        <input type="hidden" class="dot-input" value="{{ability.value}}"/>
+                        <input type="hidden" class="dot-input" value="{{value}}"/>
                     </div>
-                    <a class="delete-secondary-ability" data-category="talents" data-index="{{abilityIndex}}">
+                    <a class="delete-secondary-ability" data-category="talents" data-index="{{idx}}">
                         <i class="fas fa-trash"></i>
                     </a>
                 </div>
@@ -30,19 +36,25 @@
         <div class="secondary-ability-category">
             <h4>{{i18n 'WODSYSTEM.CharacterSheet.Sections.SecondarySkills'}}</h4>
             <div class="secondary-ability-list">
-                {{#each actor.system.secondaryAbilities.skills as |ability abilityIndex|}}
+                {{#each secondaryRows.skills}}
                 <div class="secondary-ability">
-                    <input type="text" value="{{ability.name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.SecondaryAbilities.AbilityName'}}" 
-                           class="ability-name-input {{#if ability.name}}trait-label{{/if}}"
-                           data-secondary-category="skills" data-index="{{abilityIndex}}"
-                           {{#if ability.name}}data-trait="{{ability.name}}" data-value="{{ability.value}}" data-category="skills" readonly{{/if}}/>
-                    <div class="dot-container" data-secondary-ability="skills" data-secondary-index="{{abilityIndex}}">
+                    <input type="text" value="{{name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.SecondaryAbilities.AbilityName'}}"
+                           class="ability-name-input {{#if name}}trait-label{{/if}}{{#if warning}} specialty-required missing{{/if}}"
+                           data-secondary-category="skills" data-index="{{idx}}"
+                           {{#if name}}data-trait="{{name}}" data-value="{{value}}" data-category="skills" readonly{{/if}}
+                           {{#if warning}}title="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyRequired.Tooltip'}}"{{else if tooltip}}title="{{tooltip}}"{{/if}}/>
+                    <div class="dot-container" data-secondary-ability="skills" data-secondary-index="{{idx}}">
+                        {{#if showButton}}
+                        <button type="button" class="specialty-button" data-specialty-type="secondary" data-secondary-category="skills" data-secondary-index="{{idx}}" data-trait="{{name}}" aria-label="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyPopover.OpenAriaLabel' trait=name}}">
+                            <i class="fas fa-bookmark"></i>
+                        </button>
+                        {{/if}}
                         {{#times 5}}
-                        <div class="dot {{#if (lt @index ../ability.value)}}filled{{/if}}" data-index="{{@index}}"></div>
+                        <div class="dot {{#if (lt @index ../value)}}filled{{/if}}" data-index="{{@index}}"></div>
                         {{/times}}
-                        <input type="hidden" class="dot-input" value="{{ability.value}}"/>
+                        <input type="hidden" class="dot-input" value="{{value}}"/>
                     </div>
-                    <a class="delete-secondary-ability" data-category="skills" data-index="{{abilityIndex}}">
+                    <a class="delete-secondary-ability" data-category="skills" data-index="{{idx}}">
                         <i class="fas fa-trash"></i>
                     </a>
                 </div>
@@ -55,19 +67,25 @@
         <div class="secondary-ability-category">
             <h4>{{i18n 'WODSYSTEM.CharacterSheet.Sections.SecondaryKnowledges'}}</h4>
             <div class="secondary-ability-list">
-                {{#each actor.system.secondaryAbilities.knowledges as |ability abilityIndex|}}
+                {{#each secondaryRows.knowledges}}
                 <div class="secondary-ability">
-                    <input type="text" value="{{ability.name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.SecondaryAbilities.AbilityName'}}" 
-                           class="ability-name-input {{#if ability.name}}trait-label{{/if}}"
-                           data-secondary-category="knowledges" data-index="{{abilityIndex}}"
-                           {{#if ability.name}}data-trait="{{ability.name}}" data-value="{{ability.value}}" data-category="knowledges" readonly{{/if}}/>
-                    <div class="dot-container" data-secondary-ability="knowledges" data-secondary-index="{{abilityIndex}}">
+                    <input type="text" value="{{name}}" placeholder="{{i18n 'WODSYSTEM.CharacterSheet.SecondaryAbilities.AbilityName'}}"
+                           class="ability-name-input {{#if name}}trait-label{{/if}}{{#if warning}} specialty-required missing{{/if}}"
+                           data-secondary-category="knowledges" data-index="{{idx}}"
+                           {{#if name}}data-trait="{{name}}" data-value="{{value}}" data-category="knowledges" readonly{{/if}}
+                           {{#if warning}}title="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyRequired.Tooltip'}}"{{else if tooltip}}title="{{tooltip}}"{{/if}}/>
+                    <div class="dot-container" data-secondary-ability="knowledges" data-secondary-index="{{idx}}">
+                        {{#if showButton}}
+                        <button type="button" class="specialty-button" data-specialty-type="secondary" data-secondary-category="knowledges" data-secondary-index="{{idx}}" data-trait="{{name}}" aria-label="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyPopover.OpenAriaLabel' trait=name}}">
+                            <i class="fas fa-bookmark"></i>
+                        </button>
+                        {{/if}}
                         {{#times 5}}
-                        <div class="dot {{#if (lt @index ../ability.value)}}filled{{/if}}" data-index="{{@index}}"></div>
+                        <div class="dot {{#if (lt @index ../value)}}filled{{/if}}" data-index="{{@index}}"></div>
                         {{/times}}
-                        <input type="hidden" class="dot-input" value="{{ability.value}}"/>
+                        <input type="hidden" class="dot-input" value="{{value}}"/>
                     </div>
-                    <a class="delete-secondary-ability" data-category="knowledges" data-index="{{abilityIndex}}">
+                    <a class="delete-secondary-ability" data-category="knowledges" data-index="{{idx}}">
                         <i class="fas fa-trash"></i>
                     </a>
                 </div>
@@ -77,4 +95,3 @@
         </div>
     </div>
 </div>
-

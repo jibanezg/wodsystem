@@ -1,4 +1,5 @@
 import { IEffectProvider } from "./i-effect-provider.js";
+import { woundsIgnoredThisRound } from "../combat/domain/willpower-wounds.js";
 
 /**
  * WoundPenaltyProvider — Reads wound penalty from actor health track
@@ -12,6 +13,8 @@ import { IEffectProvider } from "./i-effect-provider.js";
  */
 export class WoundPenaltyProvider extends IEffectProvider {
   getModifiers(snapshot, rollContext) {
+    // Willpower spent to ignore wound penalties this round (M20)
+    if (snapshot?.woundsIgnored === true || woundsIgnoredThisRound(snapshot)) return [];
     const penalty = WoundPenaltyProvider.#calculatePenalty(snapshot);
     if (penalty === 0) return [];
     return [{

@@ -1,0 +1,608 @@
+/* Equipment Effects Dialog Styles */
+/* Consistent with system look and feel - matches effect-manager and equipment tabs */
+
+/* Dialog Window Background - Ensure white background */
+.window-app.equipment-effects-dialog,
+.window-app#wod-equipment-effects {
+    background: white !important;
+}
+
+/* Base form styles */
+form.wod-equipment-effects-dialog {
+    padding: 15px;
+    background: transparent !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 100% !important;
+}
+
+form.wod-equipment-effects-dialog .dialog-content {
+    padding: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+/* Header Section - Match effect-manager style */
+form.wod-equipment-effects-dialog .effect-header-section {
+    margin-bottom: 15px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid var(--wod-primary, #2D5016);
+}
+
+form.wod-equipment-effects-dialog .effect-header-section h3 {
+    margin: 0;
+    padding: 8px 12px;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    text-align: center;
+    border-radius: 3px;
+    font-size: 14px;
+    font-weight: bold;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+form.wod-equipment-effects-dialog .effect-header-section h3 i {
+    font-size: 14px;
+}
+
+/* Tab Navigation Container - Match equipment type tabs */
+form.wod-equipment-effects-dialog .effect-tabs-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 15px;
+    padding: 6px;
+    background: linear-gradient(135deg, var(--wod-primary, #2D5016) 0%, var(--wod-primary-dark, #1a3009) 100%);
+    border-radius: 4px;
+}
+
+form.wod-equipment-effects-dialog .effect-tabs {
+    display: flex;
+    gap: 4px;
+}
+
+/* Tab Buttons - Match equipment type tab styling */
+form.wod-equipment-effects-dialog .effect-tab {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: none;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 0.7em;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+form.wod-equipment-effects-dialog .effect-tab i {
+    font-size: 0.9em;
+}
+
+form.wod-equipment-effects-dialog .effect-tab:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+form.wod-equipment-effects-dialog .effect-tab.active {
+    background: white;
+    color: var(--wod-primary, #2D5016);
+}
+
+/* Effect Section Container */
+form.wod-equipment-effects-dialog .effect-section {
+    padding: 12px;
+    border: 1px solid var(--wod-border-light, #e0e0e0);
+    border-radius: 4px;
+    background: var(--wod-bg-secondary, #F8F9FA);
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+}
+
+/* Form Groups - Match effect-manager style */
+form.wod-equipment-effects-dialog .form-group {
+    margin-bottom: 12px;
+}
+
+form.wod-equipment-effects-dialog .form-group:last-child {
+    margin-bottom: 0;
+}
+
+form.wod-equipment-effects-dialog .form-group label {
+    display: block;
+    font-weight: bold;
+    font-size: 11px;
+    color: var(--wod-primary, #2D5016);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    letter-spacing: 0.5px;
+}
+
+form.wod-equipment-effects-dialog .form-group small.form-hint {
+    display: block;
+    font-size: 10px;
+    color: #666;
+    font-style: italic;
+    margin-top: 2px;
+    font-weight: normal;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* Checkbox Groups - Match effect-manager style */
+form.wod-equipment-effects-dialog .checkbox-group {
+    margin-bottom: 12px;
+    padding: 8px;
+    background: var(--wod-bg-light, #ffffff);
+    border: 1px solid var(--wod-border-light, #e0e0e0);
+    border-radius: 3px;
+}
+
+form.wod-equipment-effects-dialog .checkbox-group label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-weight: normal;
+    text-transform: none;
+    margin: 0;
+    color: var(--wod-text-main, #000000);
+}
+
+form.wod-equipment-effects-dialog .checkbox-group input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* Inputs - Match effect-manager style */
+form.wod-equipment-effects-dialog .form-group input[type="text"],
+form.wod-equipment-effects-dialog .form-group input[type="number"],
+form.wod-equipment-effects-dialog .form-group select {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--wod-border-light, #e0e0e0);
+    border-radius: 3px;
+    font-family: inherit;
+    font-size: 12px;
+    background: var(--wod-bg-input, #fafafa);
+    color: var(--wod-text-main, #000000);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: all 0.2s;
+}
+
+form.wod-equipment-effects-dialog .form-group input[type="text"]:focus,
+form.wod-equipment-effects-dialog .form-group input[type="number"]:focus,
+form.wod-equipment-effects-dialog .form-group select:focus {
+    border-color: var(--wod-primary, #2D5016);
+    background: var(--wod-bg-light, #ffffff);
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(45, 80, 22, 0.1);
+}
+
+/* Intensity Control Group */
+form.wod-equipment-effects-dialog .intensity-control-group {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+form.wod-equipment-effects-dialog .light-intensity-slider {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--wod-border-light, #e0e0e0);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--wod-primary, #2D5016);
+    cursor: pointer;
+    border: 2px solid white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s;
+}
+
+form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb:hover {
+    background: var(--wod-primary-light, #4A7C0F);
+    transform: scale(1.1);
+}
+
+form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--wod-primary, #2D5016);
+    cursor: pointer;
+    border: 2px solid white;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    transition: all 0.2s;
+}
+
+form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb:hover {
+    background: var(--wod-primary-light, #4A7C0F);
+    transform: scale(1.1);
+}
+
+form.wod-equipment-effects-dialog .intensity-value-display {
+    min-width: 30px;
+    text-align: center;
+    font-weight: bold;
+    font-size: 14px;
+    color: var(--wod-primary, #2D5016);
+    padding: 4px 8px;
+    background: var(--wod-bg-light, #ffffff);
+    border: 1px solid var(--wod-border-light, #e0e0e0);
+    border-radius: 3px;
+}
+
+/* Technocrat theme intensity slider */
+.window-app.technocrat form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb,
+form.wod-equipment-effects-dialog.technocrat .light-intensity-slider::-webkit-slider-thumb {
+    background: var(--wod-primary, #4682B4);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb:hover,
+form.wod-equipment-effects-dialog.technocrat .light-intensity-slider::-webkit-slider-thumb:hover {
+    background: var(--wod-primary-light, #6CA6CD);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb,
+form.wod-equipment-effects-dialog.technocrat .light-intensity-slider::-moz-range-thumb {
+    background: var(--wod-primary, #4682B4);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb:hover,
+form.wod-equipment-effects-dialog.technocrat .light-intensity-slider::-moz-range-thumb:hover {
+    background: var(--wod-primary-light, #6CA6CD);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .intensity-value-display,
+form.wod-equipment-effects-dialog.technocrat .intensity-value-display {
+    color: var(--wod-primary, #4682B4);
+}
+
+/* Color Picker Group */
+form.wod-equipment-effects-dialog .color-picker-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+form.wod-equipment-effects-dialog .form-group input[type="color"] {
+    width: 60px;
+    height: 40px;
+    border: 1px solid var(--wod-border-light, #e0e0e0);
+    border-radius: 3px;
+    cursor: pointer;
+    padding: 2px;
+    background: var(--wod-bg-light, #ffffff);
+}
+
+form.wod-equipment-effects-dialog .color-value-display {
+    flex: 1;
+    background: #f5f5f5;
+    cursor: default;
+}
+
+/* File Picker Group */
+form.wod-equipment-effects-dialog .file-picker-group {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+}
+
+form.wod-equipment-effects-dialog .file-picker-group input {
+    flex: 1;
+}
+
+form.wod-equipment-effects-dialog .file-picker-group button {
+    padding: 5px 12px;
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: bold;
+    text-transform: uppercase;
+    white-space: nowrap;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+form.wod-equipment-effects-dialog .file-picker-group button:hover {
+    background: var(--wod-primary-light, #4A7C0F);
+    border-color: var(--wod-primary-light, #4A7C0F);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+form.wod-equipment-effects-dialog .file-picker-group button i {
+    font-size: 10px;
+}
+
+/* Dialog Buttons - Match effect-manager style */
+form.wod-equipment-effects-dialog .dialog-buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 15px 0 0 0;
+    margin-top: 20px;
+    border-top: 2px solid var(--wod-primary, #2D5016);
+}
+
+form.wod-equipment-effects-dialog .dialog-buttons button {
+    padding: 6px 16px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+form.wod-equipment-effects-dialog .dialog-buttons .save-effect {
+    background: var(--wod-primary, #2D5016);
+    color: white;
+    border: 1px solid var(--wod-primary, #2D5016);
+}
+
+form.wod-equipment-effects-dialog .dialog-buttons .save-effect:hover {
+    background: var(--wod-primary-light, #4A7C0F);
+    border-color: var(--wod-primary-light, #4A7C0F);
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+form.wod-equipment-effects-dialog .dialog-buttons .cancel-effect {
+    background: #ccc;
+    color: #333;
+    border: 1px solid #ccc;
+}
+
+form.wod-equipment-effects-dialog .dialog-buttons .cancel-effect:hover {
+    background: #bbb;
+    border-color: #bbb;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+form.wod-equipment-effects-dialog .dialog-buttons button i {
+    font-size: 11px;
+}
+
+/* Technocrat Theme Overrides */
+.window-app.technocrat form.wod-equipment-effects-dialog .effect-header-section,
+form.wod-equipment-effects-dialog.technocrat .effect-header-section {
+    border-bottom-color: var(--wod-primary, #4682B4);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .effect-header-section h3,
+form.wod-equipment-effects-dialog.technocrat .effect-header-section h3 {
+    background: var(--wod-primary, #4682B4);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .effect-tabs-container,
+form.wod-equipment-effects-dialog.technocrat .effect-tabs-container {
+    background: linear-gradient(135deg, var(--wod-primary, #4682B4) 0%, var(--wod-primary-dark, #2F4F6F) 100%);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .effect-tab.active,
+form.wod-equipment-effects-dialog.technocrat .effect-tab.active {
+    color: var(--wod-primary, #4682B4);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .form-group label,
+form.wod-equipment-effects-dialog.technocrat .form-group label {
+    color: var(--wod-primary, #4682B4);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .effect-section,
+form.wod-equipment-effects-dialog.technocrat .effect-section {
+    background: var(--wod-bg-secondary, #E8EEF2);
+    border-color: var(--wod-border-light, #B0BEC5);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .file-picker-group button,
+.window-app.technocrat form.wod-equipment-effects-dialog .dialog-buttons .save-effect,
+form.wod-equipment-effects-dialog.technocrat .file-picker-group button,
+form.wod-equipment-effects-dialog.technocrat .dialog-buttons .save-effect {
+    background: var(--wod-primary, #4682B4);
+    border-color: var(--wod-primary, #4682B4);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .file-picker-group button:hover,
+.window-app.technocrat form.wod-equipment-effects-dialog .dialog-buttons .save-effect:hover,
+form.wod-equipment-effects-dialog.technocrat .file-picker-group button:hover,
+form.wod-equipment-effects-dialog.technocrat .dialog-buttons .save-effect:hover {
+    background: var(--wod-primary-light, #6CA6CD);
+    border-color: var(--wod-primary-light, #6CA6CD);
+}
+
+.window-app.technocrat form.wod-equipment-effects-dialog .dialog-buttons,
+form.wod-equipment-effects-dialog.technocrat .dialog-buttons {
+    border-top-color: var(--wod-primary, #4682B4);
+}
+
+/* Mage Theme Overrides - Support both .mage (capitalized) and .mage (lowercase) */
+.window-app.mage form.wod-equipment-effects-dialog .effect-header-section,
+.window-app.mage form.wod-equipment-effects-dialog .effect-header-section,
+form.wod-equipment-effects-dialog.mage .effect-header-section,
+form.wod-equipment-effects-dialog.mage .effect-header-section {
+    border-bottom-color: var(--wod-primary, #7B2CBF);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .effect-header-section h3,
+.window-app.mage form.wod-equipment-effects-dialog .effect-header-section h3,
+form.wod-equipment-effects-dialog.mage .effect-header-section h3,
+form.wod-equipment-effects-dialog.mage .effect-header-section h3 {
+    background: var(--wod-primary, #7B2CBF);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .effect-tabs-container,
+.window-app.mage form.wod-equipment-effects-dialog .effect-tabs-container,
+form.wod-equipment-effects-dialog.mage .effect-tabs-container,
+form.wod-equipment-effects-dialog.mage .effect-tabs-container {
+    background: linear-gradient(135deg, var(--wod-primary, #7B2CBF) 0%, var(--wod-primary-dark, #5A189A) 100%);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .effect-tab.active,
+.window-app.mage form.wod-equipment-effects-dialog .effect-tab.active,
+form.wod-equipment-effects-dialog.mage .effect-tab.active,
+form.wod-equipment-effects-dialog.mage .effect-tab.active {
+    color: var(--wod-primary, #7B2CBF);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .form-group label,
+.window-app.mage form.wod-equipment-effects-dialog .form-group label,
+form.wod-equipment-effects-dialog.mage .form-group label,
+form.wod-equipment-effects-dialog.mage .form-group label {
+    color: var(--wod-primary, #7B2CBF);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .effect-section,
+.window-app.mage form.wod-equipment-effects-dialog .effect-section,
+form.wod-equipment-effects-dialog.mage .effect-section,
+form.wod-equipment-effects-dialog.mage .effect-section {
+    background: var(--wod-bg-secondary, #F3E5F5);
+    border-color: var(--wod-border-light, #CE93D8);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .file-picker-group button,
+.window-app.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect,
+.window-app.mage form.wod-equipment-effects-dialog .file-picker-group button,
+.window-app.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect,
+form.wod-equipment-effects-dialog.mage .file-picker-group button,
+form.wod-equipment-effects-dialog.mage .dialog-buttons .save-effect,
+form.wod-equipment-effects-dialog.mage .file-picker-group button,
+form.wod-equipment-effects-dialog.mage .dialog-buttons .save-effect,
+.app.dialog.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect,
+.app.dialog.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect,
+.window-app.mage.equipment-effects-dialog .dialog-buttons .save-effect,
+.window-app.mage.equipment-effects-dialog .dialog-buttons .save-effect,
+.app.dialog.mage.equipment-effects-dialog .dialog-buttons .save-effect,
+.app.dialog.mage.equipment-effects-dialog .dialog-buttons .save-effect {
+    background: var(--wod-primary, #7B2CBF) !important;
+    border-color: var(--wod-primary, #7B2CBF) !important;
+    color: white !important;
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .file-picker-group button:hover,
+.window-app.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect:hover,
+.window-app.mage form.wod-equipment-effects-dialog .file-picker-group button:hover,
+.window-app.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect:hover,
+form.wod-equipment-effects-dialog.mage .file-picker-group button:hover,
+form.wod-equipment-effects-dialog.mage .dialog-buttons .save-effect:hover,
+form.wod-equipment-effects-dialog.mage .file-picker-group button:hover,
+form.wod-equipment-effects-dialog.mage .dialog-buttons .save-effect:hover,
+.app.dialog.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect:hover,
+.app.dialog.mage form.wod-equipment-effects-dialog .dialog-buttons .save-effect:hover,
+.window-app.mage.equipment-effects-dialog .dialog-buttons .save-effect:hover,
+.window-app.mage.equipment-effects-dialog .dialog-buttons .save-effect:hover,
+.app.dialog.mage.equipment-effects-dialog .dialog-buttons .save-effect:hover,
+.app.dialog.mage.equipment-effects-dialog .dialog-buttons .save-effect:hover {
+    background: var(--wod-primary-light, #9D4EDD) !important;
+    border-color: var(--wod-primary-light, #9D4EDD) !important;
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .dialog-buttons,
+.window-app.mage form.wod-equipment-effects-dialog .dialog-buttons,
+form.wod-equipment-effects-dialog.mage .dialog-buttons,
+form.wod-equipment-effects-dialog.mage .dialog-buttons {
+    border-top-color: var(--wod-primary, #7B2CBF);
+}
+
+/* Override dialog window header for Mage - must override foundry-dialog-override.css */
+.window-app.mage.equipment-effects-dialog .window-header,
+.window-app.mage#wod-equipment-effects .window-header,
+.app.dialog.mage.equipment-effects-dialog .window-header,
+.app.dialog.mage#wod-equipment-effects .window-header,
+.window-app.mage.equipment-effects-dialog .window-header,
+.window-app.mage#wod-equipment-effects .window-header,
+.app.dialog.mage.equipment-effects-dialog .window-header,
+.app.dialog.mage#wod-equipment-effects .window-header {
+    background: linear-gradient(135deg, var(--wod-primary, #7B2CBF) 0%, var(--wod-primary-dark, #5A189A) 100%) !important;
+}
+
+.window-app.mage.equipment-effects-dialog .window-title,
+.window-app.mage#wod-equipment-effects .window-title,
+.app.dialog.mage.equipment-effects-dialog .window-title,
+.app.dialog.mage#wod-equipment-effects .window-title,
+.window-app.mage.equipment-effects-dialog .window-title,
+.window-app.mage#wod-equipment-effects .window-title,
+.app.dialog.mage.equipment-effects-dialog .window-title,
+.app.dialog.mage#wod-equipment-effects .window-title {
+    color: white !important;
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb,
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-webkit-slider-thumb,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-webkit-slider-thumb {
+    background: var(--wod-primary, #7B2CBF);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb:hover,
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-webkit-slider-thumb:hover,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-webkit-slider-thumb:hover,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-webkit-slider-thumb:hover {
+    background: var(--wod-primary-light, #9D4EDD);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb,
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-moz-range-thumb,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-moz-range-thumb {
+    background: var(--wod-primary, #7B2CBF);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb:hover,
+.window-app.mage form.wod-equipment-effects-dialog .light-intensity-slider::-moz-range-thumb:hover,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-moz-range-thumb:hover,
+form.wod-equipment-effects-dialog.mage .light-intensity-slider::-moz-range-thumb:hover {
+    background: var(--wod-primary-light, #9D4EDD);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .intensity-value-display,
+.window-app.mage form.wod-equipment-effects-dialog .intensity-value-display,
+form.wod-equipment-effects-dialog.mage .intensity-value-display,
+form.wod-equipment-effects-dialog.mage .intensity-value-display {
+    color: var(--wod-primary, #7B2CBF);
+}
+
+.window-app.mage form.wod-equipment-effects-dialog .form-group input[type="text"]:focus,
+.window-app.mage form.wod-equipment-effects-dialog .form-group input[type="number"]:focus,
+.window-app.mage form.wod-equipment-effects-dialog .form-group select:focus,
+.window-app.mage form.wod-equipment-effects-dialog .form-group input[type="text"]:focus,
+.window-app.mage form.wod-equipment-effects-dialog .form-group input[type="number"]:focus,
+.window-app.mage form.wod-equipment-effects-dialog .form-group select:focus,
+form.wod-equipment-effects-dialog.mage .form-group input[type="text"]:focus,
+form.wod-equipment-effects-dialog.mage .form-group input[type="number"]:focus,
+form.wod-equipment-effects-dialog.mage .form-group select:focus,
+form.wod-equipment-effects-dialog.mage .form-group input[type="text"]:focus,
+form.wod-equipment-effects-dialog.mage .form-group input[type="number"]:focus,
+form.wod-equipment-effects-dialog.mage .form-group select:focus {
+    border-color: var(--wod-primary, #7B2CBF);
+    box-shadow: 0 0 0 2px rgba(123, 44, 191, 0.2);
+}

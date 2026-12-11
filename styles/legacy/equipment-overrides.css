@@ -1,0 +1,363 @@
+/* CONSISTENT TAB STYLING - Visual boundary for all tabs */
+.wod.sheet.actor .tab {
+  background: #F5F7FA !important;
+  border: 1px solid #E1E8ED !important;
+  border-radius: 4px !important;
+  margin: 4px !important;
+  overflow-x: hidden !important;
+}
+
+/* EQUIPMENT TAB - COMPACT LIST REDESIGN */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-tab {
+  padding: 8px 16px 8px 8px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  overflow-x: hidden !important;
+  /* Visual styling inherited from .tab above */
+  background: transparent !important; /* Override to prevent double background */
+  border: none !important; /* Override to prevent double border */
+  margin: 0 !important; /* Override to prevent double margin */
+}
+
+/* Compact Header with Tabs */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-header-compact {
+  display: flex !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+  padding: 6px !important;
+  background: linear-gradient(135deg, #4682B4 0%, #2F4F6F 100%) !important;
+  border-radius: 4px !important;
+}
+
+/* Type Tabs */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-type-tabs {
+  display: flex !important;
+  gap: 4px !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-type-tab {
+  background: rgba(255, 255, 255, 0.2) !important;
+  color: white !important;
+  border: none !important;
+  padding: 4px 8px !important;
+  border-radius: 3px !important;
+  font-size: 0.7em !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-type-tab i {
+  font-size: 0.9em !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-type-tab:hover {
+  background: rgba(255, 255, 255, 0.3) !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-type-tab.active {
+  background: white !important;
+  color: #4682B4 !important;
+}
+
+
+/* Equipment List */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  flex: 1 !important;
+}
+
+/* Equipment Item - Horizontal Layout */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  padding: 3px 4px !important;
+  background: white !important;
+  border-radius: 3px !important;
+  border-left: 3px solid #4682B4 !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  transition: all 0.2s ease !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-item:hover {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+  transform: translateX(2px) !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .weapon-item {
+  border-left-color: #E53935 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .armor-item {
+  border-left-color: #1E88E5 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .gear-item {
+  border-left-color: #43A047 !important;
+}
+
+/* Type Badge */
+.wod.sheet.actor .tab[data-tab="equipment"] .item-type-badge {
+  width: 16px !important;
+  height: 16px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 2px !important;
+  font-size: 0.6em !important;
+  color: white !important;
+  flex-shrink: 0 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .weapon-badge {
+  background: #E53935 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .armor-badge {
+  background: #1E88E5 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .gear-badge {
+  background: #43A047 !important;
+}
+
+/* Equipped Toggle */
+.wod.sheet.actor .tab[data-tab="equipment"] .item-equipped {
+  flex-shrink: 0 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .item-equipped input {
+  display: none !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .item-equipped label {
+  cursor: pointer !important;
+  font-size: 1em !important;
+  color: #B0BEC5 !important;
+  transition: all 0.2s ease !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .item-equipped input:checked + label {
+  color: #43A047 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .item-equipped label:hover {
+  transform: scale(1.1) !important;
+}
+
+/* Item Name */
+.wod.sheet.actor .tab[data-tab="equipment"] .item-name {
+  min-width: 80px !important;
+  max-width: 120px !important;
+  flex-shrink: 1 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .item-name input {
+  width: 100% !important;
+  padding: 2px 3px !important;
+  border: 1px solid transparent !important;
+  border-radius: 2px !important;
+  font-size: 0.7em !important;
+  font-weight: 600 !important;
+  background: #F8F9FA !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .item-name input:focus {
+  border-color: #4682B4 !important;
+  background: white !important;
+  outline: none !important;
+}
+
+/* Item Stats - Inline */
+.wod.sheet.actor .tab[data-tab="equipment"] .item-stats {
+  display: flex !important;
+  gap: 3px !important;
+  flex: 1 !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  overflow: hidden !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .stat-mini {
+  display: flex !important;
+  align-items: center !important;
+  gap: 2px !important;
+  font-size: 0.65em !important;
+  white-space: nowrap !important;
+  flex-shrink: 1 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .stat-mini strong {
+  color: #4682B4 !important;
+  font-weight: 700 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .stat-mini input {
+  width: 28px !important;
+  padding: 1px 2px !important;
+  border: 1px solid #CFD8DC !important;
+  border-radius: 2px !important;
+  font-size: 0.95em !important;
+  text-align: center !important;
+  background: white !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .stat-mini.stat-desc input {
+  width: 60px !important;
+  text-align: left !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .stat-mini input:focus {
+  border-color: #4682B4 !important;
+  outline: none !important;
+}
+
+/* Item Actions */
+.wod.sheet.actor .tab[data-tab="equipment"] .item-actions {
+  display: flex !important;
+  gap: 3px !important;
+  flex-shrink: 0 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .mini-btn {
+  padding: 3px 5px !important;
+  border: none !important;
+  border-radius: 2px !important;
+  font-size: 0.7em !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  background: #4682B4 !important;
+  color: white !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .mini-btn:hover {
+  transform: scale(1.1) !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .mini-btn.danger {
+  background: #E53935 !important;
+}
+
+/* Empty State */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-empty {
+  text-align: center !important;
+  padding: 40px 20px !important;
+  color: #B0BEC5 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-empty i {
+  font-size: 2em !important;
+  margin-bottom: 10px !important;
+  display: block !important;
+  color: #4682B4 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-empty p {
+  font-size: 0.9em !important;
+  margin: 0 !important;
+}
+
+/* Footer Add Buttons */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-footer {
+  padding: 4px !important;
+  display: flex !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  border-top: 1px solid #E8EEF2 !important;
+  margin-top: 6px !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .footer-add-btn {
+  background: linear-gradient(135deg, #4682B4 0%, #2F4F6F 100%) !important;
+  color: white !important;
+  border: none !important;
+  padding: 3px 8px !important;
+  border-radius: 3px !important;
+  font-size: 0.65em !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  width: auto !important;
+  flex-shrink: 0 !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .footer-add-btn:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Hide items based on active tab - default to weapons view */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list:not([data-filter]) .armor-item,
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list:not([data-filter]) .gear-item,
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="weapons"] .armor-item,
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="weapons"] .gear-item {
+  display: none !important;
+}
+
+/* Always show empty state regardless of filter */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list .equipment-empty {
+  display: block !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="armor"] .weapon-item,
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="armor"] .gear-item {
+  display: none !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="gear"] .weapon-item,
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="gear"] .armor-item {
+  display: none !important;
+}
+
+/* Hide footer buttons based on active tab - default to weapons */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-footer .footer-add-btn {
+  display: inline-flex !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-footer .footer-add-btn[data-for="armor"],
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-footer .footer-add-btn[data-for="gear"] {
+  display: none !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="weapons"] ~ .equipment-footer .footer-add-btn[data-for="armor"],
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="weapons"] ~ .equipment-footer .footer-add-btn[data-for="gear"] {
+  display: none !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="weapons"] ~ .equipment-footer .footer-add-btn[data-for="weapons"] {
+  display: inline-flex !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="armor"] ~ .equipment-footer .footer-add-btn[data-for="weapons"],
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="armor"] ~ .equipment-footer .footer-add-btn[data-for="gear"] {
+  display: none !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="armor"] ~ .equipment-footer .footer-add-btn[data-for="armor"] {
+  display: inline-flex !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="gear"] ~ .equipment-footer .footer-add-btn[data-for="weapons"],
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="gear"] ~ .equipment-footer .footer-add-btn[data-for="armor"] {
+  display: none !important;
+}
+
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="gear"] ~ .equipment-footer .footer-add-btn[data-for="gear"] {
+  display: inline-flex !important;
+}

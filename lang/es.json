@@ -1146,7 +1146,8 @@
       "Earthbound": "Atado a la Tierra",
       "Mortal-NPC": "Mortal PNJ",
       "Technocrat-NPC": "Tecnócrata PNJ",
-      "Mage-NPC": "Mago PNJ"
+      "Mage-NPC": "Mago PNJ",
+      "Paragon-NPC": "Híbrido Paragon (PNJ)"
     }
   }
 }

@@ -59,15 +59,46 @@ describe('SpatialDetector', () => {
   });
 
   describe('computeAngle()', () => {
-    it('directly in front = 0°', () => {
-      // Target faces right (rotation 0), attacker is to the right
-      const angle = SpatialDetector.computeAngle({ x: 10, y: 0 }, { x: 0, y: 0, rotation: 0 });
-      expect(angle).toBe(0);
+    // Foundry: rotation 0 = facing south (down the screen, +y)
+    it('directly in front = 0° (unrotated token faces down)', () => {
+      expect(SpatialDetector.computeAngle({ x: 0, y: 10 }, { x: 0, y: 0, rotation: 0 })).toBe(0);
     });
 
     it('directly behind = 180°', () => {
-      const angle = SpatialDetector.computeAngle({ x: -10, y: 0 }, { x: 0, y: 0, rotation: 0 });
-      expect(angle).toBe(180);
+      expect(SpatialDetector.computeAngle({ x: 0, y: -10 }, { x: 0, y: 0, rotation: 0 })).toBe(180);
+    });
+
+    it('beside = 90° (flank)', () => {
+      expect(SpatialDetector.computeAngle({ x: 10, y: 0 }, { x: 0, y: 0, rotation: 0 })).toBe(90);
+      expect(SpatialDetector.computeAngle({ x: -10, y: 0 }, { x: 0, y: 0, rotation: 0 })).toBe(90);
+    });
+
+    it('rotation turns the facing clockwise: rotation 90 faces west', () => {
+      expect(SpatialDetector.computeAngle({ x: -10, y: 0 }, { x: 0, y: 0, rotation: 90 })).toBe(0);
+      expect(SpatialDetector.computeAngle({ x: 10, y: 0 }, { x: 0, y: 0, rotation: 90 })).toBe(180);
+    });
+
+    it('rotation 180 faces north', () => {
+      expect(SpatialDetector.computeAngle({ x: 0, y: -10 }, { x: 0, y: 0, rotation: 180 })).toBe(0);
+    });
+  });
+
+  describe('flank / rear with real token positions', () => {
+    const grid = 100;
+    const tok = (gx, gy, rotation = 0) => ({ x: gx * grid, y: gy * grid, width: 1, height: 1, rotation });
+    const ids = (a, t) => SpatialDetector.evaluate(SpatialDetector.tokenPoint(a, grid), SpatialDetector.tokenPoint(t, grid))
+      .map(s => s.conditionId);
+
+    it('in front: neither', () => {
+      expect(ids(tok(5, 6), tok(5, 5))).not.toEqual(expect.arrayContaining(["flanked"]));
+      expect(ids(tok(5, 6), tok(5, 5))).not.toContain("rearExposed");
+    });
+    it('beside: flanked', () => expect(ids(tok(6, 5), tok(5, 5))).toContain("flanked"));
+    it('behind: rear', () => expect(ids(tok(5, 4), tok(5, 5))).toContain("rearExposed"));
+    it('diagonal behind: rear', () => expect(ids(tok(6, 4), tok(5, 5))).toContain("rearExposed"));
+    it('a large target is measured from its center', () => {
+      const big = { x: 500, y: 500, width: 2, height: 2, rotation: 0 }; // center (600, 600)
+      expect(ids(tok(5.5, 7), big)).not.toContain("flanked"); // straight below the center
     });
   });
 

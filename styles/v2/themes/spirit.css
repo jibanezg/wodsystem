@@ -1,0 +1,8 @@
+/* Spirit theme — locked colour: #4A90E2
+ * Secondary matches the legacy `--wod-primary-light` so the bridge in
+ * `styles/themes/spirit.css` produces identical visuals. */
+[data-theme="spirit"] {
+  --wod-color-creature-primary:   #4A90E2;
+  --wod-color-creature-secondary: #E0F2FF;
+  --wod-color-creature-ornament:  none;
+}

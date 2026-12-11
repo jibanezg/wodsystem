@@ -8,7 +8,10 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint:css": "node scripts/lint-v2-css.mjs",
+    "lint:templates": "node scripts/lint-v2-templates.mjs",
+    "lint": "node scripts/lint-v2-css.mjs && node scripts/lint-v2-templates.mjs"
   },
   "keywords": [],
   "author": "",

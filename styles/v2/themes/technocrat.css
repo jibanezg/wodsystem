@@ -1,0 +1,8 @@
+/* Technocrat theme — locked colour: #4682B4
+ * Secondary matches the legacy `--wod-primary-light` so the bridge in
+ * `styles/themes/technocrat.css` produces identical visuals. */
+[data-theme="technocrat"] {
+  --wod-color-creature-primary:   #4682B4;
+  --wod-color-creature-secondary: #87CEEB;
+  --wod-color-creature-ornament:  none;
+}

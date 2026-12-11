@@ -1,0 +1,1067 @@
+/**
+ * Mortal Theme - Life, Humanity, Nature
+ * Color Palette: Greens and blacks - living, breathing humanity
+ * Identity: Life force, human vitality, natural existence
+ */
+
+.wod.sheet.actor.mortal {
+    /* Primary Colors - Green (life/nature) - Enhanced gradient */
+    --wod-primary: #2D5016;           /* Deep forest green (life) */
+    --wod-primary-dark: #000000;      /* Black - deepest nature */
+    --wod-primary-light: #90EE90;     /* Bright Light Green (vitality) */
+    
+    /* Background Colors */
+    --wod-bg-main: #ffffff;           /* Pure white main background */
+    --wod-bg-secondary: #F8F9FA;      /* Clean off-white for headers */
+    --wod-bg-tertiary: #E9ECEF;       /* Light gray for sections */
+    --wod-bg-hover: #d8e8d0;          /* Light green hover */
+    --wod-bg-input: #fafafa;          /* Input backgrounds */
+    --wod-bg-subtle: #f9f9f9;         /* Subtle background */
+    --wod-bg-light: #ffffff;          /* Pure white for elements */
+    --wod-bg-alt: #f0f0f0;            /* Alternate background */
+    --wod-bg-hover-light: #e8f5e8;    /* Very light green hover */
+    --wod-bg-highlight: #e0e0e0;      /* Highlight color */
+    --wod-bg-info: #e8f5e9;           /* Light green info background */
+    
+    /* Border Colors - Green theme */
+    --wod-border-main: #2D5016;       /* Forest green main borders */
+    --wod-border-dark: #2D5016;       /* Green borders for sections */
+    --wod-border-light: #ccc;         /* Light gray for inputs */
+    --wod-border-subtle: #ddd;        /* Subtle gray borders */
+    --wod-border-info: #4CAF50;       /* Green info borders */
+    
+    /* Text Colors */
+    --wod-text-main: #000000;         /* Black primary text */
+    --wod-text-light: white;          /* White text on dark backgrounds */
+    --wod-text-alt: #666;             /* Gray secondary text */
+    --wod-text-inverse: #ffffff;      /* White inverse text */
+    
+    /* Status Colors */
+    --wod-success: #4CAF50;           /* Bright green for success */
+    --wod-danger: #dc143c;            /* Red for danger */
+    --wod-error: #dc143c;             /* Red for errors */
+    --wod-error-dark: #8b0000;        /* Dark red */
+    --wod-danger-dark: #8b0000;       /* Dark red danger */
+    --wod-warning: #ffeeee;           /* Warning background */
+    --wod-info: #e8f5e9;              /* Green info background */
+    
+    /* Health Damage Colors - Green theme */
+    --wod-damage-bashing: #2D5016;    /* Green X mark */
+    --wod-damage-lethal: #2D5016;     /* Green stripes */
+    --wod-damage-aggravated: #2D5016; /* Green fill */
+}
+
+/* Locked background dropdown styling */
+.wod.sheet.actor.mortal .background-name-select:disabled {
+    background-color: var(--wod-bg-light);
+    color: var(--wod-text-main);
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+/* Lock background icon - positioned beside delete */
+.wod.sheet.actor.mortal .lock-background {
+    color: var(--wod-text-alt);
+    font-size: 0.9em;
+    cursor: pointer;
+    transition: color 0.2s;
+    padding: 0 4px;
+}
+
+.wod.sheet.actor.mortal .lock-background:hover {
+    color: var(--wod-primary);
+}
+
+.wod.sheet.actor.mortal .lock-background .fa-lock {
+    color: var(--wod-primary);
+}
+
+.wod.sheet.actor.mortal .lock-background .fa-lock-open {
+    color: var(--wod-text-alt);
+}
+
+/* Backgrounds Expanded Pagination */
+.wod.sheet.actor.mortal .bg-expanded-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-top: 15px;
+    padding: 10px;
+    border-top: 1px solid var(--wod-border-light);
+}
+
+.wod.sheet.actor.mortal .bg-expanded-pagination .pagination-btn {
+    padding: 5px 10px;
+    border: 1px solid var(--wod-border-light);
+    border-radius: 3px;
+    background: var(--wod-bg-light);
+    color: var(--wod-primary);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.wod.sheet.actor.mortal .bg-expanded-pagination .pagination-btn:hover:not(:disabled) {
+    background: var(--wod-primary);
+    color: white;
+    border-color: var(--wod-primary);
+}
+
+.wod.sheet.actor.mortal .bg-expanded-pagination .pagination-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.wod.sheet.actor.mortal .bg-expanded-pagination .pagination-info {
+    font-size: 0.85em;
+    color: var(--wod-text-alt);
+    font-weight: bold;
+}
+
+/* Backgrounds Expanded - Card styling */
+.wod.sheet.actor.mortal .bg-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+}
+
+.wod.sheet.actor.mortal .bg-card-mini {
+    border: 1px solid var(--wod-border-light);
+    border-radius: 3px;
+    background: white;
+    padding: 4px;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+
+.wod.sheet.actor.mortal .bg-card-mini:hover {
+    border-color: var(--wod-primary);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    transform: translateY(-1px);
+}
+
+.wod.sheet.actor.mortal .bg-card-mini-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid var(--wod-border-light);
+}
+
+.wod.sheet.actor.mortal .bg-name {
+    font-weight: bold;
+    font-size: 0.75em;
+    color: var(--wod-primary);
+}
+
+.wod.sheet.actor.mortal .bg-rating {
+    font-size: 0.7em;
+    color: var(--wod-accent-tech);
+}
+
+.wod.sheet.actor.mortal .bg-card-mini-actions {
+    display: flex;
+    gap: 4px;
+    justify-content: center;
+}
+
+.wod.sheet.actor.mortal .bg-card-mini-actions a {
+    color: var(--wod-text-alt);
+    font-size: 0.75em;
+    padding: 1px 3px;
+    transition: color 0.2s;
+}
+
+.wod.sheet.actor.mortal .bg-card-mini-actions a:hover {
+    color: var(--wod-primary);
+}
+
+/* Category Sections */
+.wod.sheet.actor.mortal .bg-category-section {
+    margin-bottom: 8px;
+    border: 1px solid var(--wod-border-light);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.wod.sheet.actor.mortal .bg-category-header {
+    background: var(--wod-primary);
+    color: white;
+    padding: 4px 8px;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.2s;
+}
+
+.wod.sheet.actor.mortal .bg-category-header:hover {
+    background: var(--wod-accent);
+}
+
+.wod.sheet.actor.mortal .bg-category-header h3 {
+    margin: 0;
+    font-size: 0.85em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wod.sheet.actor.mortal .bg-category-content {
+    padding: 6px;
+    background: var(--wod-bg-light);
+}
+
+/* Hover Preview Tooltip */
+.wod.sheet.actor.mortal .bg-preview-tooltip {
+    position: absolute;
+    background: var(--wod-primary);
+    color: white;
+    padding: 10px 14px;
+    border-radius: 4px;
+    border: 2px solid var(--wod-accent);
+    font-size: 0.8em;
+    z-index: 1000;
+    pointer-events: none;
+    max-width: 280px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+    line-height: 1.4;
+}
+
+/* Experience Points Section */
+.wod.sheet.actor.mortal .experience-section {
+    padding: 12px;
+    background: rgba(0, 0, 0, 0.1);
+    border: 1px solid var(--wod-accent);
+    border-radius: 4px;
+    margin-top: 20px;
+}
+
+.wod.sheet.actor.mortal .experience-section h3 {
+    margin: 0 0 8px 0;
+    font-size: 0.9em;
+    text-align: center;
+    color: var(--wod-accent);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.wod.sheet.actor.mortal .xp-fields {
+    display: flex;
+    gap: 12px;
+}
+
+.wod.sheet.actor.mortal .xp-field {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wod.sheet.actor.mortal .xp-field label {
+    font-size: 0.75em;
+    font-weight: bold;
+    color: var(--wod-text);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.wod.sheet.actor.mortal .xp-field input[type='number'] {
+    width: 100%;
+    padding: 4px 8px;
+    background: var(--wod-background);
+    border: 1px solid var(--wod-accent);
+    color: var(--wod-text);
+    border-radius: 3px;
+    font-size: 0.9em;
+    text-align: center;
+}
+
+.wod.sheet.actor.mortal .xp-field input[type='number']:focus {
+    outline: none;
+    border-color: var(--wod-primary);
+    box-shadow: 0 0 4px var(--wod-primary);
+}
+
+/* ========================================
+   ROLL SYSTEM STYLES
+   ======================================== */
+
+/* Roll Cards in Chat */
+.wod-roll-card {
+    border: 2px solid var(--wod-accent);
+    border-radius: 8px;
+    padding: 12px;
+    margin: 8px 0;
+    background: var(--wod-background);
+}
+
+.wod-roll-card.success {
+    border-color: #4caf50;
+}
+
+.wod-roll-card.botch {
+    border-color: #f44336;
+    background: rgba(244, 67, 54, 0.15);
+}
+
+.wod-roll-card .roll-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--wod-accent);
+}
+
+.wod-roll-card .roll-header h3 {
+    margin: 0;
+    font-size: 1.1em;
+}
+
+.wod-roll-card .roll-type {
+    font-size: 0.8em;
+    opacity: 0.8;
+}
+
+.wod-roll-card .traits-used {
+    margin: 8px 0;
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.trait-badge, .modifier-badge {
+    background: rgba(255, 255, 255, 0.1);
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.85em;
+}
+
+.dice-display {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 12px 0;
+    justify-content: center;
+}
+
+.die {
+    width: 36px;
+    height: 36px;
+    border: 2px solid;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+    font-size: 1.1em;
+}
+
+.die.success {
+    border-color: #4caf50;
+    background: rgba(76, 175, 80, 0.2);
+    color: #4caf50;
+}
+
+/* Initiative Roll Display - Similar style to reference cards */
+/* Note: These styles are global (not scoped to .wod.sheet.actor.mortal) because chat messages are not within that context */
+.wod-initiative-card {
+    background: linear-gradient(135deg, var(--wod-primary-light, #90EE90) 0%, var(--wod-primary, #2D5016) 50%, var(--wod-primary-dark, #000000) 100%);
+    border: 2px solid #2D5016;
+    border-left: 4px solid #2D5016;
+    border-radius: 8px;
+    padding: 16px;
+    margin: 8px 0;
+    font-family: "Palatino Linotype", "Book Antiqua", Palatino, serif;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    position: relative;
+    overflow: hidden;
+}
+
+.initiative-header {
+    border-bottom: 2px solid #2D5016;
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+}
+
+.initiative-header h3 {
+    margin: 0;
+    color: #2D5016;
+    font-size: 1.4em;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.initiative-header h3 i {
+    font-size: 1.1em;
+}
+
+.initiative-breakdown {
+    margin-top: 8px;
+}
+
+.initiative-calculation {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.initiative-base,
+.initiative-roll {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    background: #f8f9fa;
+    border-left: 4px solid #2D5016;
+    border-radius: 4px;
+    font-family: 'Courier New', 'Consolas', 'Monaco', monospace;
+    font-size: 0.95em;
+    flex-wrap: wrap;
+    margin: 8px 0;
+    transition: background 0.2s ease;
+}
+
+.initiative-base:hover,
+.initiative-roll:hover {
+    background: #f0f0f0;
+}
+
+.initiative-base .calc-label,
+.initiative-roll .calc-label {
+    color: #2D5016;
+    font-weight: 700;
+    min-width: 55px;
+    text-transform: uppercase;
+    font-size: 0.9em;
+    letter-spacing: 0.5px;
+}
+
+.initiative-base .calc-formula,
+.initiative-roll .calc-formula {
+    color: #000000;
+}
+
+.initiative-base .calc-equals,
+.initiative-roll .calc-equals {
+    color: #666;
+    font-weight: 600;
+}
+
+.initiative-base .calc-result {
+    color: #2D5016;
+    font-weight: 700;
+    font-size: 1.1em;
+}
+
+.initiative-roll .dice-notation {
+    color: #1C3310;
+    font-weight: 600;
+    background: rgba(45, 80, 22, 0.1);
+    padding: 2px 6px;
+    border-radius: 3px;
+}
+
+.initiative-roll .dice-result {
+    color: #2D5016;
+    font-weight: 700;
+    font-size: 1.05em;
+}
+
+.initiative-roll .initiative-total {
+    color: #2D5016;
+    font-weight: 700;
+    font-size: 1.2em;
+    background: rgba(45, 80, 22, 0.15);
+    padding: 2px 8px;
+    border-radius: 3px;
+}
+
+/* Hide default Foundry roll display for initiative rolls */
+/* Target ONLY Foundry's default elements, NOT our custom elements */
+/* Rule: Hide elements that are siblings or children of .dice-roll (Foundry's structure) */
+.chat-message:has(.wod-initiative-card) > .dice-roll,
+.chat-message:has(.wod-initiative-card) .message-content > .dice-roll,
+.chat-message:has(.wod-initiative-card) .dice-roll:not(.wod-initiative-card .dice-roll),
+.chat-message:has(.wod-initiative-card) .dice-roll .dice-result,
+.chat-message:has(.wod-initiative-card) .dice-formula:not(.wod-initiative-card .dice-formula),
+.chat-message:has(.wod-initiative-card) .dice-total:not(.wod-initiative-card .dice-total),
+.chat-message:has(.wod-initiative-card) .dice-formula-part,
+.chat-message:has(.wod-initiative-card) .dice-tooltip,
+.chat-message:has(.wod-initiative-card) .dice-rolls,
+.chat-message:has(.wod-initiative-roll) > .dice-roll,
+.chat-message:has(.wod-initiative-roll) .message-content > .dice-roll,
+.chat-message:has(.wod-initiative-roll) .dice-roll:not(.wod-initiative-roll .dice-roll),
+.chat-message:has(.wod-initiative-roll) .dice-roll .dice-result,
+.chat-message:has(.wod-initiative-roll) .dice-formula:not(.wod-initiative-roll .dice-formula),
+.chat-message:has(.wod-initiative-roll) .dice-total:not(.wod-initiative-roll .dice-total),
+.chat-message:has(.wod-initiative-roll) .dice-formula-part,
+.chat-message:has(.wod-initiative-roll) .dice-tooltip,
+.chat-message:has(.wod-initiative-roll) .dice-rolls {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+/* CRITICAL: Ensure our custom .dice-result inside initiative cards is visible */
+/* This MUST come AFTER the hiding rules and use EQUAL OR HIGHER specificity */
+/* Lesson learned: Always create visibility rules immediately after hiding rules */
+/* Use maximum specificity to override any hiding rules */
+.chat-message:has(.wod-initiative-card) .wod-initiative-card .initiative-roll .dice-result[data-d10-result],
+.chat-message:has(.wod-initiative-card) .wod-initiative-card .initiative-roll .dice-result,
+.chat-message:has(.wod-initiative-roll) .wod-initiative-roll .initiative-roll .dice-result[data-d10-result],
+.chat-message:has(.wod-initiative-roll) .wod-initiative-roll .initiative-roll .dice-result,
+.wod-initiative-card .initiative-roll .dice-result[data-d10-result],
+.wod-initiative-card .initiative-roll .dice-result,
+.wod-initiative-roll .initiative-roll .dice-result[data-d10-result],
+.wod-initiative-roll .initiative-roll .dice-result {
+    display: inline !important;
+    visibility: visible !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #2D5016 !important;
+    font-weight: 700 !important;
+    font-size: 1.05em !important;
+    opacity: 1 !important;
+}
+
+/* Alternative selector for Foundry versions that don't support :has() */
+/* Only hide Foundry's default dice elements, not our custom ones */
+.chat-message .wod-initiative-card ~ .dice-roll,
+.chat-message .wod-initiative-card ~ .dice-roll .dice-result,
+.chat-message .wod-initiative-card ~ .dice-formula,
+.chat-message .wod-initiative-card ~ .dice-total,
+.chat-message .wod-initiative-card ~ .dice,
+.chat-message .wod-initiative-card ~ .dice-formula-part,
+.chat-message .wod-initiative-card ~ .dice-rolls,
+.chat-message .wod-initiative-roll ~ .dice-roll,
+.chat-message .wod-initiative-roll ~ .dice-roll .dice-result,
+.chat-message .wod-initiative-roll ~ .dice-formula,
+.chat-message .wod-initiative-roll ~ .dice-total,
+.chat-message .wod-initiative-roll ~ .dice,
+.chat-message .wod-initiative-roll ~ .dice-formula-part,
+.chat-message .wod-initiative-roll ~ .dice-rolls {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+}
+
+/* Hide roll content that appears after our custom breakdown */
+/* Only hide Foundry's default dice elements, not our custom ones */
+.chat-message .message-content:has(.wod-initiative-card) > .dice-roll,
+.chat-message .message-content:has(.wod-initiative-card) > .dice-roll .dice-result,
+.chat-message .message-content:has(.wod-initiative-card) > .dice,
+.chat-message .message-content:has(.wod-initiative-card) .dice-roll:not(.wod-initiative-card .dice-roll),
+.chat-message .message-content:has(.wod-initiative-card) .dice-rolls,
+.chat-message .message-content:has(.wod-initiative-roll) > .dice-roll,
+.chat-message .message-content:has(.wod-initiative-roll) > .dice-roll .dice-result,
+.chat-message .message-content:has(.wod-initiative-roll) > .dice,
+.chat-message .message-content:has(.wod-initiative-roll) .dice-roll:not(.wod-initiative-roll .dice-roll),
+.chat-message .message-content:has(.wod-initiative-roll) .dice-rolls {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+}
+
+/* More specific: hide dice display boxes that Foundry creates */
+/* Only hide Foundry's default dice elements, not our custom ones */
+.chat-message:has(.wod-initiative-card) .message-content > div:has(.dice):not(.wod-initiative-card),
+.chat-message:has(.wod-initiative-card) .message-content > .dice-roll,
+.chat-message:has(.wod-initiative-card) .message-content > .dice-roll .dice-result,
+.chat-message:has(.wod-initiative-card) .message-content > .dice-rolls,
+.chat-message:has(.wod-initiative-roll) .message-content > div:has(.dice):not(.wod-initiative-roll),
+.chat-message:has(.wod-initiative-roll) .message-content > .dice-roll,
+.chat-message:has(.wod-initiative-roll) .message-content > .dice-roll .dice-result,
+.chat-message:has(.wod-initiative-roll) .message-content > .dice-rolls {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.die.specialty {
+    border-color: #ffd700;
+    background: rgba(255, 215, 0, 0.2);
+    color: #ffd700;
+}
+
+.die.one {
+    border-color: #f44336;
+    background: rgba(244, 67, 54, 0.2);
+    color: #f44336;
+}
+
+.die.failure {
+    border-color: #666;
+    opacity: 0.5;
+}
+
+.success-summary {
+    text-align: center;
+    margin: 12px 0;
+}
+
+.success-count {
+    font-size: 1.3em;
+    font-weight: bold;
+    color: #4caf50;
+}
+
+.botch-warning {
+    color: #f44336;
+    font-weight: bold;
+    font-size: 1.2em;
+    text-transform: uppercase;
+    margin-top: 8px;
+}
+
+.specialty-note {
+    font-size: 0.85em;
+    font-style: italic;
+    opacity: 0.8;
+}
+
+/* Clickable trait labels */
+.trait-label {
+    cursor: pointer;
+}
+
+/* Willpower labels should also look clickable */
+.willpower-section .trait-label {
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.willpower-section .trait-label:hover {
+    color: var(--wod-primary);
+}
+
+/* Pool selection mode */
+.pool-selection-active .selectable {
+    color: white !important;
+    animation: pulse 1.5s infinite;
+    cursor: pointer !important;
+    font-weight: bold !important;
+    padding: 2px 4px;
+    border-radius: 4px;
+}
+
+/* Talents - Yellow/Gold (instinctive, natural) */
+.pool-selection-active .selectable[data-category="talents"] {
+    background: #F39C12 !important;
+    border: 2px solid #D68910 !important;
+    box-shadow: 0 0 10px #F39C12 !important;
+}
+
+/* Skills - Blue (trained, methodical) */
+.pool-selection-active .selectable[data-category="skills"] {
+    background: #3498DB !important;
+    border: 2px solid #2980B9 !important;
+    box-shadow: 0 0 10px #3498DB !important;
+}
+
+/* Knowledges - Purple (intellectual, scholarly) */
+.pool-selection-active .selectable[data-category="knowledges"] {
+    background: #9B59B6 !important;
+    border: 2px solid #8E44AD !important;
+    box-shadow: 0 0 10px #9B59B6 !important;
+}
+
+/* Attributes - Color coded by type */
+/* Physical - Red (body, physical power) */
+.pool-selection-active .selectable[data-category="attribute"][data-attribute-type="physical"] {
+    background: #E74C3C !important;
+    border: 2px solid #C0392B !important;
+    box-shadow: 0 0 10px #E74C3C !important;
+}
+
+/* Social - Green (interaction, presence) */
+.pool-selection-active .selectable[data-category="attribute"][data-attribute-type="social"] {
+    background: #2ECC71 !important;
+    border: 2px solid #27AE60 !important;
+    box-shadow: 0 0 10px #2ECC71 !important;
+}
+
+/* Mental - Blue (mind, thought) */
+.pool-selection-active .selectable[data-category="attribute"][data-attribute-type="mental"] {
+    background: #3498DB !important;
+    border: 2px solid #2980B9 !important;
+    box-shadow: 0 0 10px #3498DB !important;
+}
+
+/* Background highlighting - use a neutral color */
+.pool-selection-active .selectable[data-category="background"] {
+    background: #95A5A6 !important;
+    border: 2px solid #7F8C8D !important;
+    box-shadow: 0 0 10px #95A5A6 !important;
+}
+
+/* Locked backgrounds are clickable */
+.background-name-select.trait-label,
+.background-custom-name.trait-label {
+    cursor: pointer;
+    transition: background-color 0.2s, border-color 0.2s;
+}
+
+/* Make locked selects look readonly but still clickable */
+.background-name-select.locked {
+    opacity: 0.8;
+    background-color: var(--wod-bg-secondary);
+    pointer-events: auto !important;
+}
+
+.background-custom-name.locked {
+    opacity: 0.8;
+    background-color: var(--wod-bg-secondary);
+    pointer-events: auto !important;
+}
+
+.background-name-select.trait-label:hover,
+.background-custom-name.trait-label:hover {
+    background-color: var(--wod-bg-hover);
+    border-color: var(--wod-primary);
+}
+
+@keyframes pulse {
+    0%, 100% { 
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% { 
+        opacity: 0.8;
+        transform: scale(1.05);
+    }
+}
+
+/* Roll Dialog */
+/* Roll Dialog Styling - Mortal Theme */
+.wod.dialog.roll-dialog.mortal {
+    background: var(--wod-bg-main);
+    color: var(--wod-text-main);
+}
+
+/* Window header styling to match character sheet */
+.wod.dialog.roll-dialog.mortal .window-header {
+    background: #000;
+    color: #fff;
+    border-bottom: 2px solid var(--wod-primary);
+}
+
+.wod.dialog.roll-dialog.mortal .window-title {
+    color: #fff;
+}
+
+/* Pool summary - solid background, no transparency */
+.wod.dialog.roll-dialog.mortal .pool-summary {
+    background: var(--wod-bg-secondary);
+    border: 1px solid var(--wod-border-main);
+    padding: 12px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+}
+
+.wod.dialog.roll-dialog.mortal .pool-summary h3 {
+    color: var(--wod-primary);
+    margin: 0 0 8px 0;
+}
+
+.wod.dialog.roll-dialog.mortal .trait-chip {
+    display: inline-block;
+    background: var(--wod-primary);
+    color: white;
+    padding: 4px 12px;
+    border-radius: 16px;
+    margin: 4px;
+    font-size: 0.9em;
+}
+
+.wod.dialog.roll-dialog.mortal .total-pool {
+    margin-top: 8px;
+    font-size: 1.1em;
+    color: var(--wod-text-main);
+}
+
+.wod.dialog.roll-dialog.mortal .roll-config {
+    background: var(--wod-bg-light);
+    padding: 12px;
+    border-radius: 4px;
+}
+
+.wod.dialog.roll-dialog.mortal .form-group {
+    margin: 12px 0;
+}
+
+.wod.roll-dialog label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: bold;
+    color: var(--wod-text-main);
+}
+
+.wod.roll-dialog input[type="number"] {
+    width: 80px;
+    padding: 6px;
+    background: var(--wod-bg-input);
+    border: 1px solid var(--wod-border-light);
+    color: var(--wod-text-main);
+    border-radius: 4px;
+}
+
+.wod.roll-dialog input[type="text"] {
+    width: 100%;
+    padding: 6px;
+    background: var(--wod-bg-input);
+    border: 1px solid var(--wod-border-light);
+    color: var(--wod-text-main);
+    border-radius: 4px;
+}
+
+.wod.roll-dialog input[type="checkbox"] {
+    margin-right: 6px;
+}
+
+.wod.dialog.roll-dialog.mortal .dialog-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    margin-top: 20px;
+}
+
+/* Roll button - high contrast, matches sheet */
+.wod.dialog.roll-dialog.mortal button.roll-button {
+    background: var(--wod-primary) !important;
+    color: var(--wod-text-light) !important;
+    border: none !important;
+    padding: 6px 12px !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    font-weight: bold !important;
+    font-size: 0.9em !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.dialog.roll-dialog.mortal .roll-button:hover {
+    background: var(--wod-primary-dark);
+    transform: scale(1.05);
+}
+
+.wod.dialog.roll-dialog.mortal button.cancel-button {
+    background: var(--wod-text-alt) !important;
+    color: white !important;
+    border: none !important;
+    padding: 6px 12px !important;
+    border-radius: 4px !important;
+    cursor: pointer !important;
+    font-size: 0.9em !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.dialog.roll-dialog.mortal .cancel-button:hover {
+    background: #888;
+}
+
+.wod.dialog.roll-dialog.mortal .modifiers-section {
+    margin: 12px 0;
+    padding: 10px;
+    background: var(--wod-bg-subtle);
+    border-radius: 4px;
+}
+
+.wod.dialog.roll-dialog.mortal .modifiers-section h4 {
+    margin: 0 0 8px 0;
+    color: var(--wod-primary);
+}
+
+.wod.dialog.roll-dialog.mortal .modifier-list {
+    margin: 8px 0;
+}
+
+.wod.dialog.roll-dialog.mortal .modifier-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    margin: 4px 0;
+    background: var(--wod-bg-light);
+    border: 1px solid var(--wod-border-light);
+    border-radius: 4px;
+}
+
+.wod.dialog.roll-dialog.mortal .remove-modifier {
+    background: var(--wod-danger);
+    color: white;
+    border: none;
+    padding: 2px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.2s ease;
+}
+
+.wod.dialog.roll-dialog.mortal .remove-modifier:hover {
+    background: var(--wod-danger-dark);
+}
+
+/* Add modifier button - matches sheet styling */
+.wod.dialog.roll-dialog.mortal button.add-modifier {
+    background: transparent !important;
+    color: var(--wod-primary) !important;
+    border: 1px dashed var(--wod-primary) !important;
+    border-radius: 3px !important;
+    width: 100% !important;
+    padding: 5px 8px !important;
+    font-size: 0.85em !important;
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+}
+
+.wod.dialog.roll-dialog.mortal .add-modifier:hover {
+    background: var(--wod-primary);
+    color: white;
+    border-style: solid;
+}
+
+.wod.dialog.roll-dialog.mortal .saved-rolls {
+    margin: 12px 0;
+    padding: 10px;
+    background: var(--wod-bg-info);
+    border: 1px solid var(--wod-border-info);
+    border-radius: 4px;
+}
+
+.wod.roll-dialog #template-name {
+    margin-top: 8px;
+}
+
+/* Quick Rolls - trigger button and panel both dynamically created with inline styles */
+
+/* BUTTON OVERRIDES - MORE SPECIFIC */
+.wod.dialog.roll-dialog.mortal form button.roll-button { padding: 6px 12px !important; font-size: 0.9em !important; }
+.wod.dialog.roll-dialog.mortal form button.cancel-button { padding: 6px 12px !important; font-size: 0.9em !important; }
+.wod.dialog.roll-dialog.mortal form button.add-modifier { background: transparent !important; color: var(--wod-primary) !important; border: 1px dashed var(--wod-primary) !important; width: 100% !important; padding: 5px 8px !important; font-size: 0.85em !important; border-radius: 3px !important; }
+
+/* ULTRA SPECIFIC OVERRIDE */
+.wod.dialog.roll-dialog.mortal .window-content form.wod-roll-dialog .dialog-buttons button.roll-button { padding: 6px 12px !important; font-size: 0.9em !important; line-height: 1.2 !important; }
+.wod.dialog.roll-dialog.mortal .window-content form.wod-roll-dialog .dialog-buttons button.cancel-button { padding: 6px 12px !important; font-size: 0.9em !important; line-height: 1.2 !important; }
+.wod.dialog.roll-dialog.mortal .window-content form.wod-roll-dialog button.add-modifier { background: transparent !important; color: var(--wod-primary) !important; border: 1px dashed var(--wod-primary) !important; width: 100% !important; padding: 5px 8px !important; font-size: 0.85em !important; border-radius: 3px !important; }
+
+/* ========================================
+   BACKGROUNDS (EXPANDED) TAB - ADDITIONAL STYLES
+   ======================================== */
+
+.wod.sheet.actor.mortal .backgrounds-expanded-section {
+    padding: 5px;
+}
+
+.wod.sheet.actor.mortal .backgrounds-expanded-section h2 {
+    margin: 0 0 3px 0;
+    font-size: 1.1em;
+    color: var(--wod-primary);
+    text-align: center;
+    border-bottom: 2px solid var(--wod-primary);
+    padding-bottom: 3px;
+}
+
+.wod.sheet.actor.mortal .backgrounds-expanded-section .section-description {
+    font-size: 0.7em;
+    color: var(--wod-text-alt);
+    text-align: center;
+    margin-bottom: 8px;
+    font-style: italic;
+}
+
+.wod.sheet.actor.mortal .category-toggle {
+    transition: transform 0.2s;
+    font-size: 0.8em;
+}
+
+.wod.sheet.actor.mortal .category-count {
+    font-size: 0.85em;
+    opacity: 0.9;
+}
+
+.wod.sheet.actor.mortal .no-expanded-backgrounds {
+    text-align: center;
+    padding: 30px;
+    color: var(--wod-text-alt);
+    font-style: italic;
+}
+
+.wod.sheet.actor.mortal .backgrounds-expanded-section .background-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+    margin-top: 15px;
+    padding-top: 10px;
+    border-top: 1px solid var(--wod-border-main);
+}
+
+.wod.sheet.actor.mortal .backgrounds-expanded-section .floating-add-bg {
+    background: var(--wod-success);
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wod.sheet.actor.mortal .backgrounds-expanded-section .floating-add-bg:hover {
+    background: var(--wod-primary);
+    transform: scale(1.1);
+}
+
+/* ========================================
+   CHAT MESSAGE THEMING BY ACTOR TYPE
+   ======================================== */
+
+/* Root-level chat theme variables — available outside sheet DOM */
+.chat-message.actor-type-mortal     { --wod-chat-primary: #4682B4; --wod-chat-accent: #2F4F6F; }
+.chat-message.actor-type-mage       { --wod-chat-primary: #7B2CBF; --wod-chat-accent: #5A189A; }
+.chat-message.actor-type-technocrat { --wod-chat-primary: #4682B4; --wod-chat-accent: #2F4F6F; }
+.chat-message.actor-type-spirit     { --wod-chat-primary: #2E8B57; --wod-chat-accent: #1B5E3C; }
+.chat-message.actor-type-demon      { --wod-chat-primary: #8B0000; --wod-chat-accent: #5C0000; }
+.chat-message.actor-type-earthbound { --wod-chat-primary: #4A3728; --wod-chat-accent: #2E221A; }
+
+/* Demon chat messages - Fire/Infernal theme */
+.chat-message.actor-type-demon .message-content,
+.chat-message.actor-type-demon-npc .message-content {
+    background: linear-gradient(135deg, var(--wod-primary-light, #90EE90) 0%, var(--wod-primary, #2D5016) 50%, var(--wod-primary-dark, #000000) 100%);
+    border-left: 4px solid #DC143C;
+    color: #FFFFFF;
+}
+
+.chat-message.actor-type-demon .message-header,
+.chat-message.actor-type-demon-npc .message-header {
+    color: #FFB6C1;
+    border-bottom: 1px solid #DC143C;
+}
+
+/* Earthbound chat messages - Horrific/Corruption theme */
+.chat-message.actor-type-earthbound .message-content {
+    background: linear-gradient(135deg, var(--wod-primary-light, #90EE90) 0%, var(--wod-primary, #2D5016) 50%, var(--wod-primary-dark, #000000) 100%);
+    border-left: 4px solid #8B0000;
+    color: #E0E0E0;
+}
+
+.chat-message.actor-type-earthbound .message-header {
+    color: #B8860B;
+    border-bottom: 1px solid #8B0000;
+}

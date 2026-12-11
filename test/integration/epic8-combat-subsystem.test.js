@@ -19,6 +19,9 @@ function makeSnapshot(overrides = {}) {
     system: {
       attributes: { dexterity: 3, strength: 3, stamina: 2, perception: 3, manipulation: 4, wits: 3, ...overrides.attributes },
       abilities: { brawl: 3, melee: 3, athletics: 2, "martial arts": 3, martialarts: 3, firearms: 2, ...overrides.abilities },
+      // STORY-11.7: thunder-kick (and other Hard-Style R32 maneuvers) require Hard Style specialty.
+      // Default fixture includes it so pre-11.7 availability assertions still hold.
+      specialties: { "martial arts": ["Hard Style"], ...overrides.specialties },
       health: { derived: { currentPenalty: 0 } },
     },
     items: overrides.items ?? [],
@@ -166,8 +169,8 @@ describe('INT — Surrounded Detection (spatial → modifier)', () => {
 
 describe('INT — Status Effect Roles Taxonomy', () => {
 
-  it('30 total effects with 4 roles', () => {
-    expect(statusEffectsData.effects.length).toBe(30);
+  it('31 total effects with 4 roles', () => {
+    expect(statusEffectsData.effects.length).toBe(31);
     const roles = {};
     statusEffectsData.effects.forEach(e => { roles[e.role] = (roles[e.role] || 0) + 1; });
     expect(roles.modifier).toBeGreaterThanOrEqual(15);

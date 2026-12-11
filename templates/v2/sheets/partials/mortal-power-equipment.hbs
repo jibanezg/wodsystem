@@ -1,0 +1,132 @@
+{{!-- mortal-power-equipment.hbs — Built-in helpers only. --}}
+<div class="wod-pe-grid">
+
+  <section class="wod-pe-backgrounds">
+    <div data-section-header
+         data-title="Backgrounds"
+         data-count="{{backgrounds.totalPages}}"></div>
+    {{#if backgrounds.items.length}}
+      <ul class="wod-bg-list">
+        {{#each backgrounds.items}}
+        <li class="wod-bg-row">
+          <span class="wod-bg-name">{{this.name}}</span>
+          <span class="wod-bg-rating">{{this.rating}}</span>
+        </li>
+        {{/each}}
+      </ul>
+      {{#if backgrounds.hasPager}}
+      <div class="wod-bg-pager" role="group" aria-label="Backgrounds pagination">
+        <button type="button"
+                class="wod-bg-pager-prev"
+                data-action="prevPage"
+                {{#unless backgrounds.hasPrev}}disabled{{/unless}}>‹ Prev</button>
+        <span class="wod-bg-pager-indicator">
+          Page {{backgrounds.displayPage}} / {{backgrounds.totalPages}}
+        </span>
+        <button type="button"
+                class="wod-bg-pager-next"
+                data-action="nextPage"
+                {{#unless backgrounds.hasNext}}disabled{{/unless}}>Next ›</button>
+      </div>
+      {{/if}}
+    {{else}}
+      <p class="wod-empty">No backgrounds yet.</p>
+    {{/if}}
+  </section>
+
+  <section class="wod-pe-merits">
+    <div data-section-header
+         data-title="Merits"
+         data-count="{{merits.length}}"></div>
+    <ul class="wod-mf-list">
+      {{#each merits}}
+      <li class="wod-mf-row">
+        <input type="text"
+               class="wod-mf-name"
+               name="system.merits.{{@index}}.name"
+               value="{{this.name}}" />
+        <input type="number"
+               class="wod-mf-value"
+               name="system.merits.{{@index}}.value"
+               value="{{this.value}}"
+               min="0"
+               max="7" />
+        <button type="button"
+                class="wod-mf-remove"
+                data-mf-remove="merits"
+                data-index="{{this.index}}">−</button>
+      </li>
+      {{/each}}
+    </ul>
+    <button type="button"
+            class="wod-mf-add"
+            data-mf-add="merits">+ Add Merit</button>
+  </section>
+
+  <section class="wod-pe-flaws">
+    <div data-section-header
+         data-title="Flaws"
+         data-count="{{flaws.length}}"></div>
+    <ul class="wod-mf-list">
+      {{#each flaws}}
+      <li class="wod-mf-row">
+        <input type="text"
+               class="wod-mf-name"
+               name="system.flaws.{{@index}}.name"
+               value="{{this.name}}" />
+        <input type="number"
+               class="wod-mf-value"
+               name="system.flaws.{{@index}}.value"
+               value="{{this.value}}"
+               min="0"
+               max="7" />
+        <button type="button"
+                class="wod-mf-remove"
+                data-mf-remove="flaws"
+                data-index="{{this.index}}">−</button>
+      </li>
+      {{/each}}
+    </ul>
+    <button type="button"
+            class="wod-mf-add"
+            data-mf-add="flaws">+ Add Flaw</button>
+  </section>
+
+  <section class="wod-pe-inventory">
+    <div data-section-header
+         data-title="Equipped Inventory"></div>
+    <div class="wod-inv-summary">
+      {{#if inventoryGroups.weapon.length}}
+      <h4>Weapons</h4>
+      <ul>
+        {{#each inventoryGroups.weapon}}
+        <li>{{this.name}} <span class="wod-inv-stat">{{this.system.damage}}</span></li>
+        {{/each}}
+      </ul>
+      {{/if}}
+      {{#if inventoryGroups.armor.length}}
+      <h4>Armor</h4>
+      <ul>
+        {{#each inventoryGroups.armor}}
+        <li>{{this.name}} <span class="wod-inv-stat">soak {{this.system.soak}}</span></li>
+        {{/each}}
+      </ul>
+      {{/if}}
+      {{#if inventoryGroups.gear.length}}
+      <h4>Gear</h4>
+      <ul>
+        {{#each inventoryGroups.gear}}
+        <li>{{this.name}}</li>
+        {{/each}}
+      </ul>
+      {{/if}}
+      {{#if inventoryEmpty}}
+      <p class="wod-empty">No equipped items.</p>
+      {{/if}}
+    </div>
+    <button type="button"
+            class="wod-inv-manage"
+            data-manage-inventory>Manage Inventory…</button>
+  </section>
+
+</div>

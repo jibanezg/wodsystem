@@ -45,6 +45,9 @@ export class WodPreRollDialog {
       isSpellCast: options.isSpellCast ?? rollContext.requiresClassification ?? false,
       classification: rollContext.classification ?? null,
       interceptReason: rollContext.interceptReason ?? "GM Intercept enabled",
+      // Specialty fields from roll context (auto-detected by action handlers)
+      specialty: rollContext.specialty ?? false,
+      specialtyText: rollContext.specialtyText ?? rollContext.specialtySource ?? "",
       // Adjustable fields
       poolAdjustment: 0,
       difficultyAdjustment: 0,
@@ -82,6 +85,11 @@ export class WodPreRollDialog {
       const qReduction = Math.min(adjustments.quintessenceSpend, 3);
       adjusted.difficulty = Math.max(2, (adjusted.difficulty ?? 6) - qReduction);
       adjusted.quintessenceSpent = qReduction;
+    }
+
+    // Specialty override (GM can toggle specialty on/off)
+    if (adjustments.specialtyOverride !== undefined) {
+      adjusted.specialty = !!adjustments.specialtyOverride;
     }
 
     // Classification override (spells only)

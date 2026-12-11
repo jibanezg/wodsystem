@@ -73,6 +73,10 @@
     padding: 4px 12px;
     margin: 0;
     background: #e0e0e0;
+    /* STORY-11.11 surgical: explicit dark text — themes overrode inherited color to white,
+       making inactive tabs unreadable on the light grey background. Falls back to #000
+       so any theme without --wod-text-main still gets readable contrast. */
+    color: var(--wod-text-main, #000);
     border-right: 1px solid #ccc;
     cursor: pointer;
     font-size: 11px;
@@ -83,6 +87,7 @@
 
 .wod.sheet.actor .sheet-tabs .item:hover {
     background: #d0d0d0;
+    color: var(--wod-text-main, #000);
 }
 
 .wod.sheet.actor .sheet-tabs .item.active {
@@ -738,6 +743,142 @@
 /* Hidden input field for form submission */
 .wod.sheet.actor .dot-input, .health-input {
     display: none;
+}
+
+/* STORY-10.1 (2026-04-24): Specialty button + popover (replaces old inline input) */
+
+/* Trigger button inside the dot-container, positioned to the left of the dots.
+   Dots remain right-aligned; button sits immediately before them with a small gap. */
+.wod.sheet.actor .dot-container .specialty-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    margin-right: 4px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--wod-primary, #2D5016);
+    cursor: pointer;
+    font-size: 0.7em;
+    line-height: 1;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+    flex: 0 0 auto;
+}
+.wod.sheet.actor .dot-container .specialty-button:hover,
+.wod.sheet.actor .dot-container .specialty-button:focus {
+    background: rgba(45, 80, 22, 0.1);
+    border-color: var(--wod-primary, #2D5016);
+    outline: none;
+}
+.wod.sheet.actor .dot-container .specialty-button i {
+    pointer-events: none;
+}
+
+/* Red-outline warning on trait labels that require a specialty but have none (AC8) */
+.wod.sheet.actor .trait-label.specialty-required.missing,
+.wod.sheet.actor .ability-name-input.specialty-required.missing {
+    outline: 1px solid #b23a3a;
+    outline-offset: 1px;
+    border-radius: 2px;
+}
+
+/* Popover (mounted on document.body, anchored via JS) */
+.wod-specialty-popover {
+    min-width: 220px;
+    max-width: 320px;
+    padding: 8px 10px 10px;
+    background: #f4efe5;
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    font-family: "Signika", sans-serif;
+    font-size: 0.85em;
+    color: #1a1a1a;
+}
+.wod-specialty-popover__header {
+    font-weight: 600;
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(45, 80, 22, 0.3);
+    color: var(--wod-primary, #2D5016);
+}
+.wod-specialty-popover__list {
+    list-style: none;
+    margin: 0 0 6px 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-height: 22px;
+}
+.wod-specialty-popover__empty {
+    font-style: italic;
+    color: #888;
+    font-size: 0.9em;
+}
+.wod-specialty-popover__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 8px;
+    background: rgba(45, 80, 22, 0.12);
+    border: 1px solid rgba(45, 80, 22, 0.4);
+    border-radius: 10px;
+    font-size: 0.9em;
+}
+.wod-specialty-popover__chip-label {
+    line-height: 1;
+}
+.wod-specialty-popover__chip-remove {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: #664;
+    font-size: 1em;
+    line-height: 1;
+    cursor: pointer;
+    border-radius: 50%;
+}
+.wod-specialty-popover__chip-remove:hover {
+    background: rgba(178, 58, 58, 0.15);
+    color: #b23a3a;
+}
+.wod-specialty-popover__form {
+    display: flex;
+    gap: 4px;
+    align-items: stretch;
+}
+.wod-specialty-popover__input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 2px 6px;
+    border: 1px solid #ccc;
+    border-radius: 2px;
+    font-size: 0.9em;
+    background: #fff;
+}
+.wod-specialty-popover__input:focus {
+    border-color: var(--wod-primary, #2D5016);
+    outline: none;
+}
+.wod-specialty-popover__add {
+    flex: 0 0 auto;
+    padding: 0 8px;
+    border: 1px solid var(--wod-primary, #2D5016);
+    border-radius: 2px;
+    background: var(--wod-primary, #2D5016);
+    color: #fff;
+    font-size: 0.85em;
+    cursor: pointer;
+}
+.wod-specialty-popover__add:hover {
+    filter: brightness(1.1);
 }
 
 /* Biography Tab Content */

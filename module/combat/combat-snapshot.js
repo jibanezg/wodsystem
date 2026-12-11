@@ -1,3 +1,12 @@
+import { getTraitSpecialties, getSecondaryEntrySpecialties } from "../migration/specialty-migration.js";
+import { computeSpecialAdvantageCapabilities } from "./special-advantage-capabilities.js";
+import { CombatMemory } from "./domain/combat-memory.js";
+import { armorDexPenalty } from "./actions/weapon-stats.js";
+import { equippedShield } from "../items/shield.js";
+import { movementRates, movementActionPenalty } from "./domain/movement-rates.js";
+import { toMeters } from "./domain/assimilate.js";
+import { woundsIgnoredThisRound } from "./domain/willpower-wounds.js";
+
 /**
  * CombatSnapshot — Immutable read of actor state at the start of a resolution chain.
  * Domain classes always read from a snapshot, never directly from a live actor.
@@ -18,12 +27,33 @@ export class CombatSnapshot {
     // Flatten nested attributes/abilities into simple {name: value} maps.
     // Actor data stores: system.attributes.physical.Dexterity = 3
     // Combat domain expects: snapshot.system.attributes.dexterity = 3
+    // STORY-10.1: Also builds a parallel specialties map for combat specialty lookup.
     const flatAttrs = CombatSnapshot.#flatten(actor.system?.attributes ?? {});
     const flatAbils = CombatSnapshot.#flatten(actor.system?.abilities ?? {});
+    const specialties = {};
+
+    // Build specialties map from attributes and abilities. Values are string[].
+    // STORY-10.1 (2026-04-24): multi-specialty shape — each trait may have N specialties.
+    for (const cat of ["physical", "social", "mental"]) {
+      const attrs = actor.system?.attributes?.[cat];
+      if (!attrs || typeof attrs !== "object") continue;
+      for (const name of Object.keys(attrs)) {
+        const specs = getTraitSpecialties(actor, name);
+        if (specs.length > 0) specialties[name.toLowerCase()] = specs;
+      }
+    }
+    for (const cat of ["talents", "skills", "knowledges"]) {
+      const abils = actor.system?.abilities?.[cat];
+      if (!abils || typeof abils !== "object") continue;
+      for (const name of Object.keys(abils)) {
+        const specs = getTraitSpecialties(actor, name);
+        if (specs.length > 0) specialties[name.toLowerCase()] = specs;
+      }
+    }
 
     // Merge secondary abilities (custom player-defined: system.secondaryAbilities.{category}[])
-    // Each entry is { name: string, value: number }. Merged into same flat map so gates work.
-    // Secondary abilities override standard abilities if names collide (player chose to specialize).
+    // Each entry is { name, value, specialties: string[] }. Secondary abilities override
+    // standard abilities if names collide (player chose to specialize).
     const secondary = actor.system?.secondaryAbilities ?? {};
     for (const category of ["talents", "skills", "knowledges"]) {
       const entries = secondary[category];
@@ -35,9 +65,32 @@ export class CombatSnapshot {
           if (!isNaN(val) && val > 0) {
             flatAbils[key] = val;
           }
+          // Read the entry's own specialties: a lookup by name would return the
+          // primary trait's list when names collide (e.g. secondary "Martial Arts").
+          const specs = getSecondaryEntrySpecialties(entry);
+          if (specs.length > 0) specialties[key] = specs;
         }
       }
     }
+
+    // ADR-021: Stamina / Magick Armor effects are trait bonuses, not loose dice. "+1 Stamina"
+    // raises effective Stamina wherever combat reads it (soak, Stamina pools); Magick Armor
+    // is armor in SoakCalculator (soaks lethal, works in Swift mode).
+    const effectTraits = CombatSnapshot.#sumTraitEffects(effects);
+    if (effectTraits.stamina) flatAttrs.stamina = (flatAttrs.stamina ?? 0) + effectTraits.stamina;
+
+    // Items rules R05: worn armor's Dexterity penalty applies to every Dexterity-based pool in
+    // combat (attacks, dodge...). Lowering effective Dexterity covers them all in one place.
+    // Armor with the "no Dexterity penalty" property is exempt.
+    const armorPenalty = items
+      .filter(i => i.type === "armor" && i.system?.equipped)
+      .reduce((total, i) => total + armorDexPenalty(i.system), 0);
+    if (armorPenalty > 0 && flatAttrs.dexterity != null) {
+      flatAttrs.dexterity = Math.max(0, flatAttrs.dexterity - armorPenalty);
+    }
+
+    // M20 movement: how far the token has moved this round, and the dice that costs its actions
+    const movement = CombatSnapshot.#roundMovement(actor, flatAttrs.dexterity);
 
     const data = foundry.utils.deepClone({
       id: actor.id,
@@ -47,18 +100,70 @@ export class CombatSnapshot {
         health: actor.system?.health ?? actor.system?.miscellaneous?.health ?? {},
         attributes: flatAttrs,
         abilities: flatAbils,
+        specialties,
         spheres: actor.system?.spheres ?? {},
         combat: actor.system?.combat ?? {},
-        essence: actor.system?.essence,
+        essence: actor.system?.advantages?.essence?.current ?? actor.system?.essence,
         arete: actor.system?.arete,
         primalUtility: actor.system?.primalUtility,
         miscellaneous: actor.system?.miscellaneous ?? {},
+        modifiers: effectTraits,
       },
       items,
       effects,
+      // STORY-084: combat memory (cooldowns, accumulators) travels with the snapshot so
+      // maneuver gates can read it — the snapshot has no getFlag().
+      flags: { wodsystem: { [CombatMemory.FLAG_KEY]: CombatMemory.get(actor) } },
+      movement,
+      // M20: a Willpower point spent this round to ignore wound penalties
+      woundsIgnored: woundsIgnoredThisRound(actor),
       capabilities: CombatSnapshot.#computeCapabilities(actor),
     });
     return Object.freeze(data);
+  }
+
+  /**
+   * Distance the actor's combat token has moved this round (its movement history — cleared at
+   * the start of each round by WodCombat) and the resulting action penalty.
+   * @returns {{ yards: number, penaltyDice: number }}
+   */
+  static #roundMovement(actor, dexterity) {
+    const none = { yards: 0, penaltyDice: 0 };
+    try {
+      if (dexterity == null || !globalThis.game?.combat?.started) return none;
+      const token = actor?.token
+        ?? game.combat.combatants?.find?.(c => c.actorId === actor?.id && c.token)?.token
+        ?? null;
+      const history = token?.movementHistory ?? [];
+      if (!token?.measureMovementPath || history.length < 2) return none;
+      const distance = token.measureMovementPath(history)?.distance ?? 0;
+      const yards = toMeters(distance, token.parent?.grid?.units ?? "") / 0.9144;
+      const health = actor.system?.miscellaneous?.health ?? actor.system?.health ?? {};
+      const levels = Array.isArray(health.levels) ? health.levels : Object.values(health.levels ?? {});
+      const rates = movementRates({ dexterity, healthLevels: levels });
+      return { yards, penaltyDice: movementActionPenalty(yards, rates) };
+    } catch {
+      return none;
+    }
+  }
+
+  /** Keys summed from the actor's own (direction "self") enabled effects. */
+  static TRAIT_EFFECT_KEYS = {
+    "system.modifiers.stamina": "stamina",
+    "system.modifiers.magickArmor": "magickArmor",
+  };
+
+  static #sumTraitEffects(effects) {
+    const totals = { stamina: 0, magickArmor: 0 };
+    for (const effect of effects) {
+      if (!effect || effect.disabled) continue;
+      for (const change of effect.changes ?? []) {
+        const field = CombatSnapshot.TRAIT_EFFECT_KEYS[change?.key];
+        if (!field || (change.direction ?? "self") !== "self") continue;
+        totals[field] += Number(change.value) || 0;
+      }
+    }
+    return totals;
   }
 
   /**
@@ -99,6 +204,9 @@ export class CombatSnapshot {
         // Check if it's a value object like { current: 5, maximum: 10 }
         if ("current" in val || "permanent" in val || "temporary" in val) {
           flat[key.toLowerCase()] = val;
+        // STORY-10.1: Nested specialty shape — canonical { value, specialties: [] } or legacy { value, specialty: "" }
+        } else if ("value" in val && ("specialties" in val || "specialty" in val)) {
+          flat[key.toLowerCase()] = Number(val.value) || 0;
         } else {
           // Category object like { Dexterity: "3", Stamina: "2" }
           for (const subKey of Object.keys(val)) {
@@ -107,7 +215,12 @@ export class CombatSnapshot {
             if (!isNaN(subNum) && typeof subVal !== "object") {
               flat[subKey.toLowerCase()] = subNum;
             } else if (subVal !== null && typeof subVal === "object") {
-              flat[subKey.toLowerCase()] = subVal;
+              // STORY-10.1: Nested specialty shape within a category (both canonical and legacy)
+              if ("value" in subVal && ("specialties" in subVal || "specialty" in subVal)) {
+                flat[subKey.toLowerCase()] = Number(subVal.value) || 0;
+              } else {
+                flat[subKey.toLowerCase()] = subVal;
+              }
             }
           }
         }
@@ -131,7 +244,12 @@ export class CombatSnapshot {
 
     const hasSphere = (name, min) => (spheres[name] ?? 0) >= min;
     const hasItemFlag = (flag) => items.some(i => i.system?.[flag]);
-    const hasEffectFlag = (flag) => effects.some(e => e.flags?.wodsystem?.[flag]);
+    // An enabled effect grants a capability through its flag, or through a "system.behaviors.<flag>"
+    // change (how the Effect Manager and status-effect templates express it).
+    const behaviorOn = (c, flag) => c?.key === `system.behaviors.${flag}`
+      && ![0, "0", false, "false", "", null, undefined].includes(c.value);
+    const hasEffectFlag = (flag) => effects.some(e => !e.disabled
+      && (e.flags?.wodsystem?.[flag] || (e.changes ?? []).some(c => behaviorOn(c, flag))));
 
     // Casting
     const canCastEffects = (actor.system?.arete ?? 0) > 0
@@ -140,6 +258,9 @@ export class CombatSnapshot {
       || hasEffectFlag("grantsCasting");
 
     const aretePool = (actor.system?.arete ?? 0) || (actor.system?.primalUtility ?? 0);
+
+    const inApocalypticForm = effects.some(e => !e.disabled
+      && ["conditionId", "coreEffectId", "sourceTemplateId"].some(k => e.flags?.wodsystem?.[k] === "apocalypticForm"));
 
     return {
       // Casting
@@ -177,12 +298,45 @@ export class CombatSnapshot {
       // Weapon as instrument
       isWeaponAnInstrument: items.some(i =>
         i.system?.equipped && i.system?.instrument?.isInstrument
-        && ["melee-blade", "melee-club", "melee-axe"].includes(i.system?.weapon_category)
+        && (i.system?.weapon_category?.startsWith("melee-") ?? false)
       ) || hasEffectFlag("weaponIsInstrument"),
 
-      // Soak rules
-      soakRulesDefined: ["Mortal", "Mage", "Technocrat", "Spirit"].includes(type)
+      // Soak rules (NPC variants share their base type's soak rules — R07). Demons and the
+      // Earthbound soak like mortals (Stamina vs bashing; armor and effects for lethal /
+      // aggravated). In apocalyptic form a demon also soaks lethal with Stamina (D:tF): the
+      // "Apocalyptic Form" status condition grants soaksLethal. The Earthbound always soak
+      // lethal (no mortal guise) — see soaksLethalDamage below. Table ruling 2026-12-02.
+      soakRulesDefined: [
+        "Mortal", "Mage", "Technocrat", "Spirit", "Demon", "Earthbound",
+        "Mortal-NPC", "Mage-NPC", "Technocrat-NPC", "Paragon-NPC", "Demon-NPC", "Earthbound-NPC",
+      ].includes(type)
         || hasEffectFlag("soakRulesDefined"),
+
+      // Special Advantages (natural weapons, natural armor, soak lethal/aggravated).
+      // The Earthbound have no mortal guise: they always soak lethal with Stamina (table
+      // ruling 2026-12-02). Demons need the "Apocalyptic Form" condition for that.
+      ...(() => {
+        const sa = computeSpecialAdvantageCapabilities(actor.system, hasEffectFlag);
+        if (["Earthbound", "Earthbound-NPC"].includes(type)) sa.soaksLethalDamage = true;
+        return sa;
+      })(),
+
+      // In apocalyptic form (the "Apocalyptic Form" status condition — applied as a core effect,
+      // or from the status-effect library, which only records sourceTemplateId)
+      inApocalypticForm,
+      // The Earthbound soak through their reliquary (D:tF, table ruling 2026-12-03):
+      //   "improvised" — roll temporary Willpower (+ armor from apocalyptic-form / lore effects)
+      //   "perfect"    — permanent Willpower comes off the damage, no roll
+      //   "location"   — only mass damage (explosions, area attacks, GM call) harms it
+      // In apocalyptic form they use the normal rules (Stamina + armor) instead.
+      reliquarySoak: (["Earthbound", "Earthbound-NPC"].includes(type)
+        && ["improvised", "perfect", "location"].includes(actor.system?.reliquary)
+        && !inApocalypticForm)
+        ? actor.system.reliquary : null,
+
+      // M20 shields: the best equipped one ({ name, rating, difficulty, soaksAggravated,
+      // occupiesHand }) or null — attack difficulty in hand-to-hand, success reduction vs projectiles
+      shield: equippedShield([...items]),
     };
   }
 }

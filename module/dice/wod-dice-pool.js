@@ -31,11 +31,14 @@ export class WodDicePool {
       difficulty: baseDifficulty = 6,
       specialty = false,
       extraModifiers = [],
+      effectsApplied = false,
     } = rollContext;
 
-    // Collect modifiers from EffectRegistry (direction:"self" only)
+    // Collect modifiers from EffectRegistry (direction:"self" only). Callers that already
+    // folded them into pool/difficulty (CombatResolver attack step) pass effectsApplied
+    // so wound penalties and effects aren't counted twice.
     let registryModifiers = [];
-    if (actor && game.wod?.effects) {
+    if (actor && !effectsApplied && game.wod?.effects) {
       registryModifiers = game.wod.effects.getModifiers(actor, rollContext);
     }
 
@@ -47,6 +50,7 @@ export class WodDicePool {
     let finalDifficulty = baseDifficulty;
     let autoSuccesses = 0;
     let autoFails = 0;
+    let willpowerSuccesses = 0; // M20: Willpower success — never cancelled by 1s
 
     for (const mod of allModifiers) {
       switch (mod.type) {
@@ -61,6 +65,9 @@ export class WodDicePool {
           break;
         case "autoFail":
           autoFails += mod.value;
+          break;
+        case "willpower":
+          willpowerSuccesses += Math.max(0, Number(mod.value) || 0);
           break;
         default:
           finalPool += mod.value; // legacy fallback
@@ -81,7 +88,7 @@ export class WodDicePool {
 
     // Process results
     const dice = [];
-    let successes = autoSuccesses;
+    let successes = autoSuccesses - autoFails; // auto-fails cancel successes like rolled 1s
     let ones = autoFails;
     let rawDiceSuccesses = 0;
 
@@ -109,10 +116,12 @@ export class WodDicePool {
 
     // M20: Botch only when NO dice showed a success AND at least one die showed a 1
     const rolledOnes = ones - autoFails;
-    const botch = rawDiceSuccesses === 0 && rolledOnes > 0;
+    // A Willpower success can't be cancelled, so a roll that spent one can't botch.
+    const botch = rawDiceSuccesses === 0 && rolledOnes > 0 && willpowerSuccesses === 0;
 
     return {
-      successes: Math.max(0, successes),
+      successes: Math.max(0, successes) + willpowerSuccesses,
+      willpowerSuccesses,
       ones,
       botch,
       total: roll.total,
@@ -142,6 +151,7 @@ export class WodDicePool {
     let finalDifficulty = this.difficulty;
     let autoSuccesses = 0;
     let autoFails = 0;
+    let willpowerSuccesses = 0; // M20: Willpower success — never cancelled by 1s
 
     this.modifiers.forEach(mod => {
       const modType = mod.type || "poolBonus";
@@ -158,6 +168,9 @@ export class WodDicePool {
         case "autoFail":
           autoFails += mod.value;
           break;
+        case "willpower":
+          willpowerSuccesses += Math.max(0, Number(mod.value) || 0);
+          break;
         default:
           finalPool += mod.value;
       }
@@ -170,7 +183,7 @@ export class WodDicePool {
     await roll.evaluate();
 
     const results = [];
-    let successes = autoSuccesses;
+    let successes = autoSuccesses - autoFails; // auto-fails cancel successes like rolled 1s
     let ones = autoFails;
     let rawDiceSuccesses = 0;
 
@@ -197,12 +210,15 @@ export class WodDicePool {
     });
 
     const rolledOnes = ones - autoFails;
-    const isBotch = rawDiceSuccesses === 0 && rolledOnes > 0;
-    const isSuccess = successes > 0;
+    // A Willpower success can't be cancelled, so a roll that spent one can't botch.
+    const isBotch = rawDiceSuccesses === 0 && rolledOnes > 0 && willpowerSuccesses === 0;
+    const finalSuccesses = Math.max(0, successes) + willpowerSuccesses;
+    const isSuccess = finalSuccesses > 0;
 
     return {
       roll,
-      successes: Math.max(0, successes),
+      successes: finalSuccesses,
+      willpowerSuccesses,
       ones,
       isBotch,
       isSuccess,

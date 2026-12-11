@@ -1,0 +1,85 @@
+/* ============================================================
+   WoD v2 Design System — Canonical Tokens
+   ============================================================
+   Single source of truth for the new UI. Every var(--wod-*) used
+   in styles/v2/** must be defined here OR in a theme file.
+
+   Rules (enforced by scripts/lint-v2-css.mjs):
+   1. Zero !important rules in styles/v2/**
+   2. Zero references to undefined --wod-* tokens
+   3. Per-creature accents come from themes/{creature}.css
+
+   Per-creature primary colours (locked, see catalogue 12-1):
+     Mortal      #2D5016
+     Mage        #7B2CBF
+     Technocrat  #4682B4
+     Spirit      #4A90E2
+     Demon       #FF8C00
+     Earthbound  #2F5F3F
+   ============================================================ */
+
+:root {
+  /* --- Background surface elevations ------------------------ */
+  --wod-color-bg-1: #1a1a1d;
+  --wod-color-bg-2: #25252a;
+  --wod-color-bg-3: #30303a;
+
+  /* --- Foreground text -------------------------------------- */
+  --wod-color-fg-primary:  #e8e6e1;
+  --wod-color-fg-muted:    #a8a6a1;
+  --wod-color-fg-inverse:  #1a1a1d;
+
+  /* --- Accent (overridable per-user) ------------------------ */
+  --wod-color-accent-base:   #b8860b;
+  --wod-color-accent-hover:  #d8a82b;
+  --wod-color-accent-active: #8c660a;
+
+  /* --- Semantic --------------------------------------------- */
+  --wod-color-success: #4caf50;
+  --wod-color-warning: #f0a020;
+  --wod-color-danger:  #d32f2f;
+  --wod-color-info:    #4a90e2;
+
+  /* --- Per-creature (defaults; overridden by themes/*.css) -- */
+  --wod-color-creature-primary:   var(--wod-color-accent-base);
+  --wod-color-creature-secondary: var(--wod-color-accent-hover);
+  --wod-color-creature-ornament:  none;
+
+  /* --- Radius ----------------------------------------------- */
+  --wod-radius-xs:   2px;
+  --wod-radius-sm:   4px;
+  --wod-radius-md:   6px;
+  --wod-radius-lg:   10px;
+  --wod-radius-pill: 999px;
+
+  /* --- Spacing scale (4 px base) ---------------------------- */
+  --wod-space-1:  4px;
+  --wod-space-2:  8px;
+  --wod-space-3: 12px;
+  --wod-space-4: 16px;
+  --wod-space-5: 20px;
+  --wod-space-6: 24px;
+  --wod-space-7: 32px;
+  --wod-space-8: 48px;
+
+  /* --- Shadow ----------------------------------------------- */
+  --wod-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --wod-shadow-md: 0 3px 8px rgba(0, 0, 0, 0.35);
+  --wod-shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
+
+  /* --- Typography ------------------------------------------- */
+  --wod-font-sans:  "Signika", "Segoe UI", system-ui, sans-serif;
+  --wod-font-serif: "EB Garamond", Georgia, serif;
+  --wod-font-mono:  "JetBrains Mono", "Consolas", ui-monospace, monospace;
+
+  /* --- Z-index layers --------------------------------------- */
+  --wod-z-tooltip: 1000;
+  --wod-z-popover: 1100;
+  --wod-z-modal:   1200;
+  --wod-z-toast:   1300;
+}
+
+/* User accent override hook — set via body[data-user-accent] in JS */
+body[data-user-accent] {
+  --wod-color-accent-base: var(--wod-user-accent, var(--wod-color-accent-base));
+}

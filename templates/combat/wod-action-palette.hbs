@@ -9,6 +9,7 @@
 
   {{!-- Header --}}
   <div class="wod-pal-header">
+    <button type="button" class="wod-bar-collapse" title="Collapse / expand the combat actions bar"><i class="fas fa-chevron-down"></i></button>
     <strong>{{wodPalette.name}}</strong>
     {{#if wodPalette.isMyTurn}}
       <span class="wod-badge wod-badge-active">DECLARE</span>
@@ -19,7 +20,69 @@
 
   {{!-- Cannot act --}}
   {{#if wodPalette.isStunned}}
-  <div class="wod-stunned">Cannot act — conditions prevent all actions</div>
+  <div class="wod-stunned">
+    Cannot act this turn{{#if wodPalette.blockingConditions.length}}:{{/if}}
+    {{#each wodPalette.blockingConditions}}<div><strong>{{name}}</strong>{{#if ends}} — {{ends}}{{/if}}</div>{{/each}}
+  </div>
+  {{/if}}
+
+  {{!-- How many actions this turn (R09 split), right on the palette --}}
+  {{#if wodPalette.isMyTurn}}
+  <div class="wod-actions-bar">
+    <label title="Doing several things this turn? Your lowest dice pool among them is divided between them.">Actions
+      <select class="wod-split-select">
+        <option value="1" {{#if (eq wodPalette.declaredActionCount 1)}}selected{{/if}}>1</option>
+        <option value="2" {{#if (eq wodPalette.declaredActionCount 2)}}selected{{/if}}>2</option>
+        <option value="3" {{#if (eq wodPalette.declaredActionCount 3)}}selected{{/if}}>3</option>
+      </select>
+    </label>
+    {{#if wodPalette.showFullPoolToggle}}
+    <label title="Time 3 (or a Wonder/Charm granting extra actions): each action keeps its own full pool instead of splitting. The GM sees it in Round Review.">
+      <input type="checkbox" class="wod-full-pool-toggle" {{#if wodPalette.fullPoolOn}}checked{{/if}}> Full pool (Time)
+    </label>
+    {{/if}}
+    {{#if wodPalette.canIgnoreWounds}}
+    <label title="M20: spend 1 Willpower to ignore your wound penalty ({{wodPalette.woundPenalty}} dice) on everything you do this round. Untick to take the point back before the round resolves.">
+      <input type="checkbox" class="wod-ignore-wounds-toggle" {{#if wodPalette.ignoreWoundsOn}}checked{{/if}}> Ignore wounds (1 WP)
+    </label>
+    {{/if}}
+    {{#if wodPalette.showRangedWeapon}}
+    <label title="The ranged weapon (or weapon profile) your shots and reloads use.">Ranged
+      <select class="wod-weapon-select" data-kind="ranged">
+        {{#each wodPalette.rangedWeapons}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </label>
+    {{/if}}
+    {{#if wodPalette.showMeleeWeapon}}
+    <label title="The melee weapon your strikes and weapon maneuvers use.">Melee
+      <select class="wod-weapon-select" data-kind="melee">
+        {{#each wodPalette.meleeWeapons}}<option value="{{key}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+      </select>
+    </label>
+    {{/if}}
+    {{#if wodPalette.isGM}}
+    <label title="Magic, a Wonder or a Storyteller call: the next attack or defense gets ± dice / ± difficulty on its rolls (the declarer's or the opponent's). Applies as entered.">
+      <input type="checkbox" class="wod-adjust-rolls-toggle" {{#if wodPalette.adjustRollsOn}}checked{{/if}}> ± Adjust rolls
+    </label>
+    {{else}}
+    <label title="Magic, a Wonder or a lucky break helping you: your next attack or defense requests extra dice or lower difficulty on YOUR rolls. It applies only if the GM approves it in the Round Review. To hinder your opponent, use the Cast Effect action.">
+      <input type="checkbox" class="wod-adjust-rolls-toggle" {{#if wodPalette.adjustRollsOn}}checked{{/if}}> + Request roll bonus
+    </label>
+    {{/if}}
+    {{#if wodPalette.canDrunken}}
+    <label title="Drunken Style / Broken Rhythm: in a round you win initiative, your attacks are +2 difficulty and anyone blocking, dodging, parrying or disarming them is +3.">
+      <input type="checkbox" class="wod-drunken-toggle" {{#if wodPalette.drunkenOn}}checked{{/if}}> Drunken stance
+    </label>
+    {{/if}}
+  </div>
+  {{#if wodPalette.showAllocation}}
+  <div class="wod-alloc" title="Your lowest pool among these actions, divided between them. Change the numbers to divide it your way; they must add up to the total.">
+    {{wodPalette.splitData.basePool}} dice:
+    {{#each wodPalette.allocation}}
+    <label>{{this.label}} <input type="number" class="wod-alloc-spinner" min="0" value="{{this.dice}}" data-index="{{this.index}}" style="width:3em"></label>
+    {{/each}}
+  </div>
+  {{/if}}
   {{/if}}
 
   {{!-- Already declared actions --}}
@@ -28,9 +91,10 @@
     <span class="wod-group-title">Declared Actions</span>
     {{#each wodPalette.myDeclarations}}
     <div class="wod-declared-item">
-      <span class="wod-declared-label">{{actionId}} {{targetName}}</span>
+      <span class="wod-declared-label">{{actionId}}{{#if fireMode}} ({{fireMode}}){{/if}} {{targetName}}{{#if weaponName}} <small>· {{weaponName}}</small>{{/if}}</span>
       <span class="wod-declared-pool">{{pool}}d / {{difficulty}}</span>
-      {{#if ../../wodPalette.isMyTurn}}
+      {{#each adjustments}}<div class="wod-declared-adj" style="flex-basis:100%"><small>± {{text}} · {{status}}</small></div>{{/each}}
+      {{#if ../wodPalette.isMyTurn}}
       <button class="wod-undo-btn" data-declaration-id="{{id}}" title="Undo">&#10005;</button>
       {{/if}}
     </div>
@@ -45,6 +109,7 @@
     <div class="wod-declared-item wod-declared-defense">
       <span class="wod-declared-label">{{wodPalette.myDefenseIntent.defenseActionId}}</span>
       <span class="wod-declared-pool">{{wodPalette.myDefenseIntent.pool}}d</span>
+      {{#each wodPalette.myDefenseIntent.adjustments}}<div class="wod-declared-adj" style="flex-basis:100%"><small>± {{text}} · {{status}}</small></div>{{/each}}
       {{#if wodPalette.isMyTurn}}
       <button class="wod-undo-btn wod-undo-defense" title="Change defense">&#10005;</button>
       {{/if}}
@@ -95,38 +160,6 @@
 
   {{!-- Footer with options + End Turn --}}
   <div class="wod-pal-foot">
-    {{#unless wodPalette.actionsLocked}}
-    <button class="wod-opt-toggle wod-toggle-advanced">{{#if wodPalette.showAdvanced}}&#9650; Options{{else}}&#9660; Options{{/if}}</button>
-
-    {{#if wodPalette.showAdvanced}}
-    <div class="wod-opts">
-      <label>Fire Mode <select class="wod-fire-mode-select">
-        <option value="single" {{#if (eq wodPalette.fireMode "single")}}selected{{/if}}>Single</option>
-        <option value="burst" {{#if (eq wodPalette.fireMode "burst")}}selected{{/if}}>Burst</option>
-        <option value="auto" {{#if (eq wodPalette.fireMode "auto")}}selected{{/if}}>Auto</option>
-      </select></label>
-      <button class="wod-opt-toggle wod-toggle-split">{{#if wodPalette.showSplit}}&#9650; Single{{else}}&#9660; Split{{/if}}</button>
-      {{#if wodPalette.showSplit}}
-      <div class="wod-split">
-        <label>Actions <select class="wod-split-select">
-          <option value="1" {{#if (eq wodPalette.declaredActionCount 1)}}selected{{/if}}>1</option>
-          <option value="2" {{#if (eq wodPalette.declaredActionCount 2)}}selected{{/if}}>2</option>
-          <option value="3" {{#if (eq wodPalette.declaredActionCount 3)}}selected{{/if}}>3</option>
-        </select></label>
-        {{#if wodPalette.showAllocation}}
-        <div class="wod-alloc">
-          {{wodPalette.splitData.basePool}} dice:
-          {{#each wodPalette.allocation}}
-          <label>#{{math @index "+" 1}} <input type="number" class="wod-alloc-spinner" min="1" value="{{this}}" data-index="{{@index}}" style="width:3em"></label>
-          {{/each}}
-        </div>
-        {{/if}}
-      </div>
-      {{/if}}
-    </div>
-    {{/if}}
-    {{/unless}}
-
     <button class="wod-end-turn">End Turn</button>
   </div>
 

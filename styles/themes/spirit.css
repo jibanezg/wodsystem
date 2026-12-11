@@ -16,10 +16,11 @@
 
 /* Color variables for spirit actor sheets (lowercase) */
 .wod.sheet.actor.spirit {
-    /* Primary Colors - Silver/Blue (ethereal/otherworldly) - Enhanced gradient */
-    --wod-primary: #4A90E2;           /* Sky Blue - ethereal */
-    --wod-primary-dark: #000000;      /* Black - deepest spiritual */
-    --wod-primary-light: #E0F2FF;      /* Bright White-Blue - transcendent */
+    /* Primary Colors — bridged to v2 design tokens (Story 12-5b 2026-04-27).
+     * Hex fallbacks preserve pre-v2 behaviour. v2 source: styles/v2/themes/spirit.css. */
+    --wod-primary: var(--wod-color-creature-primary, #4A90E2);    /* Sky Blue — ethereal */
+    --wod-primary-dark: #000000;                                  /* Black — no v2 equivalent */
+    --wod-primary-light: var(--wod-color-creature-secondary, #E0F2FF); /* Bright White-Blue — transcendent */
     
     /* Background Colors - Ethereal/Misty */
     --wod-bg-main: #F5F7FA;           /* Misty white */
@@ -68,10 +69,10 @@
 
 /* Color variables for Spirit dialogs (capital S - Foundry auto-capitalizes) */
 .wod.dialog.spirit {
-    /* Primary Colors - Silver/Blue (ethereal/otherworldly) - Enhanced gradient */
-    --wod-primary: #4A90E2;
+    /* Primary Colors — bridged to v2 tokens (Story 12-5b). */
+    --wod-primary: var(--wod-color-creature-primary, #4A90E2);
     --wod-primary-dark: #000000;
-    --wod-primary-light: #E0F2FF;
+    --wod-primary-light: var(--wod-color-creature-secondary, #E0F2FF);
     
     /* Background Colors */
     --wod-bg-main: #F5F7FA;

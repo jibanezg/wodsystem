@@ -50,6 +50,21 @@ export class WodCombat extends Combat {
   }
 
   /**
+   * Movement is per ROUND in WoD (walk / jog / run per turn = per round). Foundry clears a
+   * token's movement history when that combatant's turn starts; we clear everyone's at the
+   * start of the round instead, so moving before your turn and again after it still counts
+   * against the same limit (MovementTracker).
+   * @override
+   */
+  async _clearMovementHistoryOnStartTurn(_combatant, _context) {}
+
+  /** @override */
+  async _onStartRound(context) {
+    await super._onStartRound?.(context);
+    await this.clearMovementHistories?.();
+  }
+
+  /**
    * Schema fields for WodCombat.
    */
   static get SYSTEM_DEFAULTS() {

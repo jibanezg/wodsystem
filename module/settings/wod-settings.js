@@ -40,6 +40,8 @@ export class WodSettings {
 
     // --- Recovery ---
     WodSettings.#reg("patchEmUpEnabled", Boolean, false);
+    // Wound penalties on rolls made from the character sheet (combat rolls always apply them)
+    WodSettings.#reg("sheetRollWoundPenalties", Boolean, true);
 
     // --- Magick ---
     WodSettings.#reg("hollywoodReality", Boolean, false);
@@ -52,6 +54,36 @@ export class WodSettings {
 
     // --- Narrative ---
     WodSettings.#reg("psychologicalAftermath", Boolean, false);
+
+    // --- UI / styling ---
+    // STORY-11.11 Phase 0: rollback flag for the character-sheet CSS cleanup.
+    // When true, the frozen pre-cleanup CSS in `styles/legacy/` is injected on top
+    // of the live bundle, restoring 2026-04-26-baseline behavior.
+    WodSettings.#reg("useLegacyStylesheets", Boolean, false, {
+      scope: "client",
+      onChange: () => {
+        // Hot-toggle: ask the user to refresh so the page-level <link> tags reflect the change.
+        ui.notifications?.info?.("Legacy stylesheets toggled — refresh the page (F5) to apply.");
+      },
+    });
+
+    // STORY-12.3: Global flag for the v2 UI overhaul. When true, the v2 stylesheets
+    // and ui-v2 entrypoint are loaded; when false (default), the legacy UI runs.
+    // All-or-nothing rollout — no per-feature flags.
+    WodSettings.#reg("useNewUI", Boolean, false, {
+      scope: "client",
+      onChange: () => {
+        ui.notifications?.info?.("New UI toggled — refresh the page (F5) to apply.");
+      },
+    });
+
+    // --- Migration (hidden, not shown in settings UI) ---
+    game.settings.register("wodsystem", "specialtyMigrationComplete", {
+      scope: "world",
+      config: false,
+      type: Boolean,
+      default: false,
+    });
   }
 
   /**
@@ -92,6 +124,7 @@ export class WodSettings {
   static get knockoutRules() { return game.settings.get("wodsystem", "knockoutRules"); }
   static get mookRules() { return game.settings.get("wodsystem", "mookRules"); }
   static get drunkenStyleEnabled() { return game.settings.get("wodsystem", "drunkenStyleEnabled"); }
+  static get sheetRollWoundPenalties() { return game.settings.get("wodsystem", "sheetRollWoundPenalties"); }
   static get standoffEnabled() { return game.settings.get("wodsystem", "standoffEnabled"); }
 
   // --- Recovery ---
@@ -108,4 +141,11 @@ export class WodSettings {
 
   // --- Narrative ---
   static get psychologicalAftermath() { return game.settings.get("wodsystem", "psychologicalAftermath"); }
+
+  // --- UI / styling ---
+  static get useLegacyStylesheets() { return game.settings.get("wodsystem", "useLegacyStylesheets"); }
+  static get useNewUI() { return game.settings.get("wodsystem", "useNewUI"); }
+
+  // --- Migration ---
+  static get specialtyMigrationComplete() { return game.settings.get("wodsystem", "specialtyMigrationComplete"); }
 }

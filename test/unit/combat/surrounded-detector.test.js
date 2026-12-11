@@ -92,9 +92,15 @@ describe('SurroundedDetector — isHostile()', () => {
     expect(SurroundedDetector.isHostile({ disposition: 0 }, { disposition: 1 })).toBe(false);
   });
 
-  it('neutral vs hostile = true (bystander surrounded by hostiles)', () => {
-    expect(SurroundedDetector.isHostile({ disposition: 0 }, { disposition: -1 })).toBe(true);
-    expect(SurroundedDetector.isHostile({ disposition: -1 }, { disposition: 0 })).toBe(true);
+  it('neutral vs hostile = false: neutrals never surround anyone and are never surrounded (ruling 2026-12-02)', () => {
+    expect(SurroundedDetector.isHostile({ disposition: 0 }, { disposition: -1 })).toBe(false);
+    expect(SurroundedDetector.isHostile({ disposition: -1 }, { disposition: 0 })).toBe(false);
+  });
+
+  it('a hostile ringed by players is surrounded too (the check works both ways)', () => {
+    const at = (id, x, y, disposition) => ({ id, x, y, disposition, gridSize: 100 });
+    const tokens = [at("orc", 100, 100, -1), at("p1", 0, 100, 1), at("p2", 200, 100, 1), at("bystander", 100, 0, 0)];
+    expect(SurroundedDetector.countAdjacentHostiles(tokens[0], tokens)).toBe(2); // the neutral doesn't count
   });
 
   it('neutral vs neutral = false', () => {

@@ -50,15 +50,19 @@ describe('registerActions()', () => {
     registerActions(registry);
   });
 
-  it('registers exactly 6 actions (pass removed — End Turn auto-queues)', () => {
+  it('registers exactly 6 actions (pass removed — End Turn auto-queues; move replaced by token dragging)', () => {
     expect(registry.size).toBe(6);
+  });
+
+  it('does NOT register "move" — movement is tracked by dragging the token', () => {
+    expect(registry.has("move")).toBe(false);
   });
 
   const expectedActions = [
     'attack-melee', 'attack-cqc', 'attack-ranged',
     'defense',
     'cast-effect',
-    'move',
+    'reload',
   ];
 
   for (const id of expectedActions) {
@@ -78,7 +82,7 @@ describe('registerActions()', () => {
     });
   }
 
-  const nonAbortActions = ['attack-melee', 'attack-cqc', 'attack-ranged', 'cast-effect', 'move'];
+  const nonAbortActions = ['attack-melee', 'attack-cqc', 'attack-ranged', 'cast-effect', 'reload'];
   for (const id of nonAbortActions) {
     it(`"${id}" has isAbortReaction: false`, () => {
       expect(registry.get(id).isAbortReaction).toBe(false);

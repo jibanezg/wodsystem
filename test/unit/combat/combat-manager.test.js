@@ -250,11 +250,12 @@ describe('WodCombatManager', () => {
   });
 
   describe('endTurn()', () => {
-    it('clears turn conditions and emits TURN_ENDED hook', async () => {
+    it('emits TURN_ENDED; does NOT wipe conditions itself (ConditionLifecycle expires them on the turn change)', async () => {
       const combatant = makeCombatant();
       await WodCombatManager.endTurn(combatant);
 
-      expect(CombatConditionApplicator.clearTurnConditions).toHaveBeenCalledWith(combatant);
+      // Wiping here removed a stun in the same round it was applied (GM clicking End Turn)
+      expect(CombatConditionApplicator.clearTurnConditions).not.toHaveBeenCalled();
       expect(Hooks.callAll).toHaveBeenCalledWith(
         "wod.combat.turnEnded",
         expect.objectContaining({ combatant })

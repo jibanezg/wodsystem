@@ -1,0 +1,11 @@
+{{!-- wod-modal-shell — standard ApplicationV2 modal scaffold. --}}
+<section class="wod-modal-shell" {{#if theme}}data-theme="{{theme}}"{{/if}}>
+  <header class="wod-modal-header">
+    <h2 class="wod-modal-title">{{title}}</h2>
+    <button type="button" class="wod-modal-close" aria-label="Close">×</button>
+  </header>
+  <div class="wod-modal-body" data-slot="body">{{{body}}}</div>
+  {{#if hasFooter}}
+    <footer class="wod-modal-footer" data-slot="footer">{{{footer}}}</footer>
+  {{/if}}
+</section>

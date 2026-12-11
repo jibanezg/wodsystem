@@ -3,7 +3,7 @@ import { AttackCqcAction } from '../../../module/combat/actions/attack-cqc-actio
 import { AttackRangedAction } from '../../../module/combat/actions/attack-ranged-action.js';
 import { DefenseAction } from '../../../module/combat/actions/defense-action.js';
 import { CastEffectAction } from '../../../module/combat/actions/cast-effect-action.js';
-import { MoveAction } from '../../../module/combat/actions/move-action.js';
+import { movementRates, movementBand } from '../../../module/combat/domain/movement-rates.js';
 import { PassAction } from '../../../module/combat/actions/pass-action.js';
 import { WodCombatActionRegistry } from '../../../module/combat/wod-combat-action-registry.js';
 import { registerActions } from '../../../module/combat/actions/register-actions.js';
@@ -71,7 +71,7 @@ describe('Action Handlers', () => {
   // --- Registry ---
 
   describe('registerActions()', () => {
-    it('registers 6 actions (pass removed — End Turn auto-queues)', () => {
+    it('registers 6 actions (pass removed — End Turn auto-queues; move replaced by token dragging; reload added)', () => {
       const registry = new WodCombatActionRegistry();
       registerActions(registry);
       expect(registry.size).toBe(6);
@@ -105,7 +105,7 @@ describe('Action Handlers', () => {
       const ctx = AttackMeleeAction.buildAttackContext(makeSnapshot({
         items: [meleeWeapon({ damage_rating: 5, damage_type: "L" })],
       }));
-      expect(ctx.weaponBonus).toBe(5);
+      expect(ctx.weaponBonus).toBe(7); // M20: melee damage = Strength (2) + weapon (5)
       expect(ctx.damageType).toBe("L");
     });
 
@@ -322,7 +322,7 @@ describe('Action Handlers', () => {
 
       // With weapon, parry available
       const withWeapon = maneuverRegistry.getAvailable("defense", makeSnapshot({
-        items: [{ type: "weapon", system: { weaponType: "melee", equipped: true } }],
+        items: [{ type: "weapon", system: { weapon_category: "melee-blade", equipped: true } }],
       }));
       expect(withWeapon.some(d => d.id === "parry")).toBe(true);
     });
@@ -389,12 +389,28 @@ describe('Action Handlers', () => {
 
   // --- Move ---
 
-  describe('MoveAction', () => {
+  // Movement is no longer an action (tokens are dragged) — the rates live in movement-rates.js
+  describe('Movement rates (R02)', () => {
     it('computes walk/jog/run distances', () => {
-      const ctx = MoveAction.buildContext(makeSnapshot({ attributes: { dexterity: 3 } }));
-      expect(ctx.walkYards).toBe(7);
-      expect(ctx.jogYards).toBe(15); // 12 + 3
-      expect(ctx.runYards).toBe(29); // 20 + 3*3
+      const r = movementRates({ dexterity: 3 });
+      expect(r.walk).toBe(7);
+      expect(r.jog).toBe(15); // 12 + 3
+      expect(r.run).toBe(29); // 20 + 3*3
+    });
+
+    it('Injured or worse moves at half rate; incapacitated or pinned does not move', () => {
+      const injured = movementRates({ dexterity: 3, healthLevels: [{ marked: true }, { marked: true }, { marked: true }] });
+      expect([injured.walk, injured.jog, injured.run]).toEqual([3.5, 7.5, 14.5]);
+      expect(movementRates({ dexterity: 3, healthLevels: [{ marked: true }, { marked: true }] }).run).toBe(29); // Hurt: full
+      expect(movementRates({ dexterity: 3, incapacitated: true }).run).toBe(0);
+    });
+
+    it('paces by cumulative distance this round', () => {
+      const r = movementRates({ dexterity: 3 });
+      expect(movementBand(7, r)).toBe("walk");
+      expect(movementBand(10, r)).toBe("jog");
+      expect(movementBand(29, r)).toBe("run");
+      expect(movementBand(30, r)).toBe("over");
     });
   });
 

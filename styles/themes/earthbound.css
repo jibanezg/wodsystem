@@ -21,10 +21,13 @@
     --wod-input-text: #000000;
     --wod-input-border: #2F5F3F;
     
-    /* Primary Colors - Phantasmagorical/Corruption (subtle ethereal green/corrupted black) - Enhanced gradient */
-    --wod-primary: #2F5F3F !important;            /* Slightly brighter phantasmagorical green */
-    --wod-primary-dark: #000000 !important;       /* Black - deepest corruption */
-    --wod-primary-light: #3F7F5F !important;      /* Slightly brighter ethereal green */
+    /* Primary Colors — bridged to v2 design tokens (Story 12-5b 2026-04-27).
+     * Hex fallbacks preserve pre-v2 behaviour. v2 source: styles/v2/themes/earthbound.css.
+     * !important preserved — earthbound theme is loaded after demon-sheet-overrides.css
+     * which has more specific selectors that would otherwise win. */
+    --wod-primary: var(--wod-color-creature-primary, #2F5F3F) !important;
+    --wod-primary-dark: #000000 !important;
+    --wod-primary-light: var(--wod-color-creature-secondary, #3F7F5F) !important;
     
     /* Background Colors - Light Theme */
     --wod-bg-main: #F5F5F5 !important;            /* Light gray main background */
@@ -1883,10 +1886,10 @@ font-size: 0.85em !important;
 
 /* Color variables for Earthbound dialogs */
 .wod.dialog.earthbound {
-    /* Primary Colors - Phantasmagorical/Corruption */
-    --wod-primary: #2F5F3F;
+    /* Primary Colors — bridged to v2 tokens (Story 12-5b). */
+    --wod-primary: var(--wod-color-creature-primary, #2F5F3F);
     --wod-primary-dark: #000000;
-    --wod-primary-light: #3F7F5F;
+    --wod-primary-light: var(--wod-color-creature-secondary, #3F7F5F);
     
     /* Background Colors */
     --wod-bg-main: #0D0D0D;
@@ -1953,10 +1956,10 @@ form.wod.sheet.actor.earthbound .sheet-header {
 
 /* Override all Demon theme colors for Earthbound */
 .app.window-app.wod.sheet.actor.demon.earthbound {
-    /* Force Earthbound colors */
-    --wod-primary: #2F5F3F !important;
+    /* Force Earthbound colors — bridged to v2 tokens (Story 12-5b). */
+    --wod-primary: var(--wod-color-creature-primary, #2F5F3F) !important;
     --wod-primary-dark: #000000 !important;
-    --wod-primary-light: #3F7F5F !important;
+    --wod-primary-light: var(--wod-color-creature-secondary, #3F7F5F) !important;
     --wod-bg-main: #0D0D0D !important;
     --wod-bg-secondary: #1A1A1A !important;
     --wod-bg-tertiary: #1A2A1A !important;

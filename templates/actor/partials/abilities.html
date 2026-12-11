@@ -6,14 +6,19 @@
         <div class="ability-category">
             <h3>{{i18n 'WODSYSTEM.CharacterSheet.Sections.Talents'}}</h3>
             <div class="ability-list">
-                {{#each actor.system.abilities.talents as |value key|}}
+                {{#each abilityRows.talents}}
                 <div class="ability">
-                    <label class="trait-label" data-trait="{{key}}" data-value="{{value}}" data-category="talents">{{translateRef 'ability' key}}</label>
+                    <label class="trait-label{{#if warning}} specialty-required missing{{/if}}" data-trait="{{key}}" data-value="{{value}}" data-category="talents" {{#if warning}}title="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyRequired.Tooltip'}}"{{else if tooltip}}title="{{tooltip}}"{{/if}}>{{translateRef 'ability' key}}</label>
                     <div class="dot-container" data-ability="talents" data-key="{{key}}">
+                        {{#if showButton}}
+                        <button type="button" class="specialty-button" data-specialty-type="ability" data-trait="{{key}}" data-category="talents" aria-label="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyPopover.OpenAriaLabel' trait=key}}">
+                            <i class="fas fa-bookmark"></i>
+                        </button>
+                        {{/if}}
                         {{#times 5}}
                         <div class="dot {{#if (lt @index ../value)}}filled{{/if}}" data-index="{{@index}}"></div>
                         {{/times}}
-                        <input type="hidden" class="dot-input" name="system.abilities.talents.{{key}}" value="{{value}}"/>
+                        <input type="hidden" class="dot-input" value="{{value}}"/>
                     </div>
                 </div>
                 {{/each}}
@@ -24,14 +29,19 @@
         <div class="ability-category">
             <h3>{{i18n 'WODSYSTEM.CharacterSheet.Sections.Skills'}}</h3>
             <div class="ability-list">
-                {{#each actor.system.abilities.skills as |value key|}}
+                {{#each abilityRows.skills}}
                 <div class="ability">
-                    <label class="trait-label" data-trait="{{key}}" data-value="{{value}}" data-category="skills">{{translateRef 'ability' key}}</label>
+                    <label class="trait-label{{#if warning}} specialty-required missing{{/if}}" data-trait="{{key}}" data-value="{{value}}" data-category="skills" {{#if warning}}title="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyRequired.Tooltip'}}"{{else if tooltip}}title="{{tooltip}}"{{/if}}>{{translateRef 'ability' key}}</label>
                     <div class="dot-container" data-ability="skills" data-key="{{key}}">
+                        {{#if showButton}}
+                        <button type="button" class="specialty-button" data-specialty-type="ability" data-trait="{{key}}" data-category="skills" aria-label="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyPopover.OpenAriaLabel' trait=key}}">
+                            <i class="fas fa-bookmark"></i>
+                        </button>
+                        {{/if}}
                         {{#times 5}}
                         <div class="dot {{#if (lt @index ../value)}}filled{{/if}}" data-index="{{@index}}"></div>
                         {{/times}}
-                        <input type="hidden" class="dot-input" name="system.abilities.skills.{{key}}" value="{{value}}"/>
+                        <input type="hidden" class="dot-input" value="{{value}}"/>
                     </div>
                 </div>
                 {{/each}}
@@ -42,14 +52,19 @@
         <div class="ability-category">
             <h3>{{i18n 'WODSYSTEM.CharacterSheet.Sections.Knowledges'}}</h3>
             <div class="ability-list">
-                {{#each actor.system.abilities.knowledges as |value key|}}
+                {{#each abilityRows.knowledges}}
                 <div class="ability">
-                    <label class="trait-label" data-trait="{{key}}" data-value="{{value}}" data-category="knowledges">{{translateRef 'ability' key}}</label>
+                    <label class="trait-label{{#if warning}} specialty-required missing{{/if}}" data-trait="{{key}}" data-value="{{value}}" data-category="knowledges" {{#if warning}}title="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyRequired.Tooltip'}}"{{else if tooltip}}title="{{tooltip}}"{{/if}}>{{translateRef 'ability' key}}</label>
                     <div class="dot-container" data-ability="knowledges" data-key="{{key}}">
+                        {{#if showButton}}
+                        <button type="button" class="specialty-button" data-specialty-type="ability" data-trait="{{key}}" data-category="knowledges" aria-label="{{i18n 'WODSYSTEM.CharacterSheet.SpecialtyPopover.OpenAriaLabel' trait=key}}">
+                            <i class="fas fa-bookmark"></i>
+                        </button>
+                        {{/if}}
                         {{#times 5}}
                         <div class="dot {{#if (lt @index ../value)}}filled{{/if}}" data-index="{{@index}}"></div>
                         {{/times}}
-                        <input type="hidden" class="dot-input" name="system.abilities.knowledges.{{key}}" value="{{value}}"/>
+                        <input type="hidden" class="dot-input" value="{{value}}"/>
                     </div>
                 </div>
                 {{/each}}
@@ -57,4 +72,3 @@
         </div>
     </div>
 </div>
-

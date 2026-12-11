@@ -32,7 +32,7 @@ describe('Item Schema', () => {
     it('has all weapon fields', () => {
       expect(WEAPON_FIELDS.damage_rating).toBe(0);
       expect(WEAPON_FIELDS.damage_type).toBe("L");
-      expect(WEAPON_FIELDS.weapon_category).toBe("melee-blade");
+      expect(WEAPON_FIELDS.weapon_category).toBe(""); // new weapons start with no type (ruling 2026-12-02)
       expect(WEAPON_FIELDS.auto_capable).toBe(false);
       expect(WEAPON_FIELDS.appliedToxin).toBeNull();
       expect(WEAPON_FIELDS.loadedAmmo).toBeNull();
@@ -68,6 +68,15 @@ describe('Item Schema', () => {
       expect(WEAPON_CATEGORIES).toHaveLength(10);
       expect(WEAPON_CATEGORIES).toContain("melee-blade");
       expect(WEAPON_CATEGORIES).toContain("ranged-gun");
+    });
+
+    // STORY-11.10 (ADR-027): the "melee-" / "ranged-" prefix is load-bearing —
+    // combat readers derive classification from the prefix. This assertion
+    // prevents future additions from breaking that contract.
+    it('every WEAPON_CATEGORIES entry matches /^(melee|ranged)-[a-z]+$/', () => {
+      for (const cat of WEAPON_CATEGORIES) {
+        expect(cat).toMatch(/^(melee|ranged)-[a-z]+$/);
+      }
     });
 
     it('ARMOR_TYPES has 8 entries', () => {

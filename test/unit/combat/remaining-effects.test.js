@@ -8,8 +8,8 @@ const effectMap = new Map(statusEffectsData.effects.map(e => [e.id, e]));
 
 describe('Remaining Environmental/Resolution Effects — STORY-088', () => {
 
-  it('total effects count is 30', () => {
-    expect(statusEffectsData.effects.length).toBe(30);
+  it('total effects count is 31', () => {
+    expect(statusEffectsData.effects.length).toBe(31);
   });
 
   describe('Weapon Bound', () => {

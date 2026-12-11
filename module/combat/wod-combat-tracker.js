@@ -30,7 +30,7 @@ export class WodCombatTracker extends CombatTracker {
       paletteBtn.className = "wod-show-palette-btn";
       paletteBtn.type = "button";
       paletteBtn.textContent = "Show Action Palette";
-      paletteBtn.addEventListener("click", () => palette.open());
+      paletteBtn.addEventListener("click", () => (palette.constructor.show ? palette.constructor.show() : palette.open()));
       footer.parentNode.insertBefore(paletteBtn, footer);
     }
 
@@ -50,6 +50,10 @@ export class WodCombatTracker extends CombatTracker {
             const roundResult = await WodCombatManager.resolveRound(combat, {
               adjustments: reviewResult.adjustments,
               pauseOn: reviewResult.pauseOn,
+              vetos: reviewResult.vetos,
+              rollAdjustments: reviewResult.rollAdjustments,
+              massDamage: reviewResult.massDamage,
+              onPause: (info) => WodRoundReviewDialog.pauseBeforeRoll(info),
             });
             if (!roundResult.skipped) {
               const { CombatNarrator } = await import("./narrator/combat-narrator.js");
@@ -102,6 +106,7 @@ export class WodCombatTracker extends CombatTracker {
         { key: "drunkenStyleEnabled", label: "Drunken Style", hint: "Drunken Style / Broken Rhythm School mechanics", type: "checkbox" },
         { key: "standoffEnabled", label: "Mexican Standoff", hint: "Enable standoff scene mode", type: "checkbox" },
         { key: "patchEmUpEnabled", label: "Patch 'Em Up", hint: "Field medicine healing during combat", type: "checkbox" },
+        { key: "sheetRollWoundPenalties", label: "Wound Penalties on Sheet Rolls", hint: "Apply wound penalties to rolls made from the character sheet (Willpower can still ignore them)", type: "checkbox" },
 
         // --- Magick ---
         { section: "Magick", key: "hollywoodReality", label: "Hollywood Reality", hint: "Relaxed coincidental magick rules", type: "checkbox" },

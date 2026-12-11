@@ -95,7 +95,7 @@
                     <label>{{i18n 'WODSYSTEM.CharacterSheet.SAdvantages.Cost'}}:</label>
                     <span>
                         {{#if this.cost.values}}
-                            {{this.cost.values.join ', '}} {{this.cost.unit}}
+                            {{#each this.cost.values}}{{this}}{{#unless @last}}, {{/unless}}{{/each}} {{this.cost.unit}}
                         {{else if this.cost.cost}}
                             {{this.cost.cost}}{{#if this.cost.per}} per {{this.cost.per}}{{/if}}{{#if this.cost.unit}} {{this.cost.unit}}{{/if}}
                         {{else if this.cost.description}}

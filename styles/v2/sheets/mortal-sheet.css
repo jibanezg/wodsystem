@@ -1,0 +1,495 @@
+/* ============================================================
+   WoD v2 — Mortal Sheet (Story 12-4)
+   Layout only. Colors, shadows, fonts come from tokens + theme.
+   Zero !important. Lint-enforced.
+   ============================================================ */
+
+.wod-mortal-sheet-v2 {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wod-space-3);
+  padding: var(--wod-space-4);
+  background: var(--wod-color-bg-1);
+  color: var(--wod-color-fg-primary);
+  font-family: var(--wod-font-sans);
+  height: 100%;
+  box-sizing: border-box;
+}
+
+/* --- Header / portrait band ---------------------------------- */
+
+.wod-sheet-header {
+  display: flex;
+  align-items: center;
+  gap: var(--wod-space-3);
+  padding-bottom: var(--wod-space-3);
+  border-bottom: 2px solid var(--wod-color-creature-primary);
+}
+
+.wod-sheet-portrait {
+  width: 96px;
+  height: 96px;
+  border-radius: var(--wod-radius-md);
+  object-fit: cover;
+  border: 2px solid var(--wod-color-creature-secondary);
+  box-shadow: var(--wod-shadow-sm);
+  cursor: pointer;
+}
+
+.wod-sheet-identity-band {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wod-space-1);
+  flex: 1;
+}
+
+.wod-sheet-name {
+  font-size: 1.5rem;
+  font-weight: 600;
+  background: transparent;
+  color: var(--wod-color-fg-primary);
+  border: 1px solid transparent;
+  border-radius: var(--wod-radius-sm);
+  padding: var(--wod-space-1) var(--wod-space-2);
+  transition: border-color 120ms;
+}
+
+.wod-sheet-name:hover,
+.wod-sheet-name:focus {
+  border-color: var(--wod-color-creature-secondary);
+  outline: none;
+}
+
+.wod-sheet-creature-tag {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--wod-color-fg-muted);
+}
+
+/* --- Tab strip ----------------------------------------------- */
+
+.wod-sheet-tabstrip {
+  display: flex;
+  gap: var(--wod-space-1);
+  border-bottom: 1px solid var(--wod-color-bg-3);
+}
+
+.wod-sheet-tab {
+  padding: var(--wod-space-2) var(--wod-space-4);
+  background: transparent;
+  color: var(--wod-color-fg-muted);
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: var(--wod-radius-sm) var(--wod-radius-sm) 0 0;
+  font-family: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  transition: color 120ms, border-color 120ms, background 120ms;
+}
+
+.wod-sheet-tab:hover {
+  color: var(--wod-color-fg-primary);
+  background: var(--wod-color-bg-2);
+}
+
+.wod-sheet-tab.is-active {
+  color: var(--wod-color-creature-primary);
+  border-bottom-color: var(--wod-color-creature-primary);
+  background: var(--wod-color-bg-2);
+}
+
+.wod-sheet-tab:focus-visible {
+  outline: 2px solid var(--wod-color-accent-base);
+  outline-offset: 2px;
+}
+
+/* --- Tab panels ---------------------------------------------- */
+
+.wod-sheet-body {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+.wod-sheet-panel {
+  display: none;
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--wod-space-3);
+}
+
+.wod-sheet-panel.is-active {
+  display: block;
+}
+
+/* --- Identity tab -------------------------------------------- */
+
+.wod-identity-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--wod-space-4);
+}
+
+.wod-bio-card {
+  grid-column: 1 / -1;
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-md);
+  padding: var(--wod-space-3);
+  background: var(--wod-color-bg-2);
+}
+
+.wod-bio-card legend,
+.wod-virtues-card legend,
+.wod-humanity-card legend,
+.wod-xp-card legend {
+  padding: 0 var(--wod-space-2);
+  color: var(--wod-color-creature-primary);
+  font-weight: 600;
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.wod-bio-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--wod-space-3);
+  margin-bottom: var(--wod-space-3);
+}
+
+.wod-bio-row label,
+.wod-bio-notes,
+.wod-xp-card label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wod-space-1);
+  font-size: 0.85rem;
+  color: var(--wod-color-fg-muted);
+}
+
+.wod-bio-row input,
+.wod-bio-notes textarea,
+.wod-xp-card input {
+  background: var(--wod-color-bg-1);
+  color: var(--wod-color-fg-primary);
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-sm);
+  padding: var(--wod-space-1) var(--wod-space-2);
+  font-family: inherit;
+}
+
+.wod-bio-row input:focus,
+.wod-bio-notes textarea:focus,
+.wod-xp-card input:focus {
+  border-color: var(--wod-color-accent-base);
+  outline: none;
+}
+
+.wod-virtues-card,
+.wod-humanity-card,
+.wod-xp-card {
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-md);
+  padding: var(--wod-space-3);
+  background: var(--wod-color-bg-2);
+}
+
+.wod-xp-card {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--wod-space-3);
+}
+
+.wod-xp-current {
+  margin-left: auto;
+  color: var(--wod-color-creature-primary);
+  font-size: 1.1rem;
+}
+
+/* --- Traits tab ---------------------------------------------- */
+
+.wod-traits-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wod-space-4);
+}
+
+.wod-traits-block {
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-md);
+  padding: var(--wod-space-3);
+  background: var(--wod-color-bg-2);
+}
+
+.wod-traits-block h3 {
+  margin: 0 0 var(--wod-space-3);
+  color: var(--wod-color-creature-primary);
+  font-size: 1rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: var(--wod-space-2);
+}
+
+.wod-traits-cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--wod-space-2);
+  margin-bottom: var(--wod-space-2);
+}
+
+.wod-abilities-cols {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--wod-space-3);
+}
+
+.wod-abilities-col h4 {
+  margin: 0 0 var(--wod-space-2);
+  font-size: 0.9rem;
+  color: var(--wod-color-creature-secondary);
+}
+
+.wod-secondary-heading {
+  margin-top: var(--wod-space-3);
+  font-size: 0.75rem;
+  color: var(--wod-color-fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Willpower track */
+
+.wod-willpower-track {
+  display: flex;
+  align-items: center;
+  gap: var(--wod-space-1);
+  margin-top: var(--wod-space-2);
+}
+
+.wod-willpower-track-label {
+  font-size: 0.85rem;
+  color: var(--wod-color-fg-muted);
+  margin-right: var(--wod-space-2);
+}
+
+.wod-willpower-box {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--wod-radius-xs);
+  border: 1px solid var(--wod-color-creature-primary);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: background 120ms;
+}
+
+.wod-willpower-box.is-filled {
+  background: var(--wod-color-creature-primary);
+}
+
+/* Health track */
+
+.wod-health-track {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--wod-space-1);
+  margin-top: var(--wod-space-2);
+}
+
+.wod-health-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--wod-space-1);
+  padding: var(--wod-space-1);
+  background: var(--wod-color-bg-1);
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-sm);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--wod-color-fg-muted);
+  font-size: 0.7rem;
+  transition: border-color 120ms;
+}
+
+.wod-health-box:hover {
+  border-color: var(--wod-color-creature-secondary);
+}
+
+.wod-health-label {
+  font-size: 0.65rem;
+  text-align: center;
+}
+
+.wod-health-mark {
+  font-size: 1.1rem;
+  font-weight: 700;
+  height: 1.2rem;
+}
+
+.wod-health-damage-bashing  .wod-health-mark { color: var(--wod-color-warning); }
+.wod-health-damage-lethal   .wod-health-mark { color: var(--wod-color-danger); }
+.wod-health-damage-aggravated .wod-health-mark { color: var(--wod-color-creature-primary); }
+
+.wod-health-edit-toggle {
+  margin-left: auto;
+  padding: var(--wod-space-1) var(--wod-space-2);
+  background: transparent;
+  color: var(--wod-color-fg-muted);
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-sm);
+  font-family: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.wod-health-edit-toggle.is-active {
+  background: var(--wod-color-creature-primary);
+  color: var(--wod-color-fg-inverse);
+  border-color: var(--wod-color-creature-primary);
+}
+
+/* --- Power & Equipment tab ----------------------------------- */
+
+.wod-pe-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--wod-space-4);
+}
+
+.wod-pe-backgrounds,
+.wod-pe-merits,
+.wod-pe-flaws,
+.wod-pe-inventory {
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-md);
+  padding: var(--wod-space-3);
+  background: var(--wod-color-bg-2);
+}
+
+.wod-pe-backgrounds {
+  grid-column: 1 / -1;
+}
+
+.wod-pe-inventory {
+  grid-column: 1 / -1;
+}
+
+.wod-bg-list,
+.wod-mf-list {
+  list-style: none;
+  margin: var(--wod-space-2) 0;
+  padding: 0;
+}
+
+.wod-bg-row,
+.wod-mf-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wod-space-2);
+  padding: var(--wod-space-1) 0;
+}
+
+.wod-bg-name,
+.wod-mf-name {
+  flex: 1;
+  background: var(--wod-color-bg-1);
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-sm);
+  padding: var(--wod-space-1) var(--wod-space-2);
+  color: var(--wod-color-fg-primary);
+}
+
+.wod-mf-value {
+  width: 60px;
+  background: var(--wod-color-bg-1);
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-sm);
+  padding: var(--wod-space-1);
+  color: var(--wod-color-fg-primary);
+  font-family: inherit;
+  text-align: center;
+}
+
+.wod-mf-remove,
+.wod-mf-add,
+.wod-bg-pager-prev,
+.wod-bg-pager-next,
+.wod-inv-manage {
+  background: transparent;
+  color: var(--wod-color-fg-muted);
+  border: 1px solid var(--wod-color-bg-3);
+  border-radius: var(--wod-radius-sm);
+  padding: var(--wod-space-1) var(--wod-space-2);
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: color 120ms, border-color 120ms;
+}
+
+.wod-mf-remove:hover,
+.wod-mf-add:hover,
+.wod-bg-pager-prev:hover:not([disabled]),
+.wod-bg-pager-next:hover:not([disabled]),
+.wod-inv-manage:hover {
+  color: var(--wod-color-creature-primary);
+  border-color: var(--wod-color-creature-primary);
+}
+
+.wod-mf-remove {
+  width: 28px;
+  text-align: center;
+}
+
+.wod-bg-pager {
+  display: flex;
+  align-items: center;
+  gap: var(--wod-space-2);
+  margin-top: var(--wod-space-2);
+}
+
+.wod-bg-pager-indicator {
+  flex: 1;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--wod-color-fg-muted);
+}
+
+.wod-empty {
+  margin: var(--wod-space-3) 0;
+  color: var(--wod-color-fg-muted);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.wod-inv-summary h4 {
+  margin: var(--wod-space-2) 0 var(--wod-space-1);
+  font-size: 0.85rem;
+  color: var(--wod-color-creature-secondary);
+  text-transform: uppercase;
+}
+
+.wod-inv-summary ul {
+  list-style: none;
+  margin: 0 0 var(--wod-space-2);
+  padding: 0;
+}
+
+.wod-inv-summary li {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--wod-space-1) 0;
+  font-size: 0.9rem;
+}
+
+.wod-inv-stat {
+  color: var(--wod-color-fg-muted);
+  font-size: 0.85rem;
+}
+
+.wod-inv-manage {
+  margin-top: var(--wod-space-2);
+}

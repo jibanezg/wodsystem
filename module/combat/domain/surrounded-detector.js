@@ -98,12 +98,11 @@ export class SurroundedDetector {
   static isHostile(tokenA, tokenB) {
     const dispA = tokenA.disposition ?? 0;
     const dispB = tokenB.disposition ?? 0;
-    // Hostile if dispositions differ and at least one is hostile (negative).
-    // Covers: friendly(1) vs hostile(-1), neutral(0) vs hostile(-1), friendly(1) vs secret(-2)
+    // Enemies only: the players' side (friendly) vs hostile/secret — in both directions, so a
+    // hostile ringed by players and their allies is surrounded too. Neutrals never surround
+    // anyone and are never surrounded (table ruling 2026-12-02).
     if (dispA > 0 && dispB < 0) return true;
     if (dispA < 0 && dispB > 0) return true;
-    if (dispA === 0 && dispB < 0) return true;
-    if (dispA < 0 && dispB === 0) return true;
     return false;
   }
 

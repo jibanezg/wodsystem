@@ -1,0 +1,8 @@
+/* Earthbound theme — locked colour: #2F5F3F
+ * Secondary matches the legacy `--wod-primary-light` so the bridge in
+ * `styles/themes/earthbound.css` produces identical visuals. */
+[data-theme="earthbound"] {
+  --wod-color-creature-primary:   #2F5F3F;
+  --wod-color-creature-secondary: #3F7F5F;
+  --wod-color-creature-ornament:  none;
+}

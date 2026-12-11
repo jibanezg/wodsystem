@@ -28,6 +28,8 @@ export class CombatNarrator {
     blinding: (a, t, r) => r.netSuccesses > 0 ? `${a} throws dirt in ${t}'s eyes!` : `${a} tries to blind ${t} but misses.`,
     curbstomp: (a, t, r) => r.netDamage > 0 ? `${a} delivers a brutal stomp to ${t}.` : `${a}'s stomp misses the downed ${t}.`,
     disarm: (a, t, r) => r.netSuccesses > 0 ? `${a} knocks the weapon from ${t}'s hand!` : `${a} tries to disarm ${t} but fails.`,
+    "disarm-melee": (a, t, r) => r.netSuccesses > 0 ? `${a} sweeps ${t}'s weapon aside and disarms them!` : `${a} tries to disarm ${t} with their weapon but fails.`,
+    "disarm-bare": (a, t, r) => r.netSuccesses > 0 ? `${a} snatches the weapon from ${t}'s grip bare-handed!` : `${a} grabs for ${t}'s weapon but can't get a hold.`,
     sweep: (a, t, r) => r.netSuccesses > 0 ? `${a} sweeps ${t}'s legs out from under them.` : `${a} attempts a leg sweep but ${t} keeps their footing.`,
     aim: (a) => `${a} takes careful aim, steadying for the shot.`,
     "reading-opponent": (a, t) => `${a} studies ${t}'s movements, looking for an opening.`,
@@ -150,6 +152,8 @@ export class CombatNarrator {
     const succ = roll.successes ?? 0;
     const dice = roll.dice ?? [];
     const botch = roll.botch ? ` <span class="wod-cc-botch">BOTCH</span>` : "";
+    const hasSpecialty = dice.some(d => typeof d === "object" && d.class === "specialty");
+    const specialtyLabel = hasSpecialty ? `<span class="wod-cc-specialty">\u2605 Specialty</span>` : "";
 
     const diceHtml = dice.length > 0
       ? dice.map(d => {
@@ -159,7 +163,7 @@ export class CombatNarrator {
         }).join("")
       : `<em>${pool} dice</em>`;
 
-    return `<div class="wod-cc-roll"><span class="wod-cc-rlabel">${label}</span> <span class="wod-cc-rinfo">${pool} dice, diff ${diff}</span><div class="wod-cc-dice">${diceHtml}</div><span class="wod-cc-succ">${succ} success${succ !== 1 ? "es" : ""}${botch}</span></div>`;
+    return `<div class="wod-cc-roll"><span class="wod-cc-rlabel">${label}</span> <span class="wod-cc-rinfo">${pool} dice, diff ${diff}</span>${specialtyLabel}<div class="wod-cc-dice">${diceHtml}</div><span class="wod-cc-succ">${succ} success${succ !== 1 ? "es" : ""}${botch}</span></div>`;
   }
 
   static #modifiers(modifiers) {
@@ -270,6 +274,24 @@ export class CombatNarrator {
     // Attack roll
     if (res.attackRoll) {
       entryParts.push(CombatNarrator.#roundRoll("Attack", res.attackRoll));
+      // Why the pool/difficulty is what it is (movement, wound penalty, effects)
+      if (res.modifiers?.length) {
+        const esc = (v) => foundry.utils.escapeHTML?.(String(v ?? "")) ?? String(v ?? "");
+        const items = res.modifiers.map(m => {
+          const v = Number(m.value) || 0;
+          const unit = m.type === "difficulty" ? "diff" : "dice";
+          return `${esc(m.label ?? m.source)} ${v >= 0 ? "+" : ""}${v} ${unit}`;
+        }).join(" · ");
+        entryParts.push(`<div class="wod-rs-line wod-rs-mods">${items}</div>`);
+      }
+      // Strafing: one roll for the whole spray; this target's share of it
+      if (res.strafe) {
+        entryParts.push(`<div class="wod-rs-line wod-rs-note">Strafe: ${res.strafe.share} of ${res.strafe.total} successes (${res.strafe.targets} targets)</div>`);
+      }
+      if (res.weaponName) {
+        const esc = (v) => foundry.utils.escapeHTML?.(String(v ?? "")) ?? String(v ?? "");
+        entryParts.push(`<div class="wod-rs-line wod-rs-mods">${esc(res.weaponName)}</div>`);
+      }
     }
 
     // Defense
@@ -293,6 +315,15 @@ export class CombatNarrator {
     // Soak roll
     if (res.soakRoll) {
       entryParts.push(CombatNarrator.#roundRoll("Soak", res.soakRoll));
+    }
+    // M20 shield: +difficulty to hit (hand-to-hand) / damage stopped (projectiles)
+    if (res.shieldNote) {
+      const note = foundry.utils?.escapeHTML?.(String(res.shieldNote)) ?? String(res.shieldNote).replace(/</g, "&lt;");
+      entryParts.push(`<div class="wod-rs-line wod-rs-note">🛡 ${note}</div>`);
+    }
+    // Reliquary: no harm (location) or automatic soak (perfect)
+    if (res.soakNote) {
+      entryParts.push(`<div class="wod-rs-line wod-rs-note">${res.soakNote}</div>`);
     }
 
     // Final damage result
@@ -321,6 +352,8 @@ export class CombatNarrator {
     const diff = roll.finalDifficulty ?? roll.difficulty ?? 6;
     const succ = roll.successes ?? 0;
     const dice = roll.dice ?? [];
+    const hasSpecialty = dice.some(d => typeof d === "object" && d.class === "specialty");
+    const specialtyLabel = hasSpecialty ? `<span class="wod-cc-specialty">\u2605 Specialty</span> ` : "";
 
     const diceHtml = dice.length > 0
       ? dice.map(d => {
@@ -330,7 +363,7 @@ export class CombatNarrator {
         }).join("")
       : "";
 
-    return `<div class="wod-rs-line"><span class="wod-rs-label">${label}</span> <span class="wod-rs-info">${pool} dice, diff ${diff}</span> ${diceHtml} <span class="wod-rs-succ">${succ} success${succ !== 1 ? "es" : ""}</span></div>`;
+    return `<div class="wod-rs-line"><span class="wod-rs-label">${label}</span> <span class="wod-rs-info">${pool} dice, diff ${diff}</span> ${specialtyLabel}${diceHtml} <span class="wod-rs-succ">${succ} success${succ !== 1 ? "es" : ""}</span></div>`;
   }
 
   // ── Visibility helpers ─────────────────────────────────────────────

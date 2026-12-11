@@ -1,0 +1,152 @@
+{{!-- mortal-traits.hbs — Traits tab. Built-in helpers only. --}}
+<div class="wod-traits-grid">
+
+  <section class="wod-traits-block wod-traits-attributes">
+    <h3>Attributes</h3>
+    <div class="wod-traits-cols">
+      {{#each attributes.physical}}
+      <div data-stat-row
+           data-label="{{this.name}}"
+           data-path="{{this.path}}"
+           data-value="{{this.value}}"
+           data-max="5"
+           data-required="{{this.specialtyRequired}}"
+           data-specialties="{{this.specialtiesJson}}"></div>
+      {{/each}}
+    </div>
+    <div class="wod-traits-cols">
+      {{#each attributes.social}}
+      <div data-stat-row
+           data-label="{{this.name}}"
+           data-path="{{this.path}}"
+           data-value="{{this.value}}"
+           data-max="5"
+           data-required="{{this.specialtyRequired}}"
+           data-specialties="{{this.specialtiesJson}}"></div>
+      {{/each}}
+    </div>
+    <div class="wod-traits-cols">
+      {{#each attributes.mental}}
+      <div data-stat-row
+           data-label="{{this.name}}"
+           data-path="{{this.path}}"
+           data-value="{{this.value}}"
+           data-max="5"
+           data-required="{{this.specialtyRequired}}"
+           data-specialties="{{this.specialtiesJson}}"></div>
+      {{/each}}
+    </div>
+  </section>
+
+  <section class="wod-traits-block wod-traits-abilities">
+    <h3>Abilities</h3>
+    <div class="wod-abilities-cols">
+      <div class="wod-abilities-col">
+        <h4>Talents</h4>
+        {{#each abilities.talents}}
+        <div data-stat-row
+             data-label="{{this.name}}"
+             data-path="{{this.path}}"
+             data-value="{{this.value}}"
+             data-max="5"
+             data-required="{{this.specialtyRequired}}"
+             data-specialties="{{this.specialtiesJson}}"></div>
+        {{/each}}
+        <h5 class="wod-secondary-heading">Custom Talents</h5>
+        {{#each ../secondary.talents}}
+        <div data-stat-row
+             data-label="{{this.name}}"
+             data-path="{{this.path}}"
+             data-value="{{this.value}}"
+             data-max="5"
+             data-required="{{this.specialtyRequired}}"
+             data-specialties="{{this.specialtiesJson}}"></div>
+        {{/each}}
+      </div>
+
+      <div class="wod-abilities-col">
+        <h4>Skills</h4>
+        {{#each abilities.skills}}
+        <div data-stat-row
+             data-label="{{this.name}}"
+             data-path="{{this.path}}"
+             data-value="{{this.value}}"
+             data-max="5"
+             data-required="{{this.specialtyRequired}}"
+             data-specialties="{{this.specialtiesJson}}"></div>
+        {{/each}}
+        <h5 class="wod-secondary-heading">Custom Skills</h5>
+        {{#each ../secondary.skills}}
+        <div data-stat-row
+             data-label="{{this.name}}"
+             data-path="{{this.path}}"
+             data-value="{{this.value}}"
+             data-max="5"
+             data-required="{{this.specialtyRequired}}"
+             data-specialties="{{this.specialtiesJson}}"></div>
+        {{/each}}
+      </div>
+
+      <div class="wod-abilities-col">
+        <h4>Knowledges</h4>
+        {{#each abilities.knowledges}}
+        <div data-stat-row
+             data-label="{{this.name}}"
+             data-path="{{this.path}}"
+             data-value="{{this.value}}"
+             data-max="5"
+             data-required="{{this.specialtyRequired}}"
+             data-specialties="{{this.specialtiesJson}}"></div>
+        {{/each}}
+        <h5 class="wod-secondary-heading">Custom Knowledges</h5>
+        {{#each ../secondary.knowledges}}
+        <div data-stat-row
+             data-label="{{this.name}}"
+             data-path="{{this.path}}"
+             data-value="{{this.value}}"
+             data-max="5"
+             data-required="{{this.specialtyRequired}}"
+             data-specialties="{{this.specialtiesJson}}"></div>
+        {{/each}}
+      </div>
+    </div>
+  </section>
+
+  <section class="wod-traits-block wod-traits-willpower">
+    <h3>Willpower</h3>
+    <div data-stat-row
+         data-label="Permanent"
+         data-path="system.willpower.permanent"
+         data-value="{{willpower.permanent}}"
+         data-max="10"
+         data-required="false"
+         data-specialties="[]"></div>
+    <div class="wod-willpower-track">
+      <span class="wod-willpower-track-label">Temporary:</span>
+      {{#each willpower.boxes}}
+      <button type="button"
+              class="wod-willpower-box {{#unless this.spent}}is-filled{{/unless}}"
+              data-willpower-box="{{this.index}}"
+              aria-label="Willpower box {{this.index}}"></button>
+      {{/each}}
+    </div>
+  </section>
+
+  <section class="wod-traits-block wod-traits-health">
+    <h3>Health <button type="button"
+                       class="wod-health-edit-toggle {{#if health.editMode}}is-active{{/if}}"
+                       data-action="toggleHealthEdit">Edit Mode</button></h3>
+    <div class="wod-health-track">
+      {{#each health.boxes}}
+      <button type="button"
+              class="wod-health-box wod-health-damage-{{this.damage}}"
+              data-health-box="{{this.index}}"
+              aria-label="{{this.label}}: {{this.damage}}">
+        <span class="wod-health-label">{{this.label}}</span>
+        <span class="wod-health-mark" aria-hidden="true">{{this.markChar}}</span>
+      </button>
+      {{/each}}
+    </div>
+  </section>
+
+</div>

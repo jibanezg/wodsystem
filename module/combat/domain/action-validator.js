@@ -6,6 +6,9 @@
  * ADR-021: Condition flags read from snapshot.effects (WodActiveEffect flags)
  * Pure domain — no UI or sheet imports.
  */
+import { loadedRounds, reload } from "./ranged-weapon.js";
+import { weaponOptions } from "./weapon-profiles.js";
+
 export class ActionValidator {
 
   /**
@@ -67,24 +70,43 @@ export class ActionValidator {
         return !isImmobilized && !isGrappled;
       case "pass":
         return true; // always valid
+      case "reload":
+        return !isGrappled && ActionValidator.#canReload(snapshot);
 
       default:
         return true;
     }
   }
 
-  static #hasMeleeWeapon(snapshot) {
-    return snapshot.items?.some(i =>
-      i.type === "weapon" && i.system?.equipped &&
-      (i.system?.weapon_category?.startsWith("melee-") ?? false)
-    ) ?? false;
+  // Weapons and weapon profiles (a bayonet profile on a rifle counts as a melee weapon)
+  static #weapons(snapshot, kind) {
+    return weaponOptions((snapshot.items ?? []).filter(i => i.type === "weapon"), kind);
   }
 
+  static #hasMeleeWeapon(snapshot) {
+    return ActionValidator.#weapons(snapshot, "melee").length > 0;
+  }
+
+  /** Some equipped ranged weapon / profile uses a clip, isn't full, and has a spare clip. */
+  static #canReload(snapshot) {
+    return ActionValidator.#weapons(snapshot, "ranged").some(o => !("error" in reload(o.system)));
+  }
+
+  /** Some equipped ranged weapon / profile can fire (a profile has its own clip). */
   static #hasRangedWeapon(snapshot) {
-    return snapshot.items?.some(i =>
-      i.type === "weapon" && i.system?.equipped &&
-      (i.system?.weapon_category?.startsWith("ranged-") ?? false) &&
-      (i.system?.clip ?? 0) > 0
-    ) ?? false;
+    return ActionValidator.#weapons(snapshot, "ranged").some(o => WodActionValidatorClip.hasAmmo(o.system));
   }
 }
+
+/**
+ * Clip is free text on sheet weapons ("17+1", "6", "-"). A non-numeric clip ("-") means
+ * the weapon doesn't use a magazine (bows, thrown weapons) and must not block the attack;
+ * a numeric clip of 0 means empty.
+ */
+const WodActionValidatorClip = {
+  /** @param {Object} system — weapon system data (AMMO loaded, CLP capacity) */
+  hasAmmo(system) {
+    const loaded = loadedRounds(system);
+    return loaded == null || loaded > 0;
+  },
+};

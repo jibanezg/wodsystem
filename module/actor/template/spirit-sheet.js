@@ -322,21 +322,24 @@ export class SpiritSheet extends WodActorSheet {
             if (newCurrent !== currentEssence) {
                 updates['system.advantages.essence.current'] = newCurrent;
             }
-        } else if (action === 'increase-maximum') {
-            const newMaximum = maximumEssence + 1;
-            updates['system.advantages.essence.maximum'] = newMaximum;
-            // If current is at max, increase it too
-            if (currentEssence >= maximumEssence) {
-                updates['system.advantages.essence.current'] = newMaximum;
-            }
-        } else if (action === 'decrease-maximum') {
-            if (maximumEssence > 0) {
-                const newMaximum = maximumEssence - 1;
-                updates['system.advantages.essence.maximum'] = newMaximum;
-                // Ensure current doesn't exceed new maximum
-                if (currentEssence > newMaximum) {
-                    updates['system.advantages.essence.current'] = newMaximum;
+        } else if (action === 'increase-maximum' || action === 'decrease-maximum') {
+            // Maximum = Willpower + Rage + Gnosis (+ bonus) and is recalculated on every refresh,
+            // so the +/- buttons adjust the Storyteller bonus above the formula.
+            const bonus = Math.max(0, Number(this.actor.system.advantages?.essence?.bonus) || 0);
+            if (action === 'increase-maximum') {
+                updates['system.advantages.essence.bonus'] = bonus + 1;
+                // If current is at max, increase it too
+                if (currentEssence >= maximumEssence) {
+                    updates['system.advantages.essence.current'] = maximumEssence + 1;
                 }
+            } else if (bonus > 0) {
+                updates['system.advantages.essence.bonus'] = bonus - 1;
+                // Ensure current doesn't exceed new maximum
+                if (currentEssence > maximumEssence - 1) {
+                    updates['system.advantages.essence.current'] = maximumEssence - 1;
+                }
+            } else {
+                ui.notifications.info(game.i18n.localize('WODSYSTEM.Paragon.EssenceAtBase'));
             }
         }
         

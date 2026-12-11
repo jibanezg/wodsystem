@@ -1,0 +1,8 @@
+/* Mage theme — locked colour: #7B2CBF
+ * Secondary matches the legacy `--wod-primary-light` so the bridge in
+ * `styles/themes/mage.css` produces identical visuals. */
+[data-theme="mage"] {
+  --wod-color-creature-primary:   #7B2CBF;
+  --wod-color-creature-secondary: #D4AF37;
+  --wod-color-creature-ornament:  none;
+}

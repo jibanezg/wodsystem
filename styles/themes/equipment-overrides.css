@@ -361,3 +361,13 @@
 .wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="gear"] ~ .equipment-footer .footer-add-btn[data-for="gear"] {
   display: inline-flex !important;
 }
+
+/* Weapon profiles: extra firing modes of a special weapon, indented under it */
+.wod.sheet.actor .tab[data-tab="equipment"] .weapon-profile-item {
+  margin-left: 22px !important;
+  border-left-style: dashed !important;
+  background: #FBFBFB !important;
+}
+.wod.sheet.actor .tab[data-tab="equipment"] .weapon-profile-item .stat-mini select {
+  max-width: 70px !important;
+}

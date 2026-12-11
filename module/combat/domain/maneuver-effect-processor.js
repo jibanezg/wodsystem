@@ -98,9 +98,9 @@ export class ManeuverEffectProcessor {
       difficulty = Math.max(3, difficulty - diffReduction); // never below 3
     }
 
-    // Apply wound penalty
-    const penalty = snapshot.system?.health?.derived?.currentPenalty ?? 0;
-    pool = Math.max(0, pool + penalty);
+    // No wound penalty here: phase 2 rolls through CombatResolver, whose effect pipeline
+    // (WoundPenaltyProvider) applies it once at roll time.
+    pool = Math.max(0, pool);
 
     return {
       pool,

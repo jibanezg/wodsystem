@@ -1,7 +1,11 @@
+import { adjustRoll } from "./combat-roll-adjustments.js";
 import { CombatSnapshot } from "../combat-snapshot.js";
 import { SoakCalculator } from "./soak-calculator.js";
+import { shieldFacesAttacker } from "../../items/shield.js";
 import { DamageApplicator } from "./damage-applicator.js";
 import { WodSettings } from "../../settings/wod-settings.js";
+import { CombatTrace } from "../combat-trace.js";
+import { strafeShare } from "./weapon-profiles.js";
 
 /**
  * CombatResolver — Full attack → defense → damage → soak → apply chain.
@@ -32,14 +36,22 @@ export class CombatResolver {
       difficulty: context.difficulty ?? 6,
     };
 
+    // Caller-supplied values win over the handler's defaults: the caller (resolveAction)
+    // has already applied maneuver formulas, split pools and consumable bonuses (Aim etc.)
+    if (context.pool !== undefined) attackContext.pool = context.pool;
+    if (context.difficulty !== undefined) attackContext.difficulty = context.difficulty;
+    if (context.damageType) attackContext.damageType = context.damageType;
+
     // GM adjustments override handler-computed values (STORY-062/063)
     if (context.poolOverride !== undefined) attackContext.pool = context.poolOverride;
     if (context.difficultyOverride !== undefined) attackContext.difficulty = context.difficultyOverride;
 
     // Step 1c: Apply modifiers from effect pipeline (ADR-022)
-    if (game.wod?.effects) {
-      const selfMods = game.wod.effects.getModifiers(snapshots.attacker, attackContext);
-      const opponentMods = game.wod.effects.getOpponentModifiers(snapshots.target, attackContext);
+    const effectsApplied = !!game.wod?.effects;
+    if (effectsApplied) {
+      const rollCtx = { ...attackContext, rollType: "attack" };
+      const selfMods = game.wod.effects.getModifiers(snapshots.attacker, rollCtx);
+      const opponentMods = game.wod.effects.getOpponentModifiers(snapshots.target, rollCtx);
       const allMods = [...selfMods, ...opponentMods];
 
       for (const mod of allMods) {
@@ -63,19 +75,62 @@ export class CombatResolver {
       }
     }
 
+    // M20 shields: an attacker facing the target's shield in hand-to-hand is +1/+2 to hit
+    const targetShield = snapshots.target.capabilities?.shield ?? null;
+    const shieldFacing = targetShield && shieldFacesAttacker(context.spatialModifiers);
+    const shieldNotes = [];
+    if (shieldFacing && targetShield.difficulty > 0
+        && (context.attackType === "melee" || context.attackType === "brawl")) {
+      attackContext.difficulty += targetShield.difficulty;
+      shieldNotes.push(`${targetShield.name}: +${targetShield.difficulty} difficulty to hit`);
+      CombatTrace.log("effect", "shield-attack-difficulty", {
+        targetName: target?.name, shield: targetShield.name, bonus: targetShield.difficulty,
+      });
+    }
+
+    // Approved roll adjustments (magic etc. — Round Review): the attack roll
+    const attackAdj = context.rollAdjust?.attack;
+    if (attackAdj) {
+      attackContext.pool += attackAdj.dice;
+      attackContext.difficulty += attackAdj.difficulty;
+    }
+
     // Clamp
     attackContext.difficulty = Math.max(3, Math.min(10, attackContext.difficulty));
     attackContext.pool = Math.max(1, attackContext.pool);
 
-    // Step 2: Roll attack
-    const attackRoll = await WodDicePool.roll({
-      ...attackContext,
-      rollType: "attack",
-      actor: attacker,
-    });
+    // Step 2: Roll attack (pass specialty from context — AC5: attack/defense only, not damage/soak)
+    const attackSpecialty = context.specialty ?? attackContext.specialty ?? false;
+    if (attackSpecialty) {
+      CombatTrace.log("resolution", "specialty-attack", {
+        source: context.specialtySource ?? attackContext.specialtySource,
+        actor: attacker?.name,
+      });
+    }
+    // M20 strafing: the spray is ONE roll; each target gets an even share of its successes
+    // (any left over go to the targets in the order they were picked).
+    const strafe = context.strafe ?? null;
+    let attackRoll = strafe?.shared?.roll ?? null;
+    if (!attackRoll) {
+      attackRoll = await WodDicePool.roll({
+        ...attackContext,
+        specialty: attackSpecialty,
+        rollType: "attack",
+        actor: attacker,
+        effectsApplied, // Step 1c already added self + opponent modifiers
+      });
+      if (strafe?.shared) strafe.shared.roll = attackRoll;
+    }
 
     if (attackRoll.botch) {
       return CombatResolver.#botchResult(attackRoll);
+    }
+
+    let strafeInfo = null;
+    if (strafe) {
+      const share = strafeShare(attackRoll.successes, strafe.count, strafe.index);
+      strafeInfo = { share, total: attackRoll.successes, targets: strafe.count };
+      attackRoll = { ...attackRoll, successes: share, strafeTotal: attackRoll.successes };
     }
 
     // Step 3: Defense
@@ -99,7 +154,8 @@ export class CombatResolver {
     // Step 4: Net successes
     const net = Math.max(0, attackRoll.successes - (defenseRoll?.successes ?? 0));
     if (net === 0) {
-      return CombatResolver.#missResult(attackRoll, defenseRoll, reboundAvailable, reboundExcessSuccesses);
+      return { ...CombatResolver.#missResult(attackRoll, defenseRoll, reboundAvailable, reboundExcessSuccesses), strafe: strafeInfo,
+        shieldNote: shieldNotes.length ? shieldNotes.join("; ") : null };
     }
 
     // Step 4b: Capability gate — can this attack harm the target? (ADR-019)
@@ -133,19 +189,40 @@ export class CombatResolver {
         isSwiftMode: WodSettings.swiftMode, healthUpdate: null,
         wasStunned: false, reboundAvailable, reboundExcessSuccesses,
         defenseSucceeded: false, noEffect: false,
+        // Location reliquary: the grapple / hold connects with nothing it can take hold of
+        targetImmune: SoakCalculator.isImmune(snapshots.target, context),
         log: [`${context.maneuverId} — contact (${net} net successes), no damage`],
       };
     }
 
+    // STORY 11-2: Dodge-damage bonus exception (Thunder/Typhoon Kick)
+    // When dodgeDoesNotReduceDamageBonus is true AND defense was a dodge,
+    // use full attack successes for damage bonus instead of net successes.
+    // Dodge still determines hit/miss (net > 0 = hit), but damage bonus is undiminished.
+    let damageBonus = net;
+    const isDodge = context.defenseType === "dodge" || context.defenseType === "desperate-defense"
+      || context.preResolvedDefense?.actionId === "dodge"
+      || context.preResolvedDefense?.actionId === "desperate-defense";
+    if (context.dodgeDoesNotReduceDamageBonus && isDodge && attackRoll?.successes > 0) {
+      damageBonus = attackRoll.successes;
+      CombatTrace.log("effect", "dodge-damage-exception", {
+        attackerName: attacker?.name, maneuverId: context.maneuverId,
+        attackSuccesses: attackRoll.successes, netSuccesses: net,
+        damageBonus, reason: "Dodge does not reduce damage bonus for this maneuver",
+      });
+    }
+
     if (WodSettings.swiftMode) {
-      // Swift mode: no damage roll — net + weapon rating directly
-      rawDamage = net + weaponRating;
+      // Swift mode: no damage roll — damageBonus + weapon rating directly
+      rawDamage = Math.max(0, damageBonus + weaponRating + (context.rollAdjust?.damage?.dice ?? 0));
     } else {
+      // Approved roll adjustments: the damage roll
+      const dmg = adjustRoll(weaponRating + damageBonus, 6, context.rollAdjust?.damage);
       damageRoll = await WodDicePool.roll({
         rollType: "damage",
         actor: attacker,
-        pool: weaponRating + net,
-        difficulty: 6,
+        pool: dmg.pool,
+        difficulty: dmg.difficulty,
       });
       rawDamage = damageRoll.successes;
     }
@@ -156,27 +233,66 @@ export class CombatResolver {
     let soakRoll = null;
     let netDamage = rawDamage;
 
-    if (soakCtx.canSoak) {
+    if (soakCtx.immune) {
+      // Location reliquary hit by anything but mass damage: no harm at all
+      netDamage = 0;
+      CombatTrace.log("effect", "reliquary-immune", { targetName: target?.name, rawDamage });
+    } else if (soakCtx.canSoak && soakCtx.autoSoak !== undefined) {
+      // Perfect reliquary: permanent Willpower comes off the damage, no roll, down to 0
+      const auto = Math.max(0, soakCtx.autoSoak + (context.rollAdjust?.soak?.dice ?? 0));
+      netDamage = Math.max(0, rawDamage - auto);
+    } else if (soakCtx.canSoak) {
       if (WodSettings.swiftMode && soakCtx.static !== null) {
         // Swift soak: static math
-        if (rawDamage <= soakCtx.hardened) {
+        // Approved soak dice adjustments count as static soak here
+        const soakAdj = context.rollAdjust?.soak?.dice ?? 0;
+        if (rawDamage <= soakCtx.hardened + soakAdj) {
           netDamage = 0;
         } else {
-          netDamage = Math.max(1, rawDamage - soakCtx.static);
+          netDamage = Math.max(1, rawDamage - Math.max(0, soakCtx.static + soakAdj));
         }
-      } else if (soakCtx.pool > 0) {
+      } else if (soakCtx.pool + (context.rollAdjust?.soak?.dice ?? 0) > 0) {
+        // Approved roll adjustments: the soak roll
+        const soak = adjustRoll(soakCtx.pool, soakCtx.difficulty, context.rollAdjust?.soak);
         soakRoll = await WodDicePool.roll({
           rollType: "soak",
           actor: target,
-          pool: soakCtx.pool,
-          difficulty: soakCtx.difficulty,
+          pool: soak.pool,
+          difficulty: soak.difficulty,
         });
         netDamage = Math.max(0, rawDamage - soakRoll.successes);
       }
     }
 
-    // Step 7: Apply damage
+    // M20 shields vs projectiles (bottles, rocks, bullets): when the shield is actively used to
+    // ward them off (Shield Block defense), it acts as armor, taking one success off the blow
+    // per level of its Rating. Not against explosions / area damage.
+    const shieldBlocking = context.preResolvedDefense?.actionId === "shield-block";
+    if (shieldBlocking && shieldFacing && targetShield.rating > 0 && netDamage > 0 && !soakCtx.immune
+        && context.attackType === "ranged" && !context.isAoE && !context.massDamage
+        && (damageType !== "A" || targetShield.soaksAggravated)) {
+      const stopped = Math.min(netDamage, targetShield.rating);
+      netDamage -= stopped;
+      shieldNotes.push(`${targetShield.name}: stopped ${stopped} damage`);
+      CombatTrace.log("effect", "shield-projectile", {
+        targetName: target?.name, shield: targetShield.name, rating: targetShield.rating, stopped,
+      });
+    }
+
+    // STORY 11-3: Iron Shirt minimum damage clause
+    // If Do practitioner soaks all bashing but raw damage exceeded Stamina, take at least 1 level.
     const targetStamina = snapshots.target.system?.attributes?.stamina ?? 0;
+    const targetDo = snapshots.target.system?.abilities?.do ?? 0;
+    if (netDamage === 0 && rawDamage > targetStamina && damageType === "B" && targetDo >= 2
+        && !soakCtx.immune && soakCtx.autoSoak === undefined) {
+      netDamage = 1;
+      CombatTrace.log("effect", "iron-shirt-minimum-damage", {
+        targetName: target?.name, rawDamage, stamina: targetStamina, doDots: targetDo,
+        reason: "Iron Shirt: always take at least 1 level if damage exceeds Stamina",
+      });
+    }
+
+    // Step 7: Apply damage
     const healthUpdate = netDamage > 0
       ? await DamageApplicator.apply(target, netDamage, damageType, targetStamina, context)
       : null;
@@ -189,6 +305,11 @@ export class CombatResolver {
       defenseRoll,
       damageRoll,
       soakRoll,
+      soakNote: (soakCtx.immune || soakCtx.autoSoak !== undefined) ? soakCtx.source?.[0] ?? null : null,
+      shieldNote: shieldNotes.length ? shieldNotes.join("; ") : null,
+      // Hit something only mass damage can harm (location reliquary): no harm, and no
+      // maneuver effects on it either (resolveAction checks this)
+      targetImmune: soakCtx.immune === true,
       netSuccesses: net,
       netDamage,
       damageType,
@@ -198,6 +319,8 @@ export class CombatResolver {
       reboundAvailable,
       reboundExcessSuccesses,
       defenseSucceeded: defenseRoll && defenseRoll.successes > 0,
+      modifiers: attackContext.appliedModifiers ?? [], // effects folded into the attack (Step 1c)
+      strafe: strafeInfo,
       log: [],
     };
   }
@@ -241,9 +364,22 @@ export class CombatResolver {
       difficulty = Math.max(3, Math.min(10, difficulty));
     }
 
+    // Approved roll adjustments: the defense roll
+    const defAdj = adjustRoll(declaration.pool, difficulty, context.rollAdjust?.defense);
+
+    // Pass specialty from defense declaration (AC5: attack/defense only, not damage/soak)
+    const defenseSpecialty = declaration.specialty ?? false;
+    if (defenseSpecialty) {
+      CombatTrace.log("resolution", "specialty-defense", {
+        source: declaration.specialtySource,
+        actor: target?.name,
+      });
+    }
+
     return WodDicePool.roll({
-      pool: declaration.pool,
-      difficulty,
+      pool: defAdj.pool,
+      difficulty: defAdj.difficulty,
+      specialty: defenseSpecialty,
       rollType: "defense",
       actor: target,
     });

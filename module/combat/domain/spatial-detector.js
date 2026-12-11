@@ -115,14 +115,16 @@ export function registerSpatialEvaluators() {
 /**
  * Compute angle between attacker and target's facing direction.
  * @param {Object} attacker — { x, y }
- * @param {Object} target — { x, y, rotation }
+ * @param {Object} target — { x, y, rotation } (token centers; Foundry rotation, 0 = facing south)
  * @returns {number} — angle in degrees (0 = directly in front, 180 = directly behind)
  */
 SpatialDetector.computeAngle = function (attacker, target) {
   const dx = attacker.x - target.x;
   const dy = attacker.y - target.y;
   const angleToAttacker = Math.atan2(dy, dx) * (180 / Math.PI);
-  const facingAngle = target.rotation ?? 0;
+  // Foundry: a token at rotation 0 faces DOWN (south — where a limited vision cone points);
+  // rotation turns it clockwise. Screen angles here: 0° = east, 90° = south (y grows down).
+  const facingAngle = (target.rotation ?? 0) + 90;
   let relative = Math.abs(angleToAttacker - facingAngle) % 360;
   if (relative > 180) relative = 360 - relative;
   return relative;
@@ -138,4 +140,21 @@ SpatialDetector.computeDistance = function (a, b) {
   const dx = (a.x ?? 0) - (b.x ?? 0);
   const dy = (a.y ?? 0) - (b.y ?? 0);
   return Math.sqrt(dx * dx + dy * dy);
+};
+
+/**
+ * A token's center and facing for evaluate(): Foundry stores the top-left corner, and tokens
+ * of different sizes would otherwise skew the angle.
+ * @param {Object} token — TokenDocument (or plain { x, y, width, height, elevation, rotation })
+ * @param {number} [gridSize] — pixels per grid square
+ */
+SpatialDetector.tokenPoint = function (token, gridSize) {
+  const center = token?.object?.center;
+  const size = gridSize ?? token?.parent?.grid?.size ?? globalThis.canvas?.grid?.size ?? 100;
+  return {
+    x: center?.x ?? ((token?.x ?? 0) + ((token?.width ?? 1) * size) / 2),
+    y: center?.y ?? ((token?.y ?? 0) + ((token?.height ?? 1) * size) / 2),
+    elevation: token?.elevation ?? 0,
+    rotation: token?.rotation ?? 0,
+  };
 };

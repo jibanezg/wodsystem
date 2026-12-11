@@ -1,6 +1,14 @@
+import { WodEquipmentCatalogDialog } from "../../apps/wod-equipment-catalog-dialog.js";
+import { catalogEntryToItemData, armorEntryToItemData, weaponSheetFields } from "../../items/equipment-catalog.js";
+import { isShield, shieldStats } from "../../items/shield.js";
 import { WodRollDialog } from "../../apps/wod-roll-dialog.js";
+import { clipCapacity, loadedRounds } from "../../combat/domain/ranged-weapon.js";
+import { weaponProfiles, effectiveSystem } from "../../combat/domain/weapon-profiles.js";
 import { WodEffectEditor } from "../../apps/wod-effect-manager.js";
 import { i18n } from "../../helpers/i18n.js";
+import { getTraitSpecialties, getTraitValue, getSecondaryEntrySpecialties } from "../../migration/specialty-migration.js";
+import { isSpecialtyRequired, computeSpecialtyFlags } from "../data/specialty-rules.js";
+import { openSpecialtyPopover } from "./specialty-popover.js";
 
 /**
  * Base Actor Sheet for World of Darkness System
@@ -171,14 +179,36 @@ export class WodActorSheet extends ActorSheet {
                 name: item.name,
                 type: item.type,
                 system: item.system,
-                equipped: item.system.equipped || false
+                equipped: item.system.equipped || false,
+                // Ammunition: only weapons whose CLP is a number ("17+1") use clips
+                usesClip: clipCapacity(item.system.clip) != null,
+                ammoLoaded: loadedRounds(item.system),
+                // Boxes shown for the weapon's TYPE (CAT): melee / thrown / bow / gun
+                fields: weaponSheetFields(item.system.weapon_category),
+                // Extra firing profiles (special weapons): blank stats use the weapon's own;
+                // each profile has its own clip
+                profiles: weaponProfiles(item.system).map(p => {
+                    const eff = effectiveSystem(item.system, p.id);
+                    return {
+                        ...p,
+                        usesClip: clipCapacity(eff.clip) != null,
+                        ammoLoaded: loadedRounds(eff),
+                        fields: weaponSheetFields(eff.weapon_category),
+                        base: item.system
+                    };
+                })
             })),
             armor: allItems.filter(item => item.type === 'armor').map(item => ({
                 id: item.id,
                 name: item.name,
                 type: item.type,
                 system: item.system,
-                equipped: item.system.equipped || false
+                equipped: item.system.equipped || false,
+                // Armor made before these ticks existed soaks lethal (standard M20 armor)
+                soaksLethal: item.system.soaks_lethal !== false,
+                // TYPE: armor or shield (shields show their own boxes)
+                isShield: isShield(item.system),
+                shield: shieldStats(item.system)
             })),
             gear: allItems.filter(item => item.type === 'gear').map(item => ({
                 id: item.id,
@@ -269,6 +299,94 @@ export class WodActorSheet extends ActorSheet {
             context.bgExpandedViewMode = this.actor.getFlag("wodsystem", "bgExpandedViewMode") || "list";
         }
         
+        // STORY-10.1: Pre-process attributes/abilities to flat numbers for templates.
+        // After migration, traits may be nested { value, specialty } objects.
+        // Templates need flat numbers for dot rendering and comparisons.
+        context.processedAttributes = {};
+        for (const cat of ["physical", "social", "mental"]) {
+            context.processedAttributes[cat] = {};
+            const attrs = this.actor.system.attributes?.[cat];
+            if (!attrs) continue;
+            for (const name of Object.keys(attrs)) {
+                context.processedAttributes[cat][name] = getTraitValue(this.actor, cat, name);
+            }
+        }
+        context.processedAbilities = {};
+        for (const cat of ["talents", "skills", "knowledges"]) {
+            context.processedAbilities[cat] = {};
+            const abils = this.actor.system.abilities?.[cat];
+            if (!abils) continue;
+            for (const name of Object.keys(abils)) {
+                context.processedAbilities[cat][name] = getTraitValue(this.actor, cat, name);
+            }
+        }
+
+        // STORY-10.1 (2026-04-24): multi-specialty support — array shape, popover-driven UI.
+        // Build flat per-trait row arrays so the Handlebars templates don't need ../../
+        // parent-scope traversal (Foundry/Handlebars block-parameter scoping makes that unreliable).
+        //
+        // Row shape:
+        //   { key, value, showButton, warning, tooltip }
+        const attributeRows = { physical: [], social: [], mental: [] };
+        const abilityRows = { talents: [], skills: [], knowledges: [] };
+
+        const buildPrimaryRows = (kind, catList, out) => {
+            for (const cat of catList) {
+                const bucket = kind === "attribute"
+                    ? this.actor.system.attributes?.[cat]
+                    : this.actor.system.abilities?.[cat];
+                if (!bucket) continue;
+                for (const name of Object.keys(bucket)) {
+                    const val = getTraitValue(this.actor, cat, name);
+                    const specs = getTraitSpecialties(this.actor, name);
+                    const required = kind === "ability" && isSpecialtyRequired(name, cat);
+                    const { showButton, warning } = computeSpecialtyFlags({ value: val, specialties: specs, required });
+                    out[cat].push({
+                        key: name,
+                        value: val,
+                        showButton,
+                        warning,
+                        tooltip: specs.length > 0 ? specs.join(", ") : "",
+                    });
+                }
+            }
+        };
+
+        buildPrimaryRows("attribute", ["physical", "social", "mental"], attributeRows);
+        buildPrimaryRows("ability", ["talents", "skills", "knowledges"], abilityRows);
+
+        // Secondary abilities: flat rows including the entry itself for name/value rendering.
+        const secondaryRows = { talents: [], skills: [], knowledges: [] };
+        for (const cat of ["talents", "skills", "knowledges"]) {
+            const entries = this.actor.system.secondaryAbilities?.[cat];
+            if (!Array.isArray(entries)) continue;
+            entries.forEach((entry, idx) => {
+                const name = entry?.name ?? "";
+                const val = Number(entry?.value) || 0;
+                // Read this entry's own list (name lookup would hit a same-named primary trait)
+                const specs = getSecondaryEntrySpecialties(entry);
+                // A secondary ability is specialty-required if either its per-entry flag
+                // is explicitly set, OR its name matches an M20 specialty-required trait
+                // (case-insensitive). This keeps "Martial Arts" / "Crafts" / etc. covered
+                // wherever the player chose to put them on the sheet.
+                const required = entry?.isSpecialtyRequired === true
+                              || isSpecialtyRequired(name, cat);
+                const { showButton, warning } = computeSpecialtyFlags({ value: val, specialties: specs, required });
+                secondaryRows[cat].push({
+                    idx,
+                    name,
+                    value: val,
+                    showButton,
+                    warning,
+                    tooltip: specs.length > 0 ? specs.join(", ") : "",
+                });
+            });
+        }
+
+        context.attributeRows = attributeRows;
+        context.abilityRows = abilityRows;
+        context.secondaryRows = secondaryRows;
+
         // Active Effects for the status effects section
         context.effects = Array.from(this.actor.effects || []).map(effect => {
             // Ensure icon path is valid, fallback to default if empty or invalid
@@ -467,6 +585,10 @@ export class WodActorSheet extends ActorSheet {
         html.find('.add-gear').click(this._onAddGear.bind(this));
         html.find('.add-gear-empty').click(this._onAddGear.bind(this));
         html.find('.delete-weapon').click(this._onDeleteWeapon.bind(this));
+        // Weapon profiles (special weapons with several firing modes)
+        html.find('.add-weapon-profile').click(this._onAddWeaponProfile.bind(this));
+        html.find('.delete-weapon-profile').click(this._onDeleteWeaponProfile.bind(this));
+        html.on('change', '[data-profile-id][data-profile-field]', this._onWeaponProfileFieldChange.bind(this));
         html.find('.delete-armor').click(this._onDeleteArmor.bind(this));
         html.find('.delete-gear').click(this._onDeleteGear.bind(this));
         
@@ -485,7 +607,8 @@ export class WodActorSheet extends ActorSheet {
         
         // Equipment item field changes (for Items)
         html.on('change', '.weapon-name, .armor-name, .gear-name', this._onEquipmentNameChange.bind(this));
-        html.on('change', 'input[data-item-id][data-field]', this._onEquipmentFieldChange.bind(this));
+        // STORY-11.10: include <select> so the weapon_category dropdown saves via the same handler.
+        html.on('change', 'input[data-item-id][data-field], select[data-item-id][data-field]', this._onEquipmentFieldChange.bind(this));
         
         html.find('.equipment-type-tab').click(this._onEquipmentTypeTab.bind(this));
         
@@ -520,6 +643,9 @@ export class WodActorSheet extends ActorSheet {
         html.find('.add-secondary-knowledge').click((ev) => this._onAddSecondaryAbility(ev, 'knowledges'));
         html.find('.delete-secondary-ability').click(this._onDeleteSecondaryAbility.bind(this));
         html.find('.ability-name-input').change(this._onSecondaryAbilityNameChange.bind(this));
+
+        // STORY-10.1: Specialty input handlers
+        html.find('.specialty-button').on('click', this._onSpecialtyButtonClick.bind(this));
         
         // Backgrounds Expanded - Available to ALL creature types
         html.find('.category-toggle').click(this._onToggleCategory.bind(this));
@@ -2178,17 +2304,32 @@ export class WodActorSheet extends ActorSheet {
      */
     async _onAddWeapon(event) {
         event.preventDefault();
-        
+
+        // Pick from the M20 weapon lists (datasource/M20/weapons.json), or "Custom" for a blank one.
+        // Without the catalog file this goes straight to a blank weapon.
+        const pick = await WodEquipmentCatalogDialog.pick("weapon");
+        if (!pick) return; // cancelled
+        if (pick !== "custom") {
+            const created = await Item.create(catalogEntryToItemData(pick), { parent: this.actor });
+            if (created) this.render(false);
+            return;
+        }
+
+        // STORY-11.10: weapon_category is the single source of truth for melee/ranged classification (ADR-027).
+        // New weapons start with NO category: until a type is picked in the sheet dropdown the weapon
+        // can't be used for an attack (a gun left on the old "melee-blade" default became a knife).
         const newWeaponData = {
             name: "New Weapon",
             type: "weapon",
             system: {
                 equipped: false,
-                subtype: "melee",
+                weapon_category: "",
                 damage: "1",
                 difficulty: 6,
                 range: "-",
-                rate: "1",
+                rate: 1,
+                auto_capable: false,
+                two_handed: false,
                 clip: "-",
                 concealment: "P",
                 description: "",
@@ -2277,14 +2418,28 @@ export class WodActorSheet extends ActorSheet {
      */
     async _onAddArmor(event) {
         event.preventDefault();
+
+        // Pick from the M20 armor / shield lists (datasource/M20/armor.json), or "Custom" for a
+        // blank piece. Without the catalog file this goes straight to a blank piece.
+        const pick = await WodEquipmentCatalogDialog.pick("armor");
+        if (!pick) return; // cancelled
+        if (pick !== "custom") {
+            const created = await Item.create(armorEntryToItemData(pick), { parent: this.actor });
+            if (created) this.render(false);
+            return;
+        }
         
         const newArmorData = {
             name: "New Armor",
             type: "armor",
             system: {
                 equipped: false,
+                armor_type: "armor",
                 rating: 1,
                 penalty: 0,
+                soaks_lethal: true,
+                soaks_aggravated: false,
+                no_dex_penalty: false,
                 description: "",
                 grantsEffects: []
             }
@@ -2518,6 +2673,43 @@ export class WodActorSheet extends ActorSheet {
     /**
      * Handle equipment field change
      */
+    /** Add a firing profile to a weapon (own stats, own clip). */
+    async _onAddWeaponProfile(event) {
+        event.preventDefault();
+        const item = this.actor.items.get(event.currentTarget.dataset.itemId);
+        if (!item) return;
+        const profiles = weaponProfiles(item.system);
+        profiles.push({
+            id: foundry.utils.randomID(),
+            name: game.i18n.format('WODSYSTEM.CharacterSheet.Equipment.Profile.DefaultName', { n: profiles.length + 1 }),
+            weapon_category: "", damage: "", difficulty: "", range: "", rate: "", clip: "",
+            ammo: null, spare_clips: "", auto_capable: false
+        });
+        await item.update({ "system.profiles": profiles });
+    }
+
+    async _onDeleteWeaponProfile(event) {
+        event.preventDefault();
+        const { itemId, profileId } = event.currentTarget.dataset;
+        const item = this.actor.items.get(itemId);
+        if (!item) return;
+        await item.update({ "system.profiles": weaponProfiles(item.system).filter(p => p.id !== profileId) });
+    }
+
+    async _onWeaponProfileFieldChange(event) {
+        event.preventDefault();
+        const input = event.currentTarget;
+        const { itemId, profileId, profileField } = input.dataset;
+        const item = this.actor.items.get(itemId);
+        if (!item || !profileField) return;
+        let value;
+        if (input.type === 'checkbox') value = input.checked === true;
+        else if (profileField === 'ammo') value = input.value.trim() === '' ? null : Math.max(0, parseInt(input.value, 10) || 0);
+        else value = input.value.trim(); // blank = use the weapon's own stat
+        const profiles = weaponProfiles(item.system).map(p => (p.id === profileId ? { ...p, [profileField]: value } : p));
+        await item.update({ "system.profiles": profiles });
+    }
+
     async _onEquipmentFieldChange(event) {
         event.preventDefault();
         const input = event.currentTarget;
@@ -2530,9 +2722,11 @@ export class WodActorSheet extends ActorSheet {
         if (!item) return;
         
         let value = input.value;
-        
-        // Convert numeric fields
-        if (input.type === 'number') {
+
+        // Convert by input type
+        if (input.type === 'checkbox') {
+            value = input.checked === true;
+        } else if (input.type === 'number') {
             value = input.value !== '' ? parseFloat(input.value) : 0;
         }
         
@@ -2672,7 +2866,7 @@ export class WodActorSheet extends ActorSheet {
             abilities = [];
         }
         
-        abilities.push({ name: "", value: 0 });
+        abilities.push({ name: "", value: 0, specialties: [] });
         await this.actor.update({ [`system.secondaryAbilities.${category}`]: abilities });
     }
 
@@ -2742,6 +2936,45 @@ export class WodActorSheet extends ActorSheet {
         }
     }
 
+    /**
+     * Handle specialty button click — opens the popover anchored to the button.
+     * STORY-10.1 (2026-04-24): replaces the old inline _onSpecialtyChange input handler.
+     */
+    _onSpecialtyButtonClick(event) {
+        event.preventDefault();
+        event.stopPropagation();
+        const btn = event.currentTarget;
+        const specialtyType = btn.dataset.specialtyType;
+        const traitKey = btn.dataset.trait;
+        let category = btn.dataset.category;
+        let secondaryIndex;
+
+        if (specialtyType === "attribute") {
+            // Resolve category from which attribute bucket holds this trait
+            for (const cat of ["physical", "social", "mental"]) {
+                if (this.actor.system.attributes?.[cat]?.[traitKey] !== undefined) { category = cat; break; }
+            }
+        } else if (specialtyType === "ability") {
+            for (const cat of ["talents", "skills", "knowledges"]) {
+                if (this.actor.system.abilities?.[cat]?.[traitKey] !== undefined) { category = cat; break; }
+            }
+        } else if (specialtyType === "secondary") {
+            category = btn.dataset.secondaryCategory;
+            secondaryIndex = parseInt(btn.dataset.secondaryIndex);
+            if (!Number.isInteger(secondaryIndex) || secondaryIndex < 0) return;
+        }
+
+        if (!category) return;
+
+        openSpecialtyPopover({
+            anchorEl: btn,
+            actor: this.actor,
+            traitType: specialtyType,
+            category,
+            traitKey,
+            secondaryIndex,
+        });
+    }
 
     /**
      * Update an attribute
@@ -2751,13 +2984,28 @@ export class WodActorSheet extends ActorSheet {
         // NOTE: This check is intentionally independent of `key` so that both
         // "current" (permanent) and "maximum" (temporary) tracks correctly allow
         // values up to 10 for Spirit actors.
-        const isSpiritAttributeCategory = this.actor.type === "Spirit" &&
-                                           (category === "willpower" || category === "rage" || category === "gnosis");
+        // Paragon Hybrids carry the bound spirit's Rage and Gnosis (0-10; 0 = none).
+        const isHybridSpiritTrait = this.actor.type === "Paragon-NPC" &&
+                                    (category === "rage" || category === "gnosis");
+        const isSpiritAttributeCategory = (this.actor.type === "Spirit" &&
+                                           (category === "willpower" || category === "rage" || category === "gnosis"))
+                                          || isHybridSpiritTrait;
 
         const updateData = {};
         const maxValue = isSpiritAttributeCategory ? 10 : 5;
-        const newValue = Math.min(Math.max(value, 1), maxValue);
-        updateData[`system.attributes.${category}.${key}`] = newValue;
+        const minValue = isHybridSpiritTrait ? 0 : 1;
+        const newValue = Math.min(Math.max(value, minValue), maxValue);
+
+        // STORY-10.1 (2026-04-24): preserve canonical { value, specialties: [] } shape when updating dots.
+        const current = this.actor.system.attributes?.[category]?.[key];
+        if (current != null && typeof current === "object" && "value" in current) {
+            const specialties = Array.isArray(current.specialties)
+                ? [...current.specialties]
+                : (typeof current.specialty === "string" && current.specialty !== "" ? [current.specialty] : []);
+            updateData[`system.attributes.${category}.${key}`] = { value: newValue, specialties };
+        } else {
+            updateData[`system.attributes.${category}.${key}`] = newValue;
+        }
 
         await this.actor.update(updateData, { render: false });
 
@@ -2781,8 +3029,18 @@ export class WodActorSheet extends ActorSheet {
     async _updateAbility(category, key, value) {
         const updateData = {};
         const newValue = Math.min(Math.max(value, 0), 5);
-        updateData[`system.abilities.${category}.${key}`] = newValue;
-        
+
+        // STORY-10.1 (2026-04-24): preserve canonical { value, specialties: [] } shape when updating dots.
+        const current = this.actor.system.abilities?.[category]?.[key];
+        if (current != null && typeof current === "object" && "value" in current) {
+            const specialties = Array.isArray(current.specialties)
+                ? [...current.specialties]
+                : (typeof current.specialty === "string" && current.specialty !== "" ? [current.specialty] : []);
+            updateData[`system.abilities.${category}.${key}`] = { value: newValue, specialties };
+        } else {
+            updateData[`system.abilities.${category}.${key}`] = newValue;
+        }
+
         await this.actor.update(updateData, { render: false });
         
         // Update visual dots
@@ -5316,9 +5574,16 @@ export class WodActorSheet extends ActorSheet {
             return;
         }
         
-        // If already in pool selection mode, clean it up and start new selection
+        // If already in pool selection mode: clicking the SAME trait again rolls it alone;
+        // clicking another non-selectable trait restarts the selection from that trait.
         if (this._pendingPool) {
+            const first = this._pendingPool.traits[0];
+            const sameTrait = first && first.name === trait && first.category === category;
             this._cleanupPoolSelection();
+            if (sameTrait) {
+                this._openSingleTraitRoll(element);
+                return;
+            }
         }
         
         this._showCombineContextMenu(element);
@@ -5333,9 +5598,20 @@ export class WodActorSheet extends ActorSheet {
         event.preventDefault();
         event.stopPropagation();
         
-        const element = event.currentTarget;
+        // Right-click always means "roll this trait alone" - drop any half-built pool.
+        if (this._pendingPool) this._cleanupPoolSelection();
+        this._openSingleTraitRoll(event.currentTarget);
+    }
+
+    /**
+     * Open the roll dialog for a single trait (attribute, ability, background,
+     * Willpower, Arete/Enlightenment, secondary ability...).
+     * @param {HTMLElement} element - trait label carrying data-trait / data-value / data-category
+     * @private
+     */
+    _openSingleTraitRoll(element) {
         const trait = element.dataset.trait;
-        const value = parseInt(element.dataset.value);
+        const value = parseInt(element.dataset.value) || 0;
         const category = element.dataset.category;
         const attributeType = element.dataset.attributeType;
         
@@ -5823,6 +6099,7 @@ export class WodActorSheet extends ActorSheet {
         
         // Visual feedback
         this.element.addClass('pool-selection-active');
+        this._markPoolOrigin(firstTraitObject);
         
         // Determine selector based on category
         let selector;
@@ -5903,11 +6180,34 @@ export class WodActorSheet extends ActorSheet {
     }
 
     /**
+     * Highlight the trait that started a pool selection and hint that clicking it
+     * again rolls it alone.
+     * @private
+     */
+    _markPoolOrigin(traitObject) {
+        const hint = game.i18n.localize('WODSYSTEM.RollDialog.ClickAgainToRollAlone');
+        this.element.find('.trait-label').each((_, el) => {
+            if (el.dataset.trait !== traitObject.name || el.dataset.category !== traitObject.category) return;
+            el.classList.add('pool-origin');
+            el.dataset.poolOriginTitle = el.getAttribute('title') ?? '';
+            el.title = hint;
+        });
+    }
+
+    /**
      * Clean up pool selection mode
      * @private
      */
     _cleanupPoolSelection() {
         this.element.removeClass('pool-selection-active');
+        this.element.find('.trait-label.pool-origin').each((_, el) => {
+            el.classList.remove('pool-origin');
+            if (el.dataset.poolOriginTitle !== undefined) {
+                if (el.dataset.poolOriginTitle) el.title = el.dataset.poolOriginTitle;
+                else el.removeAttribute('title');
+                delete el.dataset.poolOriginTitle;
+            }
+        });
         // Only remove the namespaced pool selection handlers, not the permanent trait-label handlers
         this.element.find('.selectable').removeClass('selectable').off('click.poolSelection');
         this._pendingPool = null;

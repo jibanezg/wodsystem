@@ -7,6 +7,9 @@ import { MageSheet } from "./module/actor/template/mage-sheet.js";
 import { SpiritSheet } from "./module/actor/template/spirit-sheet.js";
 import { DemonSheet } from "./module/actor/template/demon-sheet.js";
 import { EarthboundSheet } from "./module/actor/template/earthbound-sheet.js";
+import { ParagonSheet } from "./module/actor/template/paragon-sheet.js";
+import { AssimilateService } from "./module/services/assimilate-service.js";
+import { CreaturePowersService } from "./module/services/creature-powers-service.js";
 import { WodDicePool } from "./module/dice/wod-dice-pool.js";
 import { WodRollDialog } from "./module/apps/wod-roll-dialog.js";
 import { initializeApprovalSocket } from "./module/apps/wod-st-approval-dialog.js";
@@ -30,6 +33,8 @@ import { WodCombat } from "./module/combat/wod-combat.js"; // Combat document (S
 import { WodCombatant } from "./module/combat/wod-combatant.js"; // Combatant document (STORY-007)
 import { WodCombatTracker } from "./module/combat/wod-combat-tracker.js"; // Combat tracker UI (STORY-007)
 import { WodActionPalettePanel } from "./module/combat/ui/wod-action-palette-panel.js"; // Floating action palette (STORY-040b)
+import { MovementTracker } from "./module/combat/movement-tracker.js";
+import { ConditionLifecycle } from "./module/combat/condition-lifecycle.js"; // Stunned expiry / heal // Drag movement: walk/jog/run limits + ruler colours
 import { WodCombatManager } from "./module/combat/wod-combat-manager.js"; // Combat orchestrator stub (STORY-009)
 import { CombatMemory } from "./module/combat/domain/combat-memory.js"; // STORY-084
 import { SurroundedDetector } from "./module/combat/domain/surrounded-detector.js"; // STORY-086
@@ -41,13 +46,24 @@ import { registerActions } from "./module/combat/actions/register-actions.js"; /
 import { WOD_HOOKS, WodHooks } from "./module/hooks/wod-hooks.js"; // System hook constants (ADR-010)
 import { EffectRegistry } from "./module/effects/effect-registry.js"; // Effect modifier pipeline (ADR-003)
 import { WoundPenaltyProvider } from "./module/effects/wound-penalty-provider.js"; // Wound penalty → dice mod
+import { MovementPenaltyProvider } from "./module/effects/movement-penalty-provider.js";
 import { WodActiveEffectProvider } from "./module/effects/wod-active-effect-provider.js"; // ActiveEffect → modifiers
 
 // Import Item Classes
 import { WodItem, WodWeapon, WodArmor, WodGear } from "./module/items/wod-item.js";
 
+// Import Specialty Migration (STORY-10.1)
+import { runPlayerMigration, runGmValidationPass } from "./module/migration/specialty-migration.js";
+import { runPlayerWeaponMigration, runGmWeaponValidationPass } from "./module/migration/weapon-fields-migration.js";
+
 
 Hooks.once("init", async function() {
+    // Ways back to the combat action palette (toolbar button, token HUD, Shift+A)
+    WodActionPalettePanel.registerAccessPoints();
+    // Combat movement by dragging: walk / jog / run colours and the per-round limit
+    MovementTracker.register();
+    // When combat conditions come off: Stunned after the next turn, or when its wounds are healed
+    ConditionLifecycle.register();
     // Register combat document classes (STORY-007)
     CONFIG.Combat.documentClass = WodCombat;
     CONFIG.Combatant.documentClass = WodCombatant;
@@ -60,6 +76,58 @@ Hooks.once("init", async function() {
     // Register centralized combat/system settings (PROP-004)
     WodSettings.register();
 
+    // STORY-11.11 Phase 0: if the rollback flag is on, inject the frozen pre-cleanup
+    // CSS bundle. The legacy bundle loads AFTER system.json's styles, so equal-specificity
+    // rules in the legacy files override the live ones, restoring 2026-04-26 behavior.
+    try {
+        if (game.settings.get("wodsystem", "useLegacyStylesheets") === true) {
+            const LEGACY_FILES = [
+                "variables.css", "mortal-sheet.css", "mortal.css", "technocrat.css",
+                "mage.css", "spirit.css", "demon.css", "earthbound.css",
+                "equipment-effects-styles.css", "equipment-overrides.css", "visual-polish.css",
+                "demon-sheet-overrides.css", "foundry-dialog-override.css",
+                "quintessence-paradox-wheel.css", "character-wizard.css",
+                "demon-wizard-overrides.css", "reference-system.css",
+                "equipment-effects-dialog.css", "minimap.css", "status-effect-manager.css",
+                "trigger-config.css", "combat-tracker.css",
+            ];
+            for (const file of LEGACY_FILES) {
+                const link = document.createElement("link");
+                link.rel = "stylesheet";
+                link.href = `systems/wodsystem/styles/legacy/${file}`;
+                link.dataset.wodLegacy = "1";
+                document.head.appendChild(link);
+            }
+            console.info(`[WoD] STORY-11.11: legacy stylesheet bundle injected (${LEGACY_FILES.length} files).`);
+        }
+    } catch (e) {
+        console.warn("[WoD] Legacy stylesheet injection failed:", e);
+    }
+
+    // STORY-12.3: When `useNewUI === true`, dynamically import the v2 entrypoint
+    // and inject the v2 stylesheet bundle. Mirrors the legacy-stylesheet pattern.
+    // All-or-nothing rollout per user direction (Epic 12 single global flag).
+    // STORY-12.4: also pre-loads v2 Handlebars partials.
+    // Sheet registration is deferred until AFTER the legacy registrations below
+    // so the v2 default wins (Foundry's last-registered makeDefault wins).
+    let _uiV2 = null;
+    try {
+        if (game.settings.get("wodsystem", "useNewUI") === true) {
+            const uiV2 = await import("./module/ui-v2/index.js");
+            uiV2.injectV2Stylesheets();
+            uiV2.applyUserAccent();
+            uiV2.applyWorldTheme();
+            await uiV2.loadV2Partials();
+            // Expose the v2 surface on game.wod for sheet/dialog stories that follow
+            game.wod = game.wod ?? {};
+            game.wod.uiV2 = uiV2;
+            _uiV2 = uiV2;
+            console.info("[WoD] STORY-12.3/12.4: v2 UI bundle loaded (useNewUI=true).");
+        }
+    } catch (e) {
+        console.warn("[WoD] v2 UI injection failed:", e);
+    }
+
     // Initialize WoD namespace and effect registry (ADR-003)
     game.wod = game.wod ?? {};
     game.wod.effects = new EffectRegistry();
@@ -71,6 +139,7 @@ Hooks.once("init", async function() {
     registerManeuvers(game.wod.maneuvers);
     registerSpatialEvaluators(); // ADR-022: flanked, rearExposed, highGround
     game.wod.effects.register(new WoundPenaltyProvider());
+    game.wod.effects.register(new MovementPenaltyProvider()); // M20: moved past half run → −1 die/yard
     game.wod.effects.register(new WodActiveEffectProvider());
 
     // Register system settings FIRST (before any services that might use them)
@@ -192,8 +261,28 @@ Hooks.once("init", async function() {
         types: ["Earthbound"],
         makeDefault: true
     });
-    
-        
+
+    // Paragon Hybrid (Anastasia campaign): human body + bound spirit (Charms, Special Advantages)
+    Actors.registerSheet("wodsystem", ParagonSheet, {
+        types: ["Paragon-NPC"],
+        makeDefault: true
+    });
+
+    // Assimilate (pack regeneration) — reflexive, GM-client only
+    AssimilateService.register();
+    // Deadly Demise (with cascade), Musk, mutagenic burst — GM-client only
+    CreaturePowersService.register();
+
+    // STORY-12.4: When useNewUI is on, register the v2 sheets AFTER legacy.
+    // Foundry's last makeDefault wins, so the v2 sheet becomes the default for
+    // its types. Other creature types keep using the legacy default until
+    // their own stories land (12-5 / 12-6).
+    if (_uiV2 && typeof _uiV2.registerV2Sheets === "function") {
+        try { _uiV2.registerV2Sheets(); } catch (e) {
+            console.warn("[WoD] v2 sheet registration failed:", e);
+        }
+    }
+
     // Make Character Wizard available globally
     game.wodsystem = game.wodsystem || {};
     game.wodsystem.WodCharacterWizard = WodCharacterWizard;
@@ -264,6 +353,9 @@ Hooks.once("init", async function() {
         "systems/wodsystem/templates/actor/partials/spirit-essence.html",
         "systems/wodsystem/templates/actor/partials/spirit-charms.html",
         "systems/wodsystem/templates/actor/partials/spirit-advantages.html",
+        "systems/wodsystem/templates/actor/partials/spirit-powers-summary.html",
+        "systems/wodsystem/templates/actor/partials/paragon-spirit-attributes.html",
+        "systems/wodsystem/templates/actor/partials/paragon-power-details.html",
         "systems/wodsystem/templates/actor/partials/backgrounds/bg-sanctum.html",
         "systems/wodsystem/templates/actor/partials/backgrounds/bg-construct.html",
         "systems/wodsystem/templates/actor/partials/backgrounds/bg-mentor.html",
@@ -351,6 +443,8 @@ Hooks.on("updateActor", async (actor, updateData, options, userId) => {
     // _preUpdate already handles essence calculation inline, but this is a safety net.
     // Guard: skip if essence is already being updated (prevents loops), and only run when
     // the attributes that drive essence (willpower/rage/gnosis) actually changed.
+    // Only the client that made the change writes the follow-up update (avoids N duplicate writes).
+    if (userId !== game.user.id) return;
     if (actor.type === "Spirit" &&
         !updateData.system?.advantages?.essence && // Skip if essence is already being updated
         updateData.system?.attributes &&            // Only when attributes changed
@@ -361,7 +455,8 @@ Hooks.on("updateActor", async (actor, updateData, options, userId) => {
         const willpowerCurrent = Number(actor.system.attributes?.willpower?.current) || 1;
         const rageCurrent = Number(actor.system.attributes?.rage?.current) || 1;
         const gnosisCurrent = Number(actor.system.attributes?.gnosis?.current) || 1;
-        const newEssence = willpowerCurrent + rageCurrent + gnosisCurrent;
+        const essenceBonus = Math.max(0, Number(actor.system.advantages?.essence?.bonus) || 0);
+        const newEssence = willpowerCurrent + rageCurrent + gnosisCurrent + essenceBonus;
         const currentEssenceMax = Number(actor.system.advantages?.essence?.maximum) || 0;
 
         if (newEssence !== currentEssenceMax) {
@@ -371,11 +466,9 @@ Hooks.on("updateActor", async (actor, updateData, options, userId) => {
             }, { render: false });
         }
     }
-    
-    // Check if health was updated and apply core effects for ALL creature types
-    if (updateData.system?.miscellaneous?.health && game.wod?.coreEffectsManager) {
-        await game.wod.coreEffectsManager.checkAndApplyCoreEffects(actor);
-    }
+    // Core effects on health change are handled by the GM-only updateActor hook
+    // registered in the ready hook (a second, ungated call here raced it and
+    // could create duplicate Wounded effects).
 });
 
 Hooks.on("ready", async () => {
@@ -424,6 +517,7 @@ Hooks.on("ready", async () => {
               const roundResult = await WodCombatManager.resolveRound(combat, {
                 adjustments: reviewResult.adjustments,
                 pauseOn: reviewResult.pauseOn,
+                vetos: reviewResult.vetos,
               });
               if (!roundResult.skipped) {
                 console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
@@ -456,6 +550,7 @@ Hooks.on("ready", async () => {
         const roundResult = await WodCombatManager.resolveRound(combat, {
           adjustments: reviewResult.adjustments,
           pauseOn: reviewResult.pauseOn,
+          vetos: reviewResult.vetos,
         });
         if (!roundResult.skipped) {
           console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
@@ -521,21 +616,47 @@ Hooks.on("ready", async () => {
       }
     });
 
+    // Remove Surrounded from world actors where it can't legitimately be: actors whose tokens are
+    // unlinked (it lives on each token's copy), or anyone at all when no combat is running.
+    const cleanupStaleSurrounded = async (actors, { behindUnlinkedTokens = false } = {}) => {
+      const manager = game.wod?.coreEffectsManager;
+      if (!manager?.clearCoreEffectSources) return;
+      const noCombat = !game.combats?.some?.(c => c.started);
+      for (const actor of new Set(actors.filter(Boolean))) {
+        const has = actor.effects?.some?.(e => e.flags?.wodsystem?.coreEffectId === "surrounded")
+          || !!actor.getFlag?.("wodsystem", "coreEffectSources")?.surrounded;
+        if (!has) continue;
+        if (noCombat || behindUnlinkedTokens || actor.prototypeToken?.actorLink === false) {
+          await manager.clearCoreEffectSources(actor, "surrounded");
+          CombatTrace.log("spatial", "surrounded-stale-removed", { actorName: actor.name, noCombat });
+        }
+      }
+    };
+    if (game.users?.activeGM?.isSelf) {
+      try { await cleanupStaleSurrounded([...(game.actors ?? [])]); } catch (err) { console.error("WoD | stale Surrounded cleanup failed", err); }
+    }
+
     // STORY-086/097: Surrounded auto-detection
     // Extracted into reusable function — fires on token movement AND combat start
     const evaluateSurrounded = async (scene) => {
       if (!game.user?.isGM || !game.wod?.coreEffectsManager) return;
       try {
         if (!scene) return;
-        // Filter to only tokens that are combatants in the active combat
-        const combatantActorIds = new Set();
-        game.combat?.combatants?.forEach(c => { if (c.actorId) combatantActorIds.add(c.actorId); });
+        // Only tokens that are combatants in the active combat (by TOKEN: unlinked NPC copies
+        // share one actor id, e.g. eight Reverants)
+        const combatantTokenIds = new Set();
+        game.combat?.combatants?.forEach(c => { if (c.tokenId) combatantTokenIds.add(c.tokenId); });
 
         const gridSize = scene.grid?.size ?? 100;
+        // The penalty the token's own actor carries now (0 = not surrounded). Without this the
+        // detector could never see "was surrounded, no longer" and the effect never came off.
+        const currentPenalty = (actor) => {
+          const eff = actor?.effects?.find?.(e => e.flags?.wodsystem?.coreEffectId === "surrounded" && !e.disabled);
+          return eff ? (Number(eff.flags?.wodsystem?.currentPenalty) || 1) : 0;
+        };
 
-        const tokenData = scene.tokens
-          .filter(t => combatantActorIds.size === 0 || combatantActorIds.has(t.actorId))
-          .map(t => ({
+        const combatTokens = scene.tokens.filter(t => combatantTokenIds.has(t.id));
+        const tokenData = combatTokens.map(t => ({
             id: t.id,
             actorId: t.actorId,
             x: t.x,
@@ -543,7 +664,17 @@ Hooks.on("ready", async () => {
             // Use actor ownership for hostility: player-owned = friendly(1), NPC = hostile(-1)
             disposition: t.actor?.hasPlayerOwner ? 1 : (t.disposition ?? -1),
             gridSize,
+            currentSurroundedPenalty: currentPenalty(t.actor),
           }));
+
+        // Tokens that left the combat keep nothing spatial
+        for (const t of scene.tokens) {
+          if (combatantTokenIds.has(t.id) || !t.actor || currentPenalty(t.actor) === 0) continue;
+          await game.wod.coreEffectsManager.disableCoreEffect(t.actor, "surrounded", "spatial");
+        }
+        // Older versions put Surrounded on the WORLD actor behind unlinked tokens, so every copy
+        // showed it and nothing ever took it off. It belongs on each token's own copy only.
+        await cleanupStaleSurrounded(scene.tokens.filter(t => !t.actorLink).map(t => game.actors?.get(t.actorId)), { behindUnlinkedTokens: true });
         CombatTrace.log("spatial", "surrounded-eval-input", {
           tokenCount: tokenData.length,
           gridSize,
@@ -564,8 +695,8 @@ Hooks.on("ready", async () => {
         }
 
         for (const suggestion of suggestions) {
-          if (!suggestion.actorId) continue;
-          const actor = game.actors?.get(suggestion.actorId);
+          // The token's own actor (unlinked NPCs each have their own copy)
+          const actor = scene.tokens.get(suggestion.tokenId)?.actor ?? null;
           if (!actor) continue;
 
           CombatTrace.log("spatial", "surrounded-suggestion", {
@@ -573,7 +704,8 @@ Hooks.on("ready", async () => {
             shouldApply: suggestion.shouldApply, shouldRemove: suggestion.shouldRemove,
           });
 
-          if (suggestion.shouldApply && suggestion.penalty > 0) {
+          // Apply, or update the penalty when the number of adjacent enemies changed
+          if ((suggestion.shouldApply || suggestion.shouldUpdate) && suggestion.penalty > 0) {
             await game.wod.coreEffectsManager.enableCoreEffect(actor, "surrounded", "spatial", { penalty: suggestion.penalty });
           } else if (suggestion.shouldRemove) {
             await game.wod.coreEffectsManager.disableCoreEffect(actor, "surrounded", "spatial");
@@ -674,7 +806,7 @@ Hooks.on("rollInitiative", async (combat, combatant, roll) => {
     
     // Get the d10 result from the roll - try multiple ways to access it
     let d10Result = 0;
-    const rollTotal = roll?.total ?? 0;
+    let rollTotal = roll?.total ?? 0;
     
     if (roll) {
         // Try accessing through roll.terms (newer Foundry API)
@@ -1203,7 +1335,8 @@ Hooks.on("renderChatMessage", (message, html, data) => {
 });
 
 Hooks.on("createActor", async (actor, options, userId) => {
-    // Check core effects when a new actor is created
+    // Check core effects when a new actor is created (single writer: active GM)
+    if (!game.users.activeGM?.isSelf) return;
     if (game.wod?.coreEffectsManager) {
         await game.wod.coreEffectsManager.checkAndApplyCoreEffects(actor);
     }
@@ -1323,10 +1456,54 @@ for (const hookName of ['updateWall', 'updateTile', 'updateRegion', 'updateScene
 
 // Also check when an actor is loaded (ready hook)
 Hooks.on("ready", async () => {
+    // Single writer: only the active GM reconciles core effects on world load
+    if (!game.users.activeGM?.isSelf) return;
     if (game.wod?.coreEffectsManager) {
         // Check ALL actors for core effects (players, NPCs, creatures, etc.)
         for (const actor of game.actors) {
             await game.wod.coreEffectsManager.checkAndApplyCoreEffects(actor);
         }
+    }
+});
+
+// STORY-10.1: Specialty migration — progressive migration on login
+// STORY-11.9 / STORY-11.10: Weapon fields migration — back-fills auto_capable / rate / weapon_category
+Hooks.on("ready", async () => {
+    try {
+        if (game.user.isGM) {
+            // GM: run deep validation across ALL world actors, trigger cutover if 100%
+            const allActors = Array.from(game.actors);
+            await runGmValidationPass(allActors);
+            await runGmWeaponValidationPass(allActors);
+
+            // STORY-11.10 (AC9): compendium-import assertion — warn loudly about any
+            // actor-embedded weapon that doesn't carry a valid `weapon_category` after
+            // migration. Catches datasource authoring mistakes that would otherwise
+            // cause the weapon to be invisible to attack-melee / attack-ranged gates.
+            const VALID_WEAPON_CATEGORIES = new Set([
+                "melee-axe", "melee-blade", "melee-club", "melee-fist",
+                "melee-improvised", "melee-whip",
+                "ranged-gun", "ranged-bow", "ranged-thrown", "ranged-military",
+            ]);
+            for (const actor of allActors) {
+                for (const item of actor.items ?? []) {
+                    if (item.type !== "weapon") continue;
+                    const cat = item.system?.weapon_category;
+                    if (!VALID_WEAPON_CATEGORIES.has(cat)) {
+                        console.warn(
+                            `[WoD] Weapon "${item.name}" on actor "${actor.name}" has invalid weapon_category "${cat}". ` +
+                            `Combat will treat this weapon as unclassified (attack-melee / attack-ranged will not offer it).`
+                        );
+                    }
+                }
+            }
+        } else {
+            // Player: migrate only their owned actors
+            const ownedActors = game.actors.filter(a => a.isOwner);
+            await runPlayerMigration(ownedActors);
+            await runPlayerWeaponMigration(ownedActors);
+        }
+    } catch (e) {
+        console.error("[WoD Migration] Error:", e);
     }
 });

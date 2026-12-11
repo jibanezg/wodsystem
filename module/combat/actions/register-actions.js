@@ -19,7 +19,7 @@ import { AttackCqcAction } from "./attack-cqc-action.js";
 import { AttackRangedAction } from "./attack-ranged-action.js";
 import { DefenseAction } from "./defense-action.js";
 import { CastEffectAction } from "./cast-effect-action.js";
-import { MoveAction } from "./move-action.js";
+import { ReloadAction } from "./reload-action.js";
 export function registerActions(registry) {
   // Offense (capability-aware — pool adapts to attacker type)
   registry.register("attack-melee", AttackMeleeAction);
@@ -33,6 +33,7 @@ export function registerActions(registry) {
   registry.register("cast-effect", CastEffectAction);
 
   // Utility
-  registry.register("move", MoveAction);
+  // Movement is not an action: tokens are dragged and MovementTracker enforces walk/jog/run.
+  registry.register("reload", ReloadAction);
   // "pass" removed from palette — End Turn auto-queues pass when no action declared
 }

@@ -180,10 +180,10 @@ export class WizardValidator {
       if (!priority) continue;
       
       const allowedPoints = priorities[priority];
-      
+
       // Calculate spent points - ensure we only sum numeric values
       // Filter out non-numeric values, null, undefined, and ensure values are within reasonable bounds
-      const spent = Object.values(abilities).reduce((sum, val) => {
+      const primarySpent = Object.values(abilities).reduce((sum, val) => {
         // Convert to number and validate
         const numVal = Number(val);
         // Only add if it's a valid number, not NaN, and within reasonable bounds (0-10)
@@ -193,27 +193,51 @@ export class WizardValidator {
           return sum;
         }
       }, 0);
-      
+
+      // Custom (secondary) abilities draw from the same priority pool at 1:1 cost
+      const secondaryItems = abilitiesData.secondary?.[category] || [];
+      const secondarySpent = secondaryItems.reduce((sum, item) => {
+        const numVal = Number(item?.value);
+        if (!isNaN(numVal) && isFinite(numVal) && numVal >= 0 && numVal <= 10) {
+          return sum + numVal;
+        }
+        return sum;
+      }, 0);
+
+      const spent = primarySpent + secondarySpent;
       const remaining = allowedPoints - spent;
-      
+
       details[category] = { spent, remaining, allowed: allowedPoints };
     }
-    
+
     // Then, validate all categories
     for (const [category, abilities] of Object.entries(abilitiesData.values)) {
       const detail = details[category];
       if (!detail) continue;
-      
+
       // Check for abilities over max - ensure value is numeric
       for (const [ability, value] of Object.entries(abilities)) {
         const numValue = Number(value);
         if (!isNaN(numValue) && isFinite(numValue) && numValue > maxAtCreation) {
-          return { 
-            valid: false, 
+          return {
+            valid: false,
             message: `${ability} exceeds maximum (${numValue}/${maxAtCreation})`,
             abilities: details
           };
         } else if (isNaN(numValue) || !isFinite(numValue)) {
+        }
+      }
+
+      // Check secondary abilities over max
+      const secondaryItems = abilitiesData.secondary?.[category] || [];
+      for (const item of secondaryItems) {
+        const numValue = Number(item?.value);
+        if (!isNaN(numValue) && isFinite(numValue) && numValue > maxAtCreation) {
+          return {
+            valid: false,
+            message: `${item?.name || 'Custom ability'} exceeds maximum (${numValue}/${maxAtCreation})`,
+            abilities: details
+          };
         }
       }
       

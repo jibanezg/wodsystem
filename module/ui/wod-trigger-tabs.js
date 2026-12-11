@@ -165,13 +165,18 @@ export function registerWodTriggerTabs() {
                 return;
             }
             
-            // Check if we're clicking on a tile
-            const tile = canvas.tiles?.placeables.find(t => {
+            // Check if we're clicking on a tile.
+            // NOTE: tiles overlap — a full-scene background tile contains EVERY
+            // click point, so a naive .find() (first match) would return the
+            // background instead of the small overlay the user clicked. Collect
+            // all tiles under the cursor and pick the most specific one.
+            const tileCandidates = (canvas.tiles?.placeables || []).filter(t => {
                 const bounds = t.getBounds();
                 return event.global.x >= bounds.x && event.global.x <= bounds.x + bounds.width &&
                        event.global.y >= bounds.y && event.global.y <= bounds.y + bounds.height;
             });
-            
+            const tile = _pickMostSpecificTile(tileCandidates);
+
             if (tile) {
                 _showPlaceableContextMenu(tile.document, 'tile', tile.document.texture?.src ? `Tile ${tile.id}` : `Tile ${tile.id}`, event);
                 return;
@@ -190,6 +195,35 @@ export function registerWodTriggerTabs() {
         });
     });
     
+    // Choose the tile the user most likely clicked when several overlap the
+    // cursor. Priority: a controlled tile, then a hovered tile, then the topmost
+    // by elevation/sort, then the smallest area (so a full-scene background tile
+    // never wins over a small overlay like a door tile).
+    function _pickMostSpecificTile(candidates) {
+        if (!candidates || candidates.length === 0) return null;
+        if (candidates.length === 1) return candidates[0];
+
+        const controlled = candidates.find(t => t.controlled);
+        if (controlled) return controlled;
+
+        const hovered = candidates.find(t => t.hover);
+        if (hovered) return hovered;
+
+        const area = (t) => {
+            const b = t.getBounds();
+            return (b.width || 0) * (b.height || 0);
+        };
+        return candidates.slice().sort((a, b) => {
+            const ea = a.document?.elevation ?? 0;
+            const eb = b.document?.elevation ?? 0;
+            if (eb !== ea) return eb - ea;               // higher elevation first
+            const sa = a.document?.sort ?? 0;
+            const sb = b.document?.sort ?? 0;
+            if (sb !== sa) return sb - sa;               // higher sort (on top) first
+            return area(a) - area(b);                    // smallest (most specific) first
+        })[0];
+    }
+
     // Unified context menu for canvas placeables (walls, tiles, etc.)
     function _showPlaceableContextMenu(doc, documentType, label, event) {
         // Remove any existing WoD context menus

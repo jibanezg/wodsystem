@@ -107,10 +107,11 @@ export class TriggerManager {
                         actor,
                         attributes: changes.system
                     });
-                    if (changes.system.health !== undefined) {
+                    const healthChange = changes.system.miscellaneous?.health;
+                    if (healthChange !== undefined) {
                         this._fireEvent('onHealthChanged', actor, {
                             actor,
-                            health: changes.system.health
+                            health: healthChange
                         });
                     }
                 }

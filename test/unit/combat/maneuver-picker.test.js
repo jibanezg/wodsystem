@@ -1,4 +1,5 @@
 import { ManeuverRegistry, registerManeuvers } from '../../../module/combat/domain/maneuver-registry.js';
+import { WodManeuverPickerDialog } from '../../../module/combat/ui/wod-maneuver-picker-dialog.js';
 
 function makeRegistry() {
   const r = new ManeuverRegistry();
@@ -31,7 +32,7 @@ describe('ManeuverRegistry', () => {
   });
 
   describe('getAvailable() — attack-cqc', () => {
-    it('always includes general H2H (punch, kick, grapple, tackle, sweep, disarm)', () => {
+    it('always includes general H2H (punch, kick, grapple, tackle, sweep, disarm-bare)', () => {
       const reg = makeRegistry();
       const available = reg.getAvailable("attack-cqc", makeSnapshot());
       const ids = available.map(m => m.id);
@@ -40,7 +41,7 @@ describe('ManeuverRegistry', () => {
       expect(ids).toContain("grapple");
       expect(ids).toContain("tackle");
       expect(ids).toContain("sweep");
-      expect(ids).toContain("disarm");
+      expect(ids).toContain("disarm-bare");
     });
 
     it('excludes hold and clinch when not grappling', () => {
@@ -94,12 +95,12 @@ describe('ManeuverRegistry', () => {
   describe('getAvailable() — attack-melee', () => {
     const weaponCtx = { weaponDifficulty: 6, weaponDamage: 4 };
 
-    it('includes sweep and disarm (cross-reference R40)', () => {
+    it('includes sweep and disarm-melee (cross-reference R40)', () => {
       const reg = makeRegistry();
       const available = reg.getAvailable("attack-melee", makeSnapshot());
       const ids = available.map(m => m.id);
       expect(ids).toContain("sweep");
-      expect(ids).toContain("disarm");
+      expect(ids).toContain("disarm-melee");
     });
 
     it('includes advanced weapon when Melee 3+ and weapon equipped', () => {
@@ -171,7 +172,8 @@ describe('ManeuverRegistry', () => {
       const ids = available.map(m => m.id);
       expect(ids).toContain("arrow-cutting");
       expect(ids).toContain("hurricane-throw");
-      expect(ids).toContain("iron-shirt");
+      // iron-shirt is passive (STORY 11-3) — not in picker
+      expect(ids).not.toContain("iron-shirt");
       expect(ids).toContain("soft-fist");
       expect(ids).toContain("plum-blossom");
     });
@@ -196,9 +198,9 @@ describe('ManeuverRegistry', () => {
       expect(available.map(m => m.id)).toContain("typhoon-kick");
     });
 
-    it('includes weapon-art for attack-melee when Do 2+ and Melee 1+', () => {
+    it('includes weapon-art for attack-melee when Do 2+, Melee 1+, and weapon equipped', () => {
       const reg = makeRegistry();
-      const available = reg.getAvailable("attack-melee", makeSnapshot({ do: 2, melee: 1 }));
+      const available = reg.getAvailable("attack-melee", makeSnapshot({ do: 2, melee: 1 }), { weaponDifficulty: 6 });
       expect(available.map(m => m.id)).toContain("weapon-art");
     });
   });
@@ -236,16 +238,21 @@ describe('ManeuverRegistry', () => {
       expect(config.damagePool).toBe(4); // Strength + 1
     });
 
-    it('applies wound penalty to pool', () => {
+    it('returns the base pool and reports the wound penalty separately (applied once, at roll time)', () => {
       const reg = makeRegistry();
       const config = reg.compute("punch", makeSnapshot({ penalty: -2 }));
-      expect(config.pool).toBe(3); // 5 - 2
+      expect(config.pool).toBe(5);
+      expect(config.woundPenalty).toBe(-2);
     });
 
-    it('clamps pool at 0', () => {
+    it('the picker shows the dice actually rolled, clamped at 0', () => {
       const reg = makeRegistry();
-      const config = reg.compute("punch", makeSnapshot({ penalty: -10 }));
-      expect(config.pool).toBe(0);
+      const snap = makeSnapshot({ penalty: -10 });
+      const data = WodManeuverPickerDialog.buildDialogData({ name: "A", getFlag: () => null }, "attack-cqc", reg, snap, {});
+      const punch = data.rows.find(r => r.id === "punch");
+      expect(punch.pool).toBe(0);
+      const hurt = WodManeuverPickerDialog.buildDialogData({ name: "A", getFlag: () => null }, "attack-cqc", reg, makeSnapshot({ penalty: -2 }), {});
+      expect(hurt.rows.find(r => r.id === "punch").pool).toBe(3);
     });
 
     it('returns null for unknown maneuver', () => {

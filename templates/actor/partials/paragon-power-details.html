@@ -1,0 +1,98 @@
+<!-- Paragon Hybrid — details the combat automation reads. Same card styling as the Spirit Charms tab. -->
+<div class="charms-s-advantages-container paragon-details">
+
+    <!-- Special Advantages: points / forms / aggravated + variant notes -->
+    <div class="s-advantages-section">
+        <h2>{{i18n 'WODSYSTEM.Paragon.DetailsTitle'}}</h2>
+        <div class="s-advantages-list">
+            {{#each paragonSAdvantages}}
+            <div class="s-advantage-item" data-s-advantage-id="{{this.id}}">
+                <div class="s-advantage-header">
+                    <h4 class="s-advantage-name">{{this.name}}</h4>
+                </div>
+                <div class="s-advantage-details">
+                    <div class="paragon-detail-row">
+                        <label>{{i18n 'WODSYSTEM.Paragon.Points'}}
+                            <input type="number" class="paragon-power-field paragon-points" data-collection="sAdvantages" data-entry-id="{{this.id}}" data-field="points" value="{{this.points}}" min="0" />
+                        </label>
+                        {{#if this.canBeAggravated}}
+                        <label title="{{i18n 'WODSYSTEM.Paragon.AggravatedHint'}}">
+                            <input type="checkbox" class="paragon-power-field" data-collection="sAdvantages" data-entry-id="{{this.id}}" data-field="aggravated" {{#if this.aggravated}}checked{{/if}} />
+                            {{i18n 'WODSYSTEM.Paragon.AggravatedDoubleCost'}}
+                        </label>
+                        {{/if}}
+                    </div>
+                    {{#if (or this.isDeadlyDemise this.isMutagen)}}
+                    <div class="paragon-detail-row">
+                        <label>{{i18n 'WODSYSTEM.CreaturePowers.Radius'}}
+                            <input type="number" class="paragon-power-field paragon-points" data-collection="sAdvantages" data-entry-id="{{this.id}}" data-field="radiusMeters" value="{{this.radiusMeters}}" min="0.5" step="0.5" />
+                        </label>
+                        {{#if this.isDeadlyDemise}}
+                        <label title="{{i18n 'WODSYSTEM.CreaturePowers.ChainHint'}}">
+                            <input type="checkbox" class="paragon-power-field" data-collection="sAdvantages" data-entry-id="{{this.id}}" data-field="chain" {{#if this.chain}}checked{{/if}} />
+                            {{i18n 'WODSYSTEM.CreaturePowers.Chain'}}
+                        </label>
+                        {{/if}}
+                    </div>
+                    {{/if}}
+                    {{#if this.isMusk}}
+                    <div class="paragon-detail-row">
+                        <label>{{i18n 'WODSYSTEM.CreaturePowers.Range'}}
+                            <input type="number" class="paragon-power-field paragon-points" data-collection="sAdvantages" data-entry-id="{{this.id}}" data-field="rangeMeters" value="{{this.rangeMeters}}" min="0.5" step="0.5" />
+                        </label>
+                    </div>
+                    {{/if}}
+                    {{#if this.isNaturalWeapons}}
+                    <div class="paragon-detail-row" title="{{i18n 'WODSYSTEM.Paragon.FormsHint'}}">
+                        <span>{{i18n 'WODSYSTEM.Paragon.Forms'}}:</span>
+                        {{#each this.formOptions as |opt|}}
+                        <label><input type="checkbox" class="paragon-power-field" data-collection="sAdvantages" data-entry-id="{{../id}}" data-field="forms" data-form="{{opt.id}}" {{#if opt.checked}}checked{{/if}} /> {{opt.label}}</label>
+                        {{/each}}
+                    </div>
+                    {{/if}}
+                    {{#if this.combatNote}}
+                    <p class="paragon-combat-note"><i class="fas fa-fist-raised"></i> {{this.combatNote}}</p>
+                    {{/if}}
+                    <textarea class="paragon-power-field paragon-notes" data-collection="sAdvantages" data-entry-id="{{this.id}}" data-field="notes" rows="2" placeholder="{{i18n 'WODSYSTEM.Paragon.VariantPlaceholder'}}">{{this.notes}}</textarea>
+                </div>
+            </div>
+            {{/each}}
+
+            {{#each paragonCharms}}
+            <div class="s-advantage-item" data-charm-id="{{this.id}}">
+                <div class="s-advantage-header">
+                    <h4 class="s-advantage-name">{{this.name}} <span class="paragon-kind">({{i18n 'WODSYSTEM.Paragon.CharmLabel'}})</span></h4>
+                </div>
+                <div class="s-advantage-details">
+                    <textarea class="paragon-power-field paragon-notes" data-collection="charms" data-entry-id="{{this.id}}" data-field="notes" rows="2" placeholder="{{i18n 'WODSYSTEM.Paragon.VariantPlaceholder'}}">{{this.notes}}</textarea>
+                </div>
+            </div>
+            {{/each}}
+
+            <!-- Assimilate (pack regeneration) -->
+            <div class="s-advantage-item paragon-assimilate">
+                <div class="s-advantage-header">
+                    <h4 class="s-advantage-name">{{i18n 'WODSYSTEM.Assimilate.Title'}}</h4>
+                </div>
+                <div class="s-advantage-details">
+                    <label class="paragon-detail-row" title="{{i18n 'WODSYSTEM.Assimilate.EnableHint'}}">
+                        <input type="checkbox" name="system.advantages.assimilate.enabled" {{#if actor.system.advantages.assimilate.enabled}}checked{{/if}} />
+                        {{i18n 'WODSYSTEM.Assimilate.Enable'}}
+                    </label>
+                    <div class="paragon-detail-row">
+                        <label title="{{i18n 'WODSYSTEM.Assimilate.ThresholdHint'}}">{{i18n 'WODSYSTEM.Assimilate.Threshold'}}
+                            <input type="number" class="paragon-points" name="system.advantages.assimilate.threshold" value="{{#if actor.system.advantages.assimilate}}{{actor.system.advantages.assimilate.threshold}}{{else}}3{{/if}}" min="1" />
+                        </label>
+                        <label title="{{i18n 'WODSYSTEM.Assimilate.RangeHint'}}">{{i18n 'WODSYSTEM.Assimilate.Range'}}
+                            <input type="number" class="paragon-points" name="system.advantages.assimilate.rangeMeters" value="{{#if actor.system.advantages.assimilate}}{{actor.system.advantages.assimilate.rangeMeters}}{{else}}2{{/if}}" min="0.5" step="0.5" />
+                        </label>
+                        <label title="{{i18n 'WODSYSTEM.Assimilate.GroupHint'}}">{{i18n 'WODSYSTEM.Assimilate.Group'}}
+                            <input type="text" class="paragon-assimilate-group" name="system.advantages.assimilate.group" value="{{actor.system.advantages.assimilate.group}}" placeholder="{{i18n 'WODSYSTEM.Assimilate.GroupPlaceholder'}}" />
+                        </label>
+                    </div>
+                    <p class="paragon-combat-note"><i class="fas fa-sync-alt"></i> {{i18n 'WODSYSTEM.Assimilate.Summary'}}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

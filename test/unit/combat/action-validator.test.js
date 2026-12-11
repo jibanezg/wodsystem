@@ -46,11 +46,11 @@ describe('ActionValidator', () => {
   });
 
   describe('Mortal — no magic, no weapons', () => {
-    it('returns basic actions (CQC, defense, move)', () => {
+    it('returns basic actions (CQC, defense) — movement is by dragging, not an action', () => {
       const valid = ActionValidator.getValidActions(makeSnapshot(), registry);
       expect(valid).toContain("attack-cqc");
       expect(valid).toContain("defense");
-      expect(valid).toContain("move");
+      expect(valid).not.toContain("move");
     });
 
     it('excludes cast-effect for non-mage', () => {
@@ -133,12 +133,11 @@ describe('ActionValidator', () => {
       expect(valid).not.toContain("defense");
     });
 
-    it('still includes attack-cqc, move, pass', () => {
+    it('still includes attack-cqc', () => {
       const valid = ActionValidator.getValidActions(makeSnapshot({
         effects: withCondition("blocksDefense"),
       }), registry);
       expect(valid).toContain("attack-cqc");
-      expect(valid).toContain("move");
     });
   });
 

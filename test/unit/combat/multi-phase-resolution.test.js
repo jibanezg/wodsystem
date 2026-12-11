@@ -93,22 +93,13 @@ describe('Multi-Phase Resolution — buildSecondPhaseContext()', () => {
     });
   });
 
-  it('applies wound penalty to phase 2 pool', () => {
+  it('phase 2 pool is the base pool — the wound penalty is applied once, at roll time', () => {
     const secondPhase = { pool: "dexterity+weaponAbility", difficulty: 6, label: "Strike" };
     const actor = makeActor({ penalty: { currentPenalty: -2 } });
     const result = ManeuverEffectProcessor.buildSecondPhaseContext(
       secondPhase, { netSuccesses: 1 }, actor, {}
     );
-    expect(result.pool).toBe(4); // 6 - 2 penalty
-  });
-
-  it('pool clamped to 0 minimum', () => {
-    const secondPhase = { pool: "dexterity+weaponAbility", difficulty: 6, label: "Strike" };
-    const actor = makeActor({ penalty: { currentPenalty: -10 } });
-    const result = ManeuverEffectProcessor.buildSecondPhaseContext(
-      secondPhase, { netSuccesses: 1 }, actor, {}
-    );
-    expect(result.pool).toBe(0);
+    expect(result.pool).toBe(6); // WoundPenaltyProvider subtracts the 2 when CombatResolver rolls
   });
 });
 

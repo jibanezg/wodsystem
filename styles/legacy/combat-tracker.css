@@ -1,0 +1,1346 @@
+/* ══════════════════════════════════════════════════════════════════
+   WoD Combat Design Tokens (ADR-025)
+   All combat UI colors reference these. No hardcoded hex values below.
+   ══════════════════════════════════════════════════════════════════ */
+:root {
+  --wod-c-bg:             rgba(30, 28, 24, 0.95);
+  --wod-c-bg-raised:      rgba(40, 36, 30, 0.9);
+  --wod-c-bg-hover:       rgba(55, 48, 38, 0.8);
+  --wod-c-bg-input:       rgba(25, 22, 18, 0.8);
+  --wod-c-bg-active:      rgba(100, 80, 60, 0.8);
+
+  --wod-c-border:         rgba(180, 140, 100, 0.2);
+  --wod-c-border-hover:   rgba(200, 160, 110, 0.4);
+  --wod-c-border-focus:   rgba(200, 160, 110, 0.6);
+  --wod-c-border-section: rgba(180, 140, 100, 0.15);
+
+  --wod-c-text:           #ddd;
+  --wod-c-text-muted:     #999;
+  --wod-c-text-label:     #998877;
+  --wod-c-text-dim:       #777;
+  --wod-c-text-bright:    #fff;
+
+  --wod-c-accent:         #c8a87a;
+  --wod-c-accent-hover:   #feb;
+
+  --wod-c-attack-bg:      rgba(40, 35, 30, 0.6);
+  --wod-c-attack-border:  rgba(180, 140, 100, 0.25);
+  --wod-c-attack-hover:   rgba(80, 65, 50, 0.7);
+
+  --wod-c-defense-bg:     rgba(30, 50, 45, 0.6);
+  --wod-c-defense-border: rgba(80, 160, 140, 0.3);
+  --wod-c-defense-hover:  rgba(40, 70, 60, 0.7);
+  --wod-c-defense-text:   #7cc8b0;
+
+  --wod-c-success:        #8c8;
+  --wod-c-success-bg:     rgba(40, 80, 30, 0.6);
+  --wod-c-success-border: rgba(100, 180, 80, 0.4);
+  --wod-c-danger:         #e66;
+  --wod-c-danger-strong:  #f44;
+  --wod-c-warning:        #da4;
+  --wod-c-warning-bg:     rgba(180, 140, 20, 0.2);
+
+  --wod-c-die-success-bg:     #1a3a1a;
+  --wod-c-die-success-border: #4a8;
+  --wod-c-die-success-text:   #6d6;
+  --wod-c-die-fail-bg:        #2a2a2a;
+  --wod-c-die-fail-border:    #555;
+  --wod-c-die-fail-text:      #888;
+  --wod-c-die-one-bg:         #3a1515;
+  --wod-c-die-one-border:     #a44;
+  --wod-c-die-one-text:       #e66;
+  --wod-c-die-spec-bg:        #3a2a0a;
+  --wod-c-die-spec-border:    #ca0;
+  --wod-c-die-spec-text:      #fc3;
+
+  --wod-c-radius:         4px;
+}
+
+/* ── Resolve Round button in sidebar tracker ── */
+.wod-resolve-round-btn {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  margin: 4px 0;
+  border: 2px solid var(--wod-c-border-hover);
+  border-radius: var(--wod-c-radius);
+  background: rgba(80, 60, 20, 0.5);
+  color: var(--wod-c-accent);
+  font-weight: 700;
+  font-size: 12px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.wod-resolve-round-btn:hover {
+  background: rgba(100, 80, 30, 0.7);
+  border-color: var(--wod-c-border-focus);
+  color: var(--wod-c-accent-hover);
+}
+
+/* ── WoD settings injected into Encounter Tracker Settings ── */
+.wod-tracker-settings {
+  border-top: 2px solid var(--wod-c-border);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+
+.wod-ts-header {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--wod-c-accent);
+  margin-bottom: 8px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.wod-ts-section {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--wod-c-text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin: 10px 0 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--wod-c-border-section);
+}
+
+.wod-show-palette-btn {
+  display: block;
+  width: 100%;
+  padding: 6px 12px;
+  margin: 4px 0;
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-attack-bg);
+  color: var(--wod-c-accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.wod-show-palette-btn:hover {
+  background: rgba(60, 50, 40, 0.7);
+  border-color: var(--wod-c-border-hover);
+}
+
+/* ── WoD Combat Action Palette (STORY-040b) ── */
+
+.wod-palette {
+  padding: 6px 8px 8px;
+  font-family: inherit;
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* ── Header ── */
+.wod-pal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0 6px;
+  font-size: 14px;
+}
+
+.wod-badge {
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: var(--wod-c-radius);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.wod-badge-active {
+  background: var(--wod-c-danger);
+  color: var(--wod-c-text-bright);
+}
+
+.wod-badge-wait {
+  background: var(--wod-c-bg-raised);
+  color: var(--wod-c-text-muted);
+}
+
+/* ── Stunned ── */
+.wod-stunned {
+  background: var(--wod-c-warning-bg);
+  color: var(--wod-c-warning);
+  text-align: center;
+  padding: 6px;
+  border-radius: var(--wod-c-radius);
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+/* ── Groups ── */
+.wod-group {
+  margin-bottom: 6px;
+}
+
+.wod-group-title {
+  display: block;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--wod-c-text-label);
+  margin-bottom: 3px;
+  padding-left: 2px;
+}
+
+.wod-group-title small {
+  text-transform: none;
+  letter-spacing: 0;
+  font-style: italic;
+  color: var(--wod-c-text-dim);
+}
+
+/* ── Action Buttons ── */
+.wod-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  margin-bottom: 2px;
+  border: 1px solid var(--wod-c-attack-border);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-attack-bg);
+  color: var(--wod-c-text);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1.3;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.wod-btn:hover:not([disabled]) {
+  background: var(--wod-c-attack-hover);
+  border-color: var(--wod-c-border-hover);
+}
+
+.wod-btn:active:not([disabled]) {
+  background: var(--wod-c-bg-active);
+}
+
+.wod-btn[disabled] {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.wod-btn-label {
+  flex: 1;
+  text-align: left;
+}
+
+.wod-btn-dice {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--wod-c-accent);
+  font-size: 12px;
+  margin-left: 8px;
+  padding: 1px 6px;
+  background: var(--wod-c-bg-input);
+  border-radius: var(--wod-c-radius);
+}
+
+.wod-btn-off {
+  opacity: 0.3;
+}
+
+/* ── Reaction buttons — teal tint ── */
+.wod-group-react {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(80, 180, 160, 0.2);
+}
+
+.wod-btn-react {
+  border-color: var(--wod-c-defense-border);
+  background: var(--wod-c-defense-bg);
+}
+
+.wod-btn-react:hover:not([disabled]) {
+  background: var(--wod-c-defense-hover);
+  border-color: var(--wod-c-defense-border);
+}
+
+.wod-btn-react .wod-btn-dice {
+  color: var(--wod-c-defense-text);
+}
+
+/* ── Footer ── */
+.wod-pal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--wod-c-border-section);
+}
+
+.wod-opt-toggle {
+  font-size: 10px;
+  padding: 3px 8px;
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  background: transparent;
+  color: var(--wod-c-text-label);
+  cursor: pointer;
+}
+
+.wod-opt-toggle:hover {
+  color: var(--wod-c-accent);
+  border-color: var(--wod-c-border-hover);
+}
+
+.wod-end-turn {
+  margin-left: auto;
+  padding: 5px 14px;
+  border: 1px solid var(--wod-c-success-border);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-success-bg);
+  color: var(--wod-c-success);
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.wod-end-turn:hover {
+  background: rgba(50, 100, 40, 0.8);
+  border-color: rgba(120, 200, 100, 0.6);
+  color: var(--wod-c-success);
+}
+
+.wod-wait-msg {
+  color: var(--wod-c-text-dim);
+  font-style: italic;
+  font-size: 11px;
+}
+
+/* ── Advanced Options ── */
+.wod-opts {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px;
+  margin: 4px 0;
+  border: 1px solid var(--wod-c-border-section);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-bg-input);
+  font-size: 11px;
+  color: var(--wod-c-text-label);
+}
+
+.wod-opts label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wod-opts select,
+.wod-opts input[type="number"] {
+  font-size: 11px;
+  padding: 2px 4px;
+  background: var(--wod-c-bg-input);
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  color: var(--wod-c-text);
+}
+
+.wod-split {
+  width: 100%;
+}
+
+.wod-alloc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* ── Empty state ── */
+.wod-pal-empty {
+  padding: 12px 8px;
+  text-align: center;
+  color: var(--wod-c-text-dim);
+  font-style: italic;
+  font-size: 12px;
+}
+
+/* ── Declared actions in palette ── */
+.wod-declared-section {
+  margin-bottom: 6px;
+}
+
+.wod-declared-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  margin-bottom: 2px;
+  border: 1px solid rgba(100, 180, 80, 0.3);
+  border-radius: var(--wod-c-radius);
+  background: rgba(40, 70, 30, 0.4);
+  font-size: 12px;
+}
+
+.wod-declared-defense {
+  border-color: var(--wod-c-defense-border);
+  background: rgba(30, 50, 45, 0.4);
+}
+
+.wod-declared-label {
+  flex: 1;
+  color: var(--wod-c-success);
+  text-transform: capitalize;
+}
+
+.wod-declared-pool {
+  font-weight: 700;
+  color: var(--wod-c-success);
+  font-size: 11px;
+}
+
+.wod-undo-btn {
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--wod-c-danger);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.wod-undo-btn:hover {
+  color: var(--wod-c-danger);
+}
+
+/* ── Locked / Done state in palette ── */
+.wod-locked-msg {
+  text-align: center;
+  color: var(--wod-c-text-label);
+  font-style: italic;
+  font-size: 11px;
+  padding: 4px 0;
+  margin-bottom: 4px;
+}
+
+.wod-badge-done {
+  background: rgba(60, 60, 60, 0.5);
+  color: var(--wod-c-text-muted);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   WoD Combat Chat Cards
+   ══════════════════════════════════════════════════════════════════ */
+
+.wod-combat-card {
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 4px 0;
+}
+
+/* Title: "Attacker → Target (Combat)" */
+.wod-cc-title {
+  font-size: 15px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 2px solid var(--wod-c-attack-border);
+}
+
+.wod-cc-label {
+  font-size: 11px;
+  font-weight: normal;
+  color: var(--wod-c-text-muted);
+  margin-left: 4px;
+}
+
+/* Roll block */
+.wod-cc-roll {
+  margin-bottom: 8px;
+}
+
+.wod-cc-rlabel {
+  font-weight: 700;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.wod-cc-rinfo {
+  font-size: 11px;
+  color: var(--wod-c-text-muted);
+  margin-left: 4px;
+}
+
+.wod-cc-dice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 4px 0;
+}
+
+/* Individual die */
+.wod-die {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--wod-c-radius);
+  font-weight: 700;
+  font-size: 14px;
+  border: 2px solid;
+}
+
+.wod-die-failure {
+  background: var(--wod-c-die-fail-bg);
+  border-color: var(--wod-c-die-fail-border);
+  color: var(--wod-c-die-fail-text);
+}
+
+.wod-die-success {
+  background: var(--wod-c-die-success-bg);
+  border-color: var(--wod-c-die-success-border);
+  color: var(--wod-c-die-success-text);
+}
+
+.wod-die-specialty {
+  background: var(--wod-c-die-spec-bg);
+  border-color: var(--wod-c-die-spec-border);
+  color: var(--wod-c-die-spec-text);
+}
+
+.wod-die-one {
+  background: var(--wod-c-die-one-bg);
+  border-color: var(--wod-c-die-one-border);
+  color: var(--wod-c-die-one-text);
+}
+
+.wod-cc-succ {
+  font-size: 12px;
+  color: var(--wod-c-text-muted);
+}
+
+/* Status lines */
+.wod-cc-note {
+  margin: 2px 0;
+  font-style: italic;
+  color: var(--wod-c-text-muted);
+  font-size: 12px;
+}
+
+.wod-cc-stat {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.wod-cc-mods {
+  font-size: 11px;
+  color: var(--wod-c-text-label);
+  margin: 2px 0 6px;
+}
+
+/* Damage footer */
+.wod-cc-dmg {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--wod-c-border);
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* Status tags */
+.wod-cc-botch {
+  color: var(--wod-c-danger-strong);
+  font-weight: 700;
+}
+
+.wod-cc-ok {
+  color: var(--wod-c-success);
+  font-weight: 600;
+}
+
+.wod-cc-fail {
+  color: var(--wod-c-danger);
+  font-weight: 600;
+}
+
+.wod-cc-paradox {
+  color: var(--wod-c-danger);
+  font-weight: 600;
+}
+
+.wod-cc-specialty {
+  display: inline-block;
+  color: var(--wod-c-accent);
+  font-size: 0.8em;
+  font-weight: 600;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   WoD Defense Dialog
+   ══════════════════════════════════════════════════════════════════ */
+
+.wod-defense-dialog {
+  padding: 4px;
+}
+
+.wod-def-narrative {
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.wod-def-narrative small {
+  color: var(--wod-c-text-muted);
+  font-style: italic;
+}
+
+.wod-def-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wod-def-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--wod-c-defense-border);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-defense-bg);
+  color: var(--wod-c-text);
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.12s;
+}
+
+.wod-def-btn:hover:not([disabled]) {
+  background: var(--wod-c-defense-hover);
+  border-color: var(--wod-c-defense-border);
+}
+
+.wod-def-btn[disabled] {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.wod-def-none {
+  border-color: var(--wod-c-border);
+  background: rgba(40, 40, 40, 0.5);
+}
+
+.wod-def-none:hover {
+  background: rgba(60, 60, 60, 0.6);
+}
+
+.wod-def-pool {
+  font-weight: 700;
+  color: var(--wod-c-defense-text);
+  font-size: 12px;
+  padding: 1px 6px;
+  background: var(--wod-c-bg-input);
+  border-radius: var(--wod-c-radius);
+}
+
+.wod-def-key {
+  font-size: 10px;
+  color: var(--wod-c-text-muted);
+  margin-left: 4px;
+}
+
+.wod-def-footer {
+  margin-top: 8px;
+  text-align: center;
+}
+
+.wod-def-timer {
+  font-size: 12px;
+  color: var(--wod-c-text-label);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   Defense Target Selection (Resolution Phase) — CENTER, LARGE, UNMISSABLE
+   ══════════════════════════════════════════════════════════════════ */
+
+.wod-defense-target-overlay {
+  z-index: 10000 !important;
+}
+
+.wod-defense-target-overlay .window-content {
+  border: 3px solid rgba(200, 160, 60, 0.8);
+  box-shadow: 0 0 30px rgba(200, 160, 60, 0.3), 0 0 60px rgba(200, 160, 60, 0.1);
+}
+
+.wod-defense-target-dialog {
+  padding: 12px;
+  text-align: center;
+}
+
+.wod-dtt-header {
+  font-size: 18px;
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.wod-dtt-attacker {
+  font-weight: 700;
+  color: var(--wod-c-danger);
+}
+
+.wod-dtt-vs {
+  color: var(--wod-c-text-muted);
+  margin: 0 4px;
+}
+
+.wod-dtt-type {
+  font-weight: 600;
+  color: var(--wod-c-danger);
+}
+
+.wod-dtt-defense {
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.wod-dtt-defense strong {
+  color: var(--wod-c-defense-text);
+  text-transform: capitalize;
+}
+
+.wod-dtt-btn {
+  display: block;
+  width: 100%;
+  padding: 10px 16px;
+  margin-bottom: 6px;
+  border-radius: var(--wod-c-radius);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.wod-dtt-defend-btn {
+  border: 2px solid var(--wod-c-defense-border);
+  background: rgba(30, 80, 60, 0.6);
+  color: var(--wod-c-defense-text);
+}
+
+.wod-dtt-defend-btn:hover {
+  background: rgba(40, 100, 75, 0.8);
+  border-color: rgba(80, 200, 160, 0.7);
+}
+
+.wod-dtt-decline {
+  border: 1px solid var(--wod-c-border);
+  background: rgba(50, 50, 50, 0.5);
+  color: var(--wod-c-text-muted);
+}
+
+.wod-dtt-decline:hover {
+  background: rgba(70, 70, 70, 0.6);
+  color: var(--wod-c-text);
+}
+
+.wod-dtt-abort {
+  margin-bottom: 10px;
+}
+
+.wod-dtt-abort-warn {
+  color: var(--wod-c-warning);
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.wod-dtt-abort-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.wod-dtt-spend, .wod-dtt-roll {
+  flex: 1;
+  border: 2px solid var(--wod-c-border-hover);
+  background: rgba(80, 60, 20, 0.5);
+  color: var(--wod-c-accent);
+}
+
+.wod-dtt-spend:hover:not([disabled]), .wod-dtt-roll:hover:not([disabled]) {
+  background: rgba(100, 80, 30, 0.7);
+  border-color: var(--wod-c-border-focus);
+}
+
+.wod-dtt-spend[disabled] {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.wod-dtt-timer {
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--wod-c-text-label);
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   GM Round Review Dialog (STORY-063)
+   ══════════════════════════════════════════════════════════════════ */
+
+.wod-round-review {
+  padding: 4px;
+}
+
+.wod-rr-header {
+  font-size: 14px;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 2px solid var(--wod-c-attack-border);
+}
+
+.wod-rr-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+.wod-rr-container {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.wod-rr-row {
+  padding: 8px;
+  margin-bottom: 4px;
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-attack-bg);
+}
+
+.wod-rr-who {
+  font-size: 14px;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--wod-c-border-section);
+}
+
+.wod-rr-who .wod-rr-action {
+  float: right;
+}
+
+.wod-rr-details {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+
+.wod-rr-action {
+  color: var(--wod-c-accent);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.wod-rr-details label {
+  color: var(--wod-c-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.wod-rr-details input {
+  width: 3em;
+  background: var(--wod-c-bg-input);
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  color: var(--wod-c-text);
+  padding: 2px 4px;
+  font-size: 11px;
+}
+
+.wod-rr-dmgtype {
+  color: var(--wod-c-text-muted);
+  font-size: 11px;
+}
+
+.wod-rr-defense {
+  font-size: 11px;
+  color: var(--wod-c-defense-text);
+  margin-bottom: 3px;
+}
+
+.wod-rr-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.wod-rr-pause-label {
+  color: var(--wod-c-text-label);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.wod-rr-remove {
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: var(--wod-c-danger);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.wod-rr-remove:hover {
+  color: var(--wod-c-danger);
+}
+
+/* STORY 9-5: Combatant grouping */
+.wod-rr-group {
+  margin-bottom: 6px;
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  overflow: hidden;
+}
+
+.wod-rr-group-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--wod-c-bg-raised);
+  cursor: pointer;
+  font-size: 13px;
+  user-select: none;
+}
+
+.wod-rr-group-header:hover {
+  background: var(--wod-c-bg-hover);
+}
+
+.wod-rr-group-toggle {
+  width: 14px;
+  text-align: center;
+  color: var(--wod-c-text-muted);
+  transition: transform 0.15s;
+}
+
+.wod-rr-group:not(.collapsed) .wod-rr-group-toggle {
+  transform: rotate(90deg);
+}
+
+.wod-rr-group-init {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--wod-c-text-muted);
+}
+
+.wod-rr-group-body {
+  padding: 4px;
+}
+
+.wod-rr-group.collapsed .wod-rr-group-body {
+  display: none;
+}
+
+/* STORY 9-5: Veto button & badge */
+.wod-rr-veto {
+  padding: 0 5px;
+  border: none;
+  background: transparent;
+  color: var(--wod-c-warning);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.wod-rr-veto:hover {
+  color: var(--wod-c-accent-hover);
+}
+
+.wod-rr-veto-badge {
+  font-size: 10px;
+  color: var(--wod-c-danger);
+  font-weight: 600;
+  padding: 1px 4px;
+  background: var(--wod-c-die-one-bg);
+  border-radius: var(--wod-c-radius);
+}
+
+/* STORY 9-5: Veto detail dialog */
+.wod-veto-container {
+  padding: 8px;
+}
+
+.wod-veto-hint {
+  font-size: 11px;
+  color: var(--wod-c-text-muted);
+  margin: 4px 0 8px 0;
+  font-style: italic;
+}
+
+.wod-veto-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wod-veto-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-attack-bg);
+  font-size: 12px;
+}
+
+.wod-veto-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--wod-c-text);
+  white-space: nowrap;
+}
+
+.wod-veto-summary {
+  color: var(--wod-c-text-muted);
+  font-size: 11px;
+  margin-left: auto;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   Round Summary Chat Card (STORY-064)
+   ══════════════════════════════════════════════════════════════════ */
+
+.wod-round-summary {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.wod-rs-header {
+  font-size: 16px;
+  font-weight: 700;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 2px solid var(--wod-c-border);
+  text-align: center;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--wod-c-accent);
+}
+
+.wod-rs-entry {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--wod-c-border-section);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-bg);
+}
+
+.wod-rs-entry:last-child {
+  margin-bottom: 0;
+}
+
+.wod-rs-who {
+  font-size: 13px;
+  margin-bottom: 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid rgba(180, 140, 100, 0.1);
+}
+
+.wod-rs-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0;
+}
+
+.wod-rs-label {
+  font-weight: 700;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--wod-c-text-label);
+  min-width: 45px;
+}
+
+.wod-rs-info {
+  font-size: 10px;
+  color: var(--wod-c-text-dim);
+  margin-right: 4px;
+}
+
+.wod-rs-succ {
+  font-weight: 700;
+  color: var(--wod-c-success);
+  font-size: 11px;
+  margin-left: 4px;
+}
+
+.wod-rs-net {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.wod-rs-result {
+  font-weight: 700;
+  font-size: 13px;
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid rgba(180, 140, 100, 0.1);
+}
+
+.wod-rs-hit {
+  color: var(--wod-c-danger);
+}
+
+.wod-rs-miss {
+  color: var(--wod-c-text-muted);
+  font-style: italic;
+  font-weight: normal;
+}
+
+.wod-rs-note {
+  color: var(--wod-c-text-muted);
+  font-style: italic;
+  font-size: 11px;
+}
+
+.wod-rs-condition {
+  color: var(--wod-c-warning);
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.wod-rs-dead {
+  color: var(--wod-c-danger-strong);
+}
+
+.wod-rs-skipped {
+  opacity: 0.6;
+  border-color: var(--wod-c-border);
+}
+
+.wod-rs-skip-reason {
+  color: var(--wod-c-danger);
+  font-style: italic;
+  font-size: 11px;
+}
+
+.wod-rs-pass, .wod-rs-move {
+  opacity: 0.7;
+}
+
+/* Round summary dice — smaller than combat card dice */
+.wod-round-summary .wod-die {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  border-width: 1px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   WoD Combat Dialogs — Shared Dark Theme (ADR-025)
+   All combat dialogs with class .wod match the action palette look.
+   Targets Foundry v1 Dialog structure: .app.window-app > header + section.window-content
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Window chrome — use !important to override Foundry's built-in Dialog styles */
+.app.window-app.wod {
+  background: var(--wod-c-bg) !important;
+  border: 1px solid var(--wod-c-border) !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5) !important;
+}
+
+.app.window-app.wod .window-header {
+  background: var(--wod-c-bg-raised) !important;
+  border-bottom: 1px solid var(--wod-c-border) !important;
+}
+
+.app.window-app.wod .window-header .window-title {
+  color: var(--wod-c-accent) !important;
+}
+
+.app.window-app.wod .window-header .header-button,
+.app.window-app.wod .window-header a {
+  color: var(--wod-c-text-muted) !important;
+}
+
+.app.window-app.wod .window-header .header-button:hover,
+.app.window-app.wod .window-header a:hover {
+  color: var(--wod-c-text) !important;
+}
+
+/* Content area */
+.app.window-app.wod section.window-content,
+.app.window-app.wod .window-content {
+  background: var(--wod-c-bg) !important;
+  color: var(--wod-c-text) !important;
+  padding: 8px !important;
+}
+
+.app.window-app.wod .dialog-content {
+  color: var(--wod-c-text) !important;
+}
+
+/* Dialog buttons row */
+.app.window-app.wod .dialog-buttons {
+  border-top: 1px solid var(--wod-c-border-section) !important;
+  padding: 6px 8px !important;
+  background: var(--wod-c-bg) !important;
+}
+
+.app.window-app.wod .dialog-buttons button {
+  background: var(--wod-c-bg-raised) !important;
+  color: var(--wod-c-text) !important;
+  border: 1px solid var(--wod-c-border) !important;
+  border-radius: var(--wod-c-radius) !important;
+  padding: 6px 14px !important;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.app.window-app.wod .dialog-buttons button:hover {
+  background: var(--wod-c-bg-hover) !important;
+  border-color: var(--wod-c-border-hover) !important;
+  color: var(--wod-c-text-bright) !important;
+}
+
+.app.window-app.wod .dialog-buttons button:first-child {
+  border-color: var(--wod-c-accent) !important;
+  color: var(--wod-c-accent) !important;
+  font-weight: 700;
+}
+
+.app.window-app.wod .dialog-buttons button:first-child:hover {
+  background: var(--wod-c-bg-hover) !important;
+  color: var(--wod-c-accent-hover) !important;
+  border-color: var(--wod-c-accent-hover) !important;
+}
+
+/* Form inputs inside combat dialogs */
+.app.window-app.wod input[type="number"],
+.app.window-app.wod input[type="text"],
+.app.window-app.wod select {
+  background: var(--wod-c-bg-input) !important;
+  color: var(--wod-c-text) !important;
+  border: 1px solid var(--wod-c-border) !important;
+  border-radius: var(--wod-c-radius) !important;
+  padding: 2px 4px;
+}
+
+.app.window-app.wod input[type="number"]:focus,
+.app.window-app.wod input[type="text"]:focus,
+.app.window-app.wod select:focus {
+  border-color: var(--wod-c-border-focus) !important;
+  outline: none;
+}
+
+.app.window-app.wod input[type="checkbox"] {
+  accent-color: var(--wod-c-accent);
+}
+
+.app.window-app.wod label {
+  color: var(--wod-c-text-label) !important;
+}
+
+.app.window-app.wod hr {
+  border-color: var(--wod-c-border-section) !important;
+}
+
+.app.window-app.wod p,
+.app.window-app.wod small {
+  color: var(--wod-c-text-muted) !important;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   Maneuver Picker (STORY-068)
+   ══════════════════════════════════════════════════════════════════ */
+
+.wod-maneuver-picker {
+  padding: var(--wod-c-gap-sm, 4px);
+}
+
+.wod-maneuver-hint {
+  font-size: var(--wod-c-font-xs, 10px);
+  color: var(--wod-c-text-muted);
+  margin-bottom: var(--wod-c-gap-lg, 8px);
+  text-align: center;
+}
+
+.wod-maneuver-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wod-c-gap-xs, 2px);
+}
+
+.wod-maneuver-row {
+  display: flex;
+  align-items: center;
+  gap: var(--wod-c-gap-md, 6px);
+  padding: 6px 10px;
+  border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius);
+  background: var(--wod-c-attack-bg);
+  color: var(--wod-c-text);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+.wod-maneuver-row:hover {
+  background: var(--wod-c-bg-hover);
+  border-color: var(--wod-c-border-hover);
+}
+
+.wod-maneuver-row.last-used {
+  border-color: var(--wod-c-accent);
+}
+
+.wod-maneuver-row.favorite .wod-maneuver-label {
+  color: var(--wod-c-accent);
+}
+
+.wod-maneuver-index {
+  font-size: var(--wod-c-font-xs, 10px);
+  color: var(--wod-c-text-dim);
+  min-width: 14px;
+  text-align: center;
+}
+
+.wod-maneuver-label {
+  flex: 1;
+  font-weight: 600;
+  font-size: var(--wod-c-font-base, 13px);
+}
+
+.wod-maneuver-pool,
+.wod-maneuver-diff,
+.wod-maneuver-damage {
+  font-size: var(--wod-c-font-sm, 11px);
+  color: var(--wod-c-text-muted);
+  padding: 1px 4px;
+  background: var(--wod-c-bg-input);
+  border-radius: var(--wod-c-radius);
+}
+
+.wod-maneuver-pool {
+  color: var(--wod-c-accent);
+  font-weight: 700;
+}
+
+.wod-maneuver-badge {
+  font-size: var(--wod-c-font-xs, 10px);
+  color: var(--wod-c-warning);
+  font-weight: 600;
+}

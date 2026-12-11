@@ -5,10 +5,14 @@
  */
 
 .wod.sheet.actor.mortal {
-    /* Primary Colors - Green (life/nature) - Enhanced gradient */
-    --wod-primary: #2D5016;           /* Deep forest green (life) */
-    --wod-primary-dark: #000000;      /* Black - deepest nature */
-    --wod-primary-light: #90EE90;     /* Bright Light Green (vitality) */
+    /* Primary Colors — bridged to v2 design tokens (Story 12-4b 2026-04-27).
+     * The hex fallbacks preserve pre-v2 behaviour if v2 tokens fail to load.
+     * v2 token source: styles/v2/themes/mortal.css (also matches data-theme="mortal").
+     * To change the mortal accent globally, edit the v2 file — that's now the
+     * single source of truth; this file just bridges. */
+    --wod-primary: var(--wod-color-creature-primary, #2D5016);    /* Deep forest green */
+    --wod-primary-dark: #000000;                                  /* Black — no v2 equivalent */
+    --wod-primary-light: var(--wod-color-creature-secondary, #90EE90); /* Bright vitality green */
     
     /* Background Colors */
     --wod-bg-main: #ffffff;           /* Pure white main background */

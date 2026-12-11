@@ -1,0 +1,9 @@
+{{!-- wod-section-header — collapsible section header with chevron + count badge. --}}
+<div class="wod-section-header"
+     role="button"
+     tabindex="0"
+     aria-expanded="{{#if collapsed}}false{{else}}true{{/if}}">
+  <i class="wod-section-chevron {{#if collapsed}}is-collapsed{{/if}}" aria-hidden="true"></i>
+  <span class="wod-section-title">{{title}}</span>
+  {{#if hasCount}}<span class="wod-section-count" aria-hidden="true">{{count}}</span>{{/if}}
+</div>
