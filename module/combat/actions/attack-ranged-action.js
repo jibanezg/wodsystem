@@ -1,9 +1,11 @@
 import { detectSpecialtyFromPool } from "../domain/specialty-detector.js";
-import { parseWeaponDamage } from "./weapon-stats.js";
-import { equippedRangedWeapon } from "../domain/ranged-weapon.js";
+import { equippedRangedWeapon, isBow } from "../domain/ranged-weapon.js";
+import { roundEffects, shotArea, shotDamage } from "../../items/ammunition.js";
+import { strengthPenalty, statusCauses, sightsFor, lingeringFromRound } from "../../items/item-effects.js";
+import { hasFeature } from "../../items/feature-registry.js";
 
 /**
- * Attack Ranged — Dex + Firearms (or Athletics for thrown/bow), diff per range.
+ * Attack Ranged — Dex + Firearms (Athletics for thrown weapons, Archery for bows), diff per range.
  * Reads fireMode, aimingBonus, coverModifier from context.
  * AoE detection: if weapon has blast_area > 0, enters AoE mode (STORY-058).
  */
@@ -21,9 +23,12 @@ export const AttackRangedAction = {
 
     // Thrown weapons use Athletics instead of Firearms
     const isThrown = weapon?.system?.weapon_category === "ranged-thrown";
+    // M20 bows: Dexterity + Archery (a secondary Skill); without it, +2 difficulty
+    const bow = isBow(weapon?.system);
     const skill = isThrown
       ? (snapshot.system?.abilities?.athletics ?? 0)
-      : (snapshot.system?.abilities?.firearms ?? 0);
+      : bow ? (snapshot.system?.abilities?.archery ?? 0)
+        : (snapshot.system?.abilities?.firearms ?? 0);
 
     let pool = dex + skill;
     // M20: within the listed Range the difficulty is 6, unless the weapon lists its own (DIF).
@@ -33,8 +38,9 @@ export const AttackRangedAction = {
       ?? (Number.isFinite(weaponDifficulty) && weaponDifficulty > 0 ? weaponDifficulty : 6);
     // M20 untrained: Firearms is a Skill, so shooting with no dots is +1 difficulty.
     // (Thrown weapons use Athletics, a Talent — no untrained penalty.)
-    const untrainedFirearms = !isThrown && skill <= 0;
+    const untrainedFirearms = !isThrown && !bow && skill <= 0;
     if (untrainedFirearms) difficulty += 1;
+    if (bow && skill <= 0) difficulty += 2;
 
     // Fire mode modifiers (R13)
     // Strafing is full-auto hosed across several targets: same dice and difficulty (M20)
@@ -56,13 +62,22 @@ export const AttackRangedAction = {
       difficulty += context.coverModifier;
     }
 
-    const isAoE = (weapon?.system?.blast_area ?? 0) > 0;
-    // Sheet weapons store damage as text; thrown weapons may be "Str+1".
-    const dmg = parseWeaponDamage(weapon?.system);
+    // STORY-13.9: too heavy for this Strength (the Bolan: Strength 3) — +1 difficulty per dot short
+    const heavy = strengthPenalty(weapon?.system, snapshot.system?.attributes?.strength ?? 0);
+    if (heavy) difficulty += heavy.value;
+
+    // STORY-13.8: the round loaded in this clip (special ammo; a launcher's grenade / rocket)
+    const round = weapon ? roundEffects(snapshot.items ?? [], weapon.system) : null;
+    // STORY-13.7: the area the shot hits — the round's, else the chosen weapon / mode's own
+    const area = weapon ? shotArea(weapon.system, round) : null;
+    const isAoE = !!area;
+    // Sheet weapons store damage as text; thrown weapons may be "Str+1". A round's damage
+    // replaces the gun's (Rubber: bashing; Incendiary 4/A...).
+    const dmg = shotDamage(weapon?.system ?? {}, round);
     const damageBase = dmg.bonus + (dmg.addsStrength ? (snapshot.system?.attributes?.strength ?? 0) : 0);
 
     // Specialty detection: use maneuver poolAbilities if available, else default ranged pool
-    const defaultPoolAbilities = isThrown ? ["dexterity", "athletics"] : ["dexterity", "firearms"];
+    const defaultPoolAbilities = isThrown ? ["dexterity", "athletics"] : bow ? ["dexterity", "archery"] : ["dexterity", "firearms"];
     const poolAbilities = context._maneuverConfig?.poolAbilities ?? defaultPoolAbilities;
     const { specialty, source: specialtySource } = detectSpecialtyFromPool(snapshot, poolAbilities);
 
@@ -74,11 +89,30 @@ export const AttackRangedAction = {
       difficulty,
       damageBase,
       damageType: dmg.type ?? "L",
-      weaponName: weapon?.name ?? "Ranged Weapon",
+      weaponName: round?.name ? `${weapon?.name ?? "Ranged Weapon"} (${round.name})` : (weapon?.name ?? "Ranged Weapon"),
+      // STORY-13.8: the loaded round — its name, armor piercing, and effects for 13-9
+      ammo: round?.name ? {
+        name: round.name,
+        armor: (round.armorReduction || round.armorOldDouble) ? { reduction: round.armorReduction, oldDouble: round.armorOldDouble } : null,
+        effects: round.effects,
+      } : null,
       weaponKey: weapon?.key ?? null,
       isAoE,
-      blastArea: weapon?.system?.blast_area ?? 0,
-      blastPower: weapon?.system?.blast_power ?? 0,
+      blastArea: area?.size ?? 0,
+      blastPower: area?.power ?? 0,
+      area,
+      // STORY-13.9: what the weapon / mode / round does beyond its numbers. The sight is applied
+      // at resolution (it needs the Aim spent on this shot).
+      itemModifiers: heavy ? [heavy] : [],
+      // the weapon / mode's statuses, then the loaded round's own (Tear Gas Rounds, a gas grenade)
+      itemCauses: [...statusCauses(weapon?.system), ...(round?.causes ?? [])],
+      lingering: lingeringFromRound(round),
+      // every sight that could help; the best one that works on this shot is picked at resolution
+      sights: sightsFor(snapshot.items ?? [], weapon),
+      // a launcher's loaded grenade / rocket is gone: it must be reloaded (checked at the shot)
+      roundMissing: round?.missing === true,
+      roundItemId: round?.itemId ?? null,
+      noSuccessDamage: hasFeature(weapon?.system ?? {}, "flatDamage"),
       specialty,
       specialtySource,
     };

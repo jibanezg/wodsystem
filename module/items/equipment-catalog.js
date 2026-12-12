@@ -1,6 +1,7 @@
 /**
- * Equipment catalog (2026-12-03) — pick weapons and armor from the M20 equipment lists instead
- * of typing their stats in. The data lives in datasource/M20/weapons.json and armor.json
+ * Equipment catalog (2026-12-03) — pick weapons, armor and gear from the M20 equipment lists
+ * instead of typing their stats in. The data lives in datasource/M20/weapons.json, armor.json and
+ * gear.json (STORY-13.2)
  * (ADR-018: copyrighted M20 data, local only, never shipped). Without those files the catalog
  * is simply empty and the sheet's "+" creates a blank item as before.
  *
@@ -10,7 +11,7 @@
 /** Profile fields a weapon profile carries (blank = use the weapon's own; own clip). */
 const PROFILE_DEFAULTS = {
   weapon_category: "", damage: "", difficulty: "", range: "", rate: "", clip: "",
-  ammo: null, spare_clips: "", auto_capable: false,
+  ammo: null, spare_clips: "", spent_clips: 0, crossbow: false, auto_capable: false,
 };
 
 /** Same defaults as a blank weapon made with the sheet's "+" (wod-actor-sheet _onAddWeapon). */
@@ -58,6 +59,70 @@ export function armorEntryToItemData(entry) {
   return { name: entry?.name ?? "New Armor", type: "armor", system };
 }
 
+/** Same defaults as a blank gear item made with the sheet's "+" (template.json gear). */
+export const BLANK_GEAR_SYSTEM = {
+  equipped: false,
+  subtype: "gear",
+  quantity: 1,
+  weight: "",
+  description: "",
+};
+
+/**
+ * Item data for a new gear item made from a catalog entry (STORY-13.2): ammunition, sights,
+ * explosives, toxins / drugs / diseases, vehicles. Subtype fields are kept as they are.
+ */
+export function gearEntryToItemData(entry) {
+  const system = { ...BLANK_GEAR_SYSTEM, ...(entry?.system ?? {}), equipped: false };
+  return { name: entry?.name ?? "New Gear", type: "gear", system };
+}
+
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`).replace("-", "−");
+
+/**
+ * One-line summary for gear, by subtype: "6/L · area 6 dice · shotgun / technocratic" (ammo),
+ * "diff −2 · aim 2 turns · +2 dice first shot" (sight), "area 3 · 12 dice" (explosive),
+ * "toxin 3 · diff 7 · L" (toxin), "speed 70/130 · maneuver 6 · durability 3" (vehicle).
+ */
+const has = (v) => v !== undefined && v !== null && v !== "";
+
+export function gearSummary(entry) {
+  const s = entry?.system ?? {};
+  switch (s.subtype) {
+    case "ammo": {
+      const d = s.damage_override ?? {};
+      const parts = [d.rating ? `${d.rating}/${d.type ?? "L"}` : d.type ? `damage ${d.type}` : ""];
+      if (s.armor_reduction) parts.push(`armor ${signed(-s.armor_reduction)}`);
+      if (s.area) parts.push(s.area.power ? `area ${s.area.power} dice` : "area");
+      if (s.usable_in?.length) parts.push(s.usable_in.join(" / "));
+      return parts.filter(Boolean).join(" · ");
+    }
+    case "sight": {
+      const parts = [`diff ${signed(s.difficulty_mod ?? 0)}`];
+      if (s.aim_turns) parts.push(`aim ${s.aim_turns} turn${s.aim_turns > 1 ? "s" : ""}`);
+      if (s.first_shot_dice) parts.push(`+${s.first_shot_dice} dice first shot`);
+      if (s.dark_only) parts.push("dark only");
+      return parts.join(" · ");
+    }
+    case "explosive": {
+      // Only the parts the entry has (a half-filled proposal shows no "undefined")
+      const area = s.blast_area_text ?? s.blast_area;
+      const power = s.blast_power_text ?? (has(s.blast_power) ? `${s.blast_power} dice` : "");
+      return [has(area) ? `area ${area}` : "", power,
+        s.damage_type && s.damage_type !== "L" ? s.damage_type : "", s.burn ? "burns" : ""].filter(Boolean).join(" · ");
+    }
+    case "toxin":
+      return [has(s.toxin_rating) ? `toxin ${s.toxin_rating}` : "", has(s.toxin_difficulty) ? `diff ${s.toxin_difficulty}` : "",
+        s.damage_type, s.cloud ? "cloud" : ""].filter(Boolean).join(" · ");
+    case "vehicle":
+      return [has(s.safe_speed) || has(s.max_speed) ? `speed ${s.safe_speed ?? "?"}/${s.max_speed ?? "?"}` : "",
+        has(s.maneuver) ? `maneuver ${s.maneuver}` : "", has(s.durability) ? `durability ${s.durability}` : "",
+        s.weapons_notes ? "armed" : ""].filter(Boolean).join(" · ");
+    default:
+      return s.quantity > 1 ? `×${s.quantity}` : "";
+  }
+}
+
 /** One-line stat summary for weapons: "Str+2/L · diff 6" / "7/L · diff 6 · rng 150 · rate 3 · clip 42+1 · auto". */
 export function catalogSummary(entry) {
   const s = entry?.system ?? {};
@@ -96,6 +161,10 @@ export const CATALOGS = {
     path: "systems/wodsystem/datasource/M20/armor.json", key: "armor",
     toItemData: armorEntryToItemData, summary: armorSummary,
     title: "Add armor", searchHint: "Search: name, notes (kevlar, shield, Technocracy...)",
+  },  gear: {
+    path: "systems/wodsystem/datasource/M20/gear.json", key: "gear",
+    toItemData: gearEntryToItemData, summary: gearSummary,
+    title: "Add gear", searchHint: "Search: name, type (ammo, sight, explosive, toxin, vehicle...), notes",
   },
 };
 /** Kept for callers / tests written against the weapon-only catalog. */
@@ -111,7 +180,7 @@ export function groupCatalog(entries = [], query = "") {
   const q = String(query ?? "").trim().toLowerCase();
   const groups = new Map();
   for (const e of entries) {
-    const hay = `${e.name} ${e.group} ${e.system?.weapon_category ?? ""} ${e.system?.description ?? ""}`.toLowerCase();
+    const hay = `${e.name} ${e.group} ${e.system?.weapon_category ?? ""} ${e.system?.subtype ?? ""} ${e.system?.description ?? ""}`.toLowerCase();
     if (q && !q.split(/\s+/).every(word => hay.includes(word))) continue;
     if (!groups.has(e.group)) groups.set(e.group, []);
     groups.get(e.group).push(e);
@@ -123,7 +192,7 @@ const cache = new Map();
 
 /**
  * Load a catalog (once per kind). Missing / unreadable file → [] (public install: no M20 data).
- * @param {"weapon"|"armor"} kind
+ * @param {"weapon"|"armor"|"gear"} kind
  * @param {Function} [fetcher] — injectable for tests
  */
 export async function loadCatalog(kind, fetcher = globalThis.fetch) {
@@ -156,19 +225,22 @@ export const _resetWeaponCatalogCache = _resetCatalogCache;
  * Which boxes a weapon row shows for its TYPE (CAT). Stats of hidden boxes are kept, just not shown.
  *   melee      — DMG, DIF, CON, 2H, grip (two-handed damage bonus / one-handed difficulty)
  *   thrown     — DMG, DIF, RNG, CON
- *   bow        — DMG, DIF, RNG, RAT, CLP (+ ammo), CON, 2H
- *   gun / military — everything (RNG, RAT, CLP, ammo, revolver, AUTO, 2H)
- *   no type yet — DMG, DIF, CON (pick a type to see the rest)
+ *   bow        — DMG, DIF, RNG, RAT, CLP (+ ammo; SPARE = arrows / bolts), CON, 2H, XBOW (crossbow)
+ *   gun / military — everything (RNG, RAT, CLP, ammo, EMPTY clips, revolver, AUTO, 2H)
+ *   no type yet — as a gun: every box (older weapons — Earthbound ones especially — had no CAT
+ *                 and always showed RNG / RAT / CLP / ammo; code review 2026-12-12)
  */
 export function weaponSheetFields(category) {
   const c = String(category ?? "");
-  const firearm = c === "ranged-gun" || c === "ranged-military";
+  const firearm = c === "" || c === "ranged-gun" || c === "ranged-military";
   const bow = c === "ranged-bow";
   return {
-    range: c.startsWith("ranged-"),
+    range: c === "" || c.startsWith("ranged-"),
     rate: firearm || bow,
     clip: firearm || bow,
     revolver: firearm,
+    spentClips: firearm,
+    crossbow: bow,
     auto: firearm,
     twoHanded: c.startsWith("melee-") || firearm || bow,
     grip: c.startsWith("melee-"),

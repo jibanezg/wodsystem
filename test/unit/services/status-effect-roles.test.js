@@ -320,9 +320,9 @@ describe('Status Effect Roles — StatusEffectManager.getEffectsByRole()', () =>
 
   const effects = statusEffectsData.effects;
 
-  it('returns modifier effects (18 total — +apocalypticForm)', () => {
+  it('returns modifier effects (19 total — +apocalypticForm, +gassed)', () => {
     const modifiers = getEffectsByRole(effects, 'modifier');
-    expect(modifiers.length).toBe(18);
+    expect(modifiers.length).toBe(19);
     expect(modifiers.every(e => e.role === 'modifier')).toBe(true);
   });
 
@@ -366,8 +366,8 @@ describe('Core Combat Status Effects — STORY-076 New Effects', () => {
   const effects = statusEffectsData.effects;
   const effectMap = new Map(effects.map(e => [e.id, e]));
 
-  it('has 31 total effects', () => {
-    expect(effects.length).toBe(31);
+  it('has 32 total effects', () => {
+    expect(effects.length).toBe(32);
   });
 
   it('version is 2.2.0', () => {

@@ -110,7 +110,7 @@ export const ARMOR_TYPES = [
 ];
 
 /** Valid gear subtypes. */
-export const GEAR_SUBTYPES = ["gear", "explosive", "toxin", "vehicle"];
+export const GEAR_SUBTYPES = ["gear", "ammo", "sight", "explosive", "toxin", "vehicle"]; // ammo / sight: STORY-13.2
 
 /** Valid concealment levels. */
 export const CONCEALMENT_LEVELS = ["P", "J", "T", "N"];

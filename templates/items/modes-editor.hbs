@@ -1,0 +1,139 @@
+{{!-- STORY-13.10 — Modes & features editor (character sheet item rows + Equipment Library).
+      Every control carries data-me-op; module/items/modes-editor-ui.js turns it into an edit. --}}
+{{#*inline "wodMeFeatures"}}
+<div class="wod-me-features">
+  {{#each rows}}
+  <div class="wod-me-feature {{#if on}}on{{/if}}">
+    <label class="wod-me-toggle" data-tooltip="{{description}}">
+      <input type="checkbox" data-me-op="toggleFeature" data-mode-id="{{modeId}}" data-feature-id="{{id}}" {{#if on}}checked{{/if}} {{#if unavailable}}disabled{{/if}}>
+      {{label}}
+      {{#if inherited}}<span class="wod-me-note">{{localize 'WODSYSTEM.ModesEditor.FromItem'}}</span>{{/if}}
+      {{#if turnedOff}}<span class="wod-me-note">{{localize 'WODSYSTEM.ModesEditor.TurnedOff'}}</span>{{/if}}
+      {{#if unavailable}}<span class="wod-me-note">{{localize 'WODSYSTEM.ModesEditor.NoStatuses'}}</span>{{/if}}
+    </label>
+    {{#each entries}}
+    <div class="wod-me-params">
+      {{#each params}}
+      <span class="wod-me-param">
+        <span class="wod-me-plabel">{{label}}</span>
+        {{#if (eq type "number")}}
+          <button type="button" class="wod-me-step" data-me-op="step" data-step="-1" data-mode-id="{{modeId}}" data-feature-id="{{featureId}}" data-index="{{index}}" data-key="{{param}}">−</button>
+          <span class="wod-me-num">{{value}}</span>
+          <button type="button" class="wod-me-step" data-me-op="step" data-step="1" data-mode-id="{{modeId}}" data-feature-id="{{featureId}}" data-index="{{index}}" data-key="{{param}}">+</button>
+        {{else if (eq type "boolean")}}
+          <input type="checkbox" data-me-op="param" data-mode-id="{{modeId}}" data-feature-id="{{featureId}}" data-index="{{index}}" data-key="{{param}}" {{#if value}}checked{{/if}}>
+        {{else if (eq type "select")}}
+          <select data-me-op="param" data-mode-id="{{modeId}}" data-feature-id="{{featureId}}" data-index="{{index}}" data-key="{{param}}">
+            {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        {{else}}
+          <input type="text" data-me-op="param" data-mode-id="{{modeId}}" data-feature-id="{{featureId}}" data-index="{{index}}" data-key="{{param}}" value="{{value}}">
+        {{/if}}
+      </span>
+      {{/each}}
+      {{#if removable}}
+      <button type="button" class="wod-me-remove" data-me-op="removeEntry" data-mode-id="{{../modeId}}" data-feature-id="{{../id}}" data-index="{{index}}" title="{{localize 'WODSYSTEM.ModesEditor.RemoveEntry'}}"><i class="fas fa-xmark"></i></button>
+      {{/if}}
+    </div>
+    {{/each}}
+    {{#if canAdd}}
+    <button type="button" class="wod-me-add-entry" data-me-op="addEntry" data-mode-id="{{modeId}}" data-feature-id="{{id}}"><i class="fas fa-plus"></i> {{localize 'WODSYSTEM.ModesEditor.AddAnother'}}</button>
+    {{/if}}
+  </div>
+  {{/each}}
+</div>
+{{/inline}}
+{{#*inline "wodMeTags"}}
+<div class="wod-me-params wod-me-tags">
+  <span class="wod-me-plabel">{{label}}</span>
+  {{#each tags.tags}}
+  <label class="wod-me-tag"><input type="checkbox" data-me-op="toggleTag" data-mode-id="{{../tags.modeId}}" data-list="{{../tags.listKey}}" data-tag="{{tag}}" {{#if on}}checked{{/if}}> {{label}}</label>
+  {{/each}}
+  <input type="text" class="wod-me-newtag" data-me-op="addTag" data-mode-id="{{tags.modeId}}" data-list="{{tags.listKey}}" placeholder="{{localize 'WODSYSTEM.ModesEditor.NewTag'}}">
+</div>
+{{/inline}}
+
+<div class="wod-modes-editor" data-item-id="{{editor.itemId}}">
+  {{#if editor.itemFeatures}}
+  <div class="wod-me-block">
+    <div class="wod-me-head"><i class="fas fa-puzzle-piece"></i> {{localize 'WODSYSTEM.ModesEditor.ItemFeatures'}}</div>
+    {{> wodMeFeatures rows=editor.itemFeatures}}
+  </div>
+  {{/if}}
+
+  {{#if editor.round}}
+  <div class="wod-me-block">
+    <div class="wod-me-head"><i class="fas fa-circle-dot"></i> {{localize 'WODSYSTEM.ModesEditor.RoundBlock'}}</div>
+    <div class="wod-me-params">
+      {{#each editor.round.params}}
+      <span class="wod-me-param">
+        <span class="wod-me-plabel">{{label}}</span>
+        {{#if (eq type "number")}}
+          <button type="button" class="wod-me-step" data-me-op="roundStep" data-step="-1" data-key="{{key}}">−</button>
+          <span class="wod-me-num">{{value}}</span>
+          <button type="button" class="wod-me-step" data-me-op="roundStep" data-step="1" data-key="{{key}}">+</button>
+        {{else}}
+          <select data-me-op="roundField" data-key="{{key}}">
+            {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        {{/if}}
+      </span>
+      {{/each}}
+    </div>
+    {{#if editor.round.tags}}{{> wodMeTags tags=editor.round.tags label=(localize 'WODSYSTEM.ModesEditor.FitsIn')}}{{/if}}
+  </div>
+  {{/if}}
+
+  {{#if editor.weaponTags}}
+  <div class="wod-me-block">
+    {{> wodMeTags tags=editor.weaponTags label=(localize 'WODSYSTEM.ModesEditor.TakesRounds')}}
+  </div>
+  {{/if}}
+
+  {{#each editor.modes}}
+  <div class="wod-me-block wod-me-mode">
+    <div class="wod-me-head">
+      <i class="fas fa-code-branch"></i>
+      <input type="text" class="wod-me-mode-name" data-me-op="modeField" data-mode-id="{{id}}" data-field="name" value="{{name}}" placeholder="{{localize 'WODSYSTEM.ModesEditor.ModeName'}}">
+      <button type="button" class="wod-me-remove" data-me-op="removeMode" data-mode-id="{{id}}" title="{{localize 'WODSYSTEM.ModesEditor.RemoveMode'}}"><i class="fas fa-trash"></i></button>
+    </div>
+    {{#if stats}}
+    <div class="wod-me-stats" title="{{localize 'WODSYSTEM.ModesEditor.BlankUsesItem'}}">
+      {{#each stats}}
+      <span class="wod-me-param">
+        <span class="wod-me-plabel">{{label}}</span>
+        {{#if (eq type "select")}}
+          <select data-me-op="modeField" data-mode-id="{{modeId}}" data-field="{{field}}">
+            {{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+          </select>
+        {{else if (eq type "number")}}
+          <button type="button" class="wod-me-step" data-me-op="modeStep" data-step="-1" data-mode-id="{{modeId}}" data-field="{{field}}">−</button>
+          <span class="wod-me-num">{{#if value}}{{value}}{{else}}—{{/if}}</span>
+          <button type="button" class="wod-me-step" data-me-op="modeStep" data-step="1" data-mode-id="{{modeId}}" data-field="{{field}}">+</button>
+          {{#if clearable}}<button type="button" class="wod-me-step" data-me-op="modeField" data-mode-id="{{modeId}}" data-field="{{field}}" data-value="" title="{{localize 'WODSYSTEM.ModesEditor.UseItems'}}"><i class="fas fa-xmark"></i></button>{{/if}}
+        {{else}}
+          <input type="text" data-me-op="modeField" data-mode-id="{{modeId}}" data-field="{{field}}" value="{{value}}">
+        {{/if}}
+      </span>
+      {{/each}}
+    </div>
+    {{/if}}
+    {{#if tags}}{{> wodMeTags tags=tags label=(localize 'WODSYSTEM.ModesEditor.TakesRounds')}}{{/if}}
+    {{> wodMeFeatures rows=features}}
+  </div>
+  {{/each}}
+
+  <div class="wod-me-footer">
+    <button type="button" class="wod-me-add-mode" data-me-op="addMode"><i class="fas fa-plus"></i> {{localize 'WODSYSTEM.ModesEditor.AddMode'}}</button>
+    {{#if editor.proposal}}
+      {{#if editor.proposal.waiting}}
+      <span class="wod-me-note"><i class="fas fa-hourglass-half"></i> {{localize 'WODSYSTEM.ModesEditor.Waiting'}}</span>
+      {{/if}}
+      {{#if editor.proposal.dirty}}
+      <button type="button" class="wod-me-send" data-me-op="sendProposal"><i class="fas fa-paper-plane"></i> {{localize 'WODSYSTEM.ModesEditor.SendToGM'}}</button>
+      <button type="button" data-me-op="discardDraft"><i class="fas fa-rotate-left"></i> {{localize 'WODSYSTEM.ModesEditor.Discard'}}</button>
+      <span class="wod-me-note">{{localize 'WODSYSTEM.ModesEditor.PlayerHint'}}</span>
+      {{/if}}
+    {{/if}}
+  </div>
+</div>

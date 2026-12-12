@@ -1,7 +1,10 @@
 import { WodCombatManager } from "../wod-combat-manager.js";
+import { CombatSnapshot } from "../combat-snapshot.js";
 import { WodVetoDetailDialog } from "./wod-veto-detail-dialog.js";
 import { getVetoableItems } from "./veto-field-config.js";
 import { WodRollAdjustDialog } from "./wod-roll-adjust-dialog.js";
+import { equippedRangedWeapon } from "../domain/ranged-weapon.js";
+import { sightsFor, describeSights } from "../../items/item-effects.js";
 import { buildAdjustments, describeAdjustment, pendingOnly, setPlayerRequests, finalizeRoundAdjustments } from "../domain/combat-roll-adjustments.js";
 
 /**
@@ -38,10 +41,14 @@ export class WodRoundReviewDialog {
     // Sort by initiative descending (resolution order)
     const sorted = [...queue].sort((a, b) => (b.initiative ?? 0) - (a.initiative ?? 0));
 
-    // Build defense lookup
-    const defenseMap = new Map();
+    // Build defense lookup: a character may declare several defenses (one per attack);
+    // their roll adjustments are kept together under "defense:<combatantId>"
+    const defenseMap = new Map(); // combatantId → { list, rollAdjustments }
     for (const d of defenseIntents) {
-      defenseMap.set(d.combatantId, d);
+      const entry = defenseMap.get(d.combatantId) ?? { list: [], rollAdjustments: [] };
+      entry.list.push(d);
+      entry.rollAdjustments.push(...(d.rollAdjustments ?? []));
+      defenseMap.set(d.combatantId, entry);
     }
 
     // Group by combatant
@@ -51,7 +58,7 @@ export class WodRoundReviewDialog {
     // Every declaration's / defense's stored roll adjustments (player requests + GM entries)
     const storedList = [
       ...sorted.map(d => ({ key: d.id, entries: d.rollAdjustments ?? [] })),
-      ...defenseIntents.map(d => ({ key: `defense:${d.combatantId}`, entries: d.rollAdjustments ?? [] })),
+      ...[...defenseMap].map(([id, d]) => ({ key: `defense:${id}`, entries: d.rollAdjustments })),
     ];
 
     if (typeof Dialog === "undefined") {
@@ -128,35 +135,55 @@ export class WodRoundReviewDialog {
           let targetName = "—";
           try { targetName = combat.combatants?.get(decl.targetCombatantId)?.name ?? "—"; } catch { /* invalid id */ }
           const defense = defenseMap.get(decl.targetCombatantId);
-          const defLabel = defense ? `${defense.defenseActionId} (${Number(defense.pool) || 0}d/${Number(defense.difficulty) || 6})` : "None";
+          const defLabel = defense
+            ? defense.list.map(d => `${d.defenseActionId} (${Number(d.allocatedPool ?? d.pool) || 0}d/${Number(d.difficulty) || 6})`).join(", ")
+              + (defense.list.some(d => d.isDesperateDefense) ? "" : (defense.list.length > 1 ? " — one attack each" : " — one attack"))
+            : "None";
 
           const poolVal = Number(typeof decl.allocatedPool === "number" ? decl.allocatedPool : decl.pool) || 0;
           const diffVal = Number(decl.difficulty) || 6;
           const hasVetoables = getVetoableItems(decl).length > 0;
+          // "Mass dmg" only matters against an Earthbound's location reliquary (only mass damage
+          // harms it) — the box shows only for attacks on such a target
+          let massMatters = false;
+          try {
+            const targetActor = combat.combatants?.get(decl.targetCombatantId)?.actor;
+            massMatters = !!targetActor && CombatSnapshot.from(targetActor).capabilities?.reliquarySoak === "location";
+          } catch { /* no target / partial data */ }
+          // A sight changes the difficulty when the shot rolls (it needs the Aim spent on it):
+          // shown here so the GM approves what will be rolled (ADR-017)
+          let sightNote = "";
+          if (decl.actionId === "attack-ranged") {
+            try {
+              const snap = CombatSnapshot.from(combat.combatants?.get(decl.combatantId)?.actor);
+              sightNote = describeSights(sightsFor(snap.items ?? [], equippedRangedWeapon(snap.items ?? [], decl.weaponKey ?? null)));
+            } catch { /* no attacker / partial data */ }
+          }
 
           return `
             <div class="wod-rr-row" data-decl-id="${decl.id}">
               <div class="wod-rr-who">
                 <strong>${decl.attackerName ?? "?"}</strong> → <strong>${targetName}</strong>
-                <span class="wod-rr-action">${decl.maneuverLabel ?? decl.actionId}</span>
+                <span class="wod-rr-action">${decl.maneuverLabel ?? decl.actionId}${decl.ammoName ? ` (${foundry.utils?.escapeHTML?.(String(decl.ammoName)) ?? decl.ammoName})` : ""}</span>
               </div>
               <div class="wod-rr-details">
                 <label>Pool <input type="number" class="wod-rr-pool" value="${poolVal}"></label>
                 <label>Diff <input type="number" class="wod-rr-diff" value="${diffVal}" min="3" max="10"></label>
                 <span class="wod-rr-dmgtype">${decl.damageType ?? ""}</span>
               </div>
+              ${sightNote ? `<div class="wod-rr-sight" title="Applied when the shot rolls, if aimed long enough">Sight: ${escHtml(sightNote)}</div>` : ""}
               <div class="wod-rr-defense">Defense: ${defLabel}
-                ${defense ? `<button class="wod-rr-adjust" data-adj-key="defense:${decl.targetCombatantId}" data-adj-kind="defense" data-adj-self="${targetName}" title="Defender's roll adjustments: approve / deny requests, add your own">±</button>` : ""}</div>
+                ${defense ? `<button class="wod-rr-adjust" data-adj-key="defense:${decl.targetCombatantId}" data-adj-kind="defense" data-adj-self="${targetName}" title="Add your own dice / difficulty changes on ${escHtml(targetName)}'s defense and soak, or on the incoming attack (approve / deny player requests with ✓ ✗ on their chips)">+ GM adj.</button>` : ""}</div>
               ${defense ? `<div class="wod-rr-adj" data-adj-summary="defense:${decl.targetCombatantId}" data-adj-label="attacker's">${adjSummary(`defense:${decl.targetCombatantId}`, "attacker's")}</div>` : ""}
               <div class="wod-rr-adjline">
-                <button class="wod-rr-adjust" data-adj-key="${decl.id}" data-adj-kind="attack" data-adj-self="${decl.attackerName ?? "?"}" data-adj-other="${targetName}" title="Roll adjustments (magic etc.): approve / deny player requests, add your own — dice and difficulty of the attack, damage, defense and soak">± Rolls</button>
+                <button class="wod-rr-adjust" data-adj-key="${decl.id}" data-adj-kind="attack" data-adj-self="${decl.attackerName ?? "?"}" data-adj-other="${targetName}" title="Add your own dice / difficulty changes on this attack, its damage, or the target's defense and soak (approve / deny player requests with ✓ ✗ on their chips)">+ GM adj.</button>
                 <span class="wod-rr-adj" data-adj-summary="${decl.id}" data-adj-label="${escHtml(targetName)}'s">${adjSummary(decl.id, `${targetName}'s`)}</span>
               </div>
               <div class="wod-rr-controls">
                 ${hasVetoables ? `<button class="wod-rr-veto" title="Veto sub-effects"><i class="fas fa-sliders-h"></i></button>` : ""}
                 <span class="wod-rr-veto-badge" style="display:none"></span>
-                <label class="wod-rr-pause-label"><input type="checkbox" class="wod-rr-pause"> Pause</label>
-                <label class="wod-rr-mass-label" title="Mass damage (a bomb, fire, a collapse, a magical cataclysm...): only this can harm an Earthbound's location reliquary. Tick it for any attack that counts as mass damage."><input type="checkbox" class="wod-rr-mass"> Mass dmg</label>
+                <label class="wod-rr-pause-label" title="Stop just before this action rolls, after everything before it has resolved, so you can change its pool and difficulty in light of what just happened (or skip it)."><input type="checkbox" class="wod-rr-pause"> Pause</label>
+                ${massMatters ? `<label class="wod-rr-mass-label" title="${escHtml(targetName)}'s reliquary is a location: only mass damage (a bomb, fire, a collapse, a magical cataclysm...) can harm it. Tick it if this attack counts as mass damage (explosives and area weapons already do)."><input type="checkbox" class="wod-rr-mass"> Mass dmg</label>` : ""}
                 <button class="wod-rr-remove">✕</button>
               </div>
             </div>`;
@@ -217,8 +244,9 @@ export class WodRoundReviewDialog {
         close: () => { if (!resolved) { resolved = true; WodRoundReviewDialog._isOpen = false; resolve({ resolved: false }); } },
       }, {
         classes: ["wod", "round-review-dialog"],
-        width: 550,
+        width: 640,
         height: "auto",
+        resizable: true,
       });
 
       dialog.render(true);
@@ -229,6 +257,23 @@ export class WodRoundReviewDialog {
         if (el?.jquery) el = el[0];
         if (!el || typeof el.addEventListener !== "function") return;
         clearInterval(attachInterval);
+
+        // Keep the window as tall as its content: "auto" height is measured only once, at the
+        // first render — chips, a collapsed / expanded group or a veto badge change it later
+        let fitQueued = false;
+        const fit = () => {
+          if (fitQueued) return;
+          fitQueued = true;
+          requestAnimationFrame(() => {
+            fitQueued = false;
+            try { dialog.setPosition({ height: "auto" }); } catch { /* closed meanwhile */ }
+          });
+        };
+        const body = el.querySelector(".wod-rr-container");
+        if (body && typeof MutationObserver !== "undefined") {
+          new MutationObserver(fit).observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
+        }
+        fit();
 
         // Group toggle (collapse/expand)
         el.querySelectorAll(".wod-rr-group-header").forEach(header => {

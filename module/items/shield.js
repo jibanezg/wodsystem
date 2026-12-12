@@ -10,6 +10,8 @@
  *   - its Dexterity penalty (PEN) applies like armor's; it adds NO soak dice
  */
 
+import { explicitFeature } from "./feature-registry.js";
+
 const num = (v, fallback = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
@@ -17,17 +19,19 @@ const num = (v, fallback = 0) => {
 
 /** Is this armor item a shield? (Catalog shields made before the TYPE field have shield_rating.) */
 export function isShield(system = {}) {
-  if (system.armor_type === "shield") return true;
+  if (system.armor_type === "shield" || explicitFeature(system, "shield")) return true;
   return (system.armor_type === undefined || system.armor_type === "")
     && system.shield_rating !== undefined && system.shield_rating !== null;
 }
 
 /** A shield's combat numbers. */
 export function shieldStats(system = {}) {
+  // A "shield" feature (STORY-13.7) wins over the sheet's shield boxes
+  const f = explicitFeature(system, "shield");
   return {
-    rating: Math.max(0, num(system.shield_rating)),
+    rating: Math.max(0, num(f ? f.rating : system.shield_rating)),
     // shield_block_bonus: the catalog's first name for the same number
-    difficulty: Math.max(0, Math.min(2, num(system.shield_difficulty ?? system.shield_block_bonus, 1))),
+    difficulty: Math.max(0, Math.min(2, num(f ? f.difficulty : (system.shield_difficulty ?? system.shield_block_bonus), 1))),
     soaksAggravated: system.soaks_aggravated === true,
     occupiesHand: system.shield_free_hand !== true,
   };
@@ -40,7 +44,8 @@ export function shieldStats(system = {}) {
 export function equippedShield(items = []) {
   let best = null;
   for (const i of items ?? []) {
-    if (i?.type !== "armor" || !i.system?.equipped || !isShield(i.system)) continue;
+    // An armor item marked shield, or any item with a "shield" feature (STORY-13.7)
+    if (!i?.system?.equipped || !isShield(i.system) || (i.type !== "armor" && !explicitFeature(i.system, "shield"))) continue;
     const s = { name: i.name, ...shieldStats(i.system) };
     if (!best || s.rating + s.difficulty > best.rating + best.difficulty) best = s;
     else if (s.occupiesHand) best.occupiesHand = true; // any mundane shield fills a hand
@@ -50,7 +55,8 @@ export function equippedShield(items = []) {
 
 /** Does this weapon (or weapon profile's effective system) need both hands? */
 export function isTwoHanded(system = {}) {
-  return system.two_handed === true;
+  const grips = explicitFeature(system ?? {}, "grips"); // a "grips" feature wins over the box
+  return grips ? grips.twoHanded === true : system?.two_handed === true;
 }
 
 /**
@@ -66,8 +72,9 @@ export function isTwoHanded(system = {}) {
 export function gripModifiers(weaponSystem = {}, shield = null) {
   weaponSystem = weaponSystem ?? {};
   const offHandTaken = !!shield?.occupiesHand;
-  const bonus = Math.max(0, num(weaponSystem.two_hand_damage));
-  const penalty = Math.max(0, num(weaponSystem.one_hand_difficulty));
+  const grips = explicitFeature(weaponSystem, "grips"); // a "grips" feature wins over the boxes
+  const bonus = Math.max(0, num(grips ? grips.twoHandDamage : weaponSystem.two_hand_damage));
+  const penalty = Math.max(0, num(grips ? grips.oneHandDifficulty : weaponSystem.one_hand_difficulty));
   if (offHandTaken) {
     return { damage: 0, difficulty: penalty, note: penalty ? `one-handed (shield): +${penalty} difficulty` : null };
   }

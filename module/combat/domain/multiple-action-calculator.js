@@ -54,32 +54,50 @@ export class MultipleActionCalculator {
   }
 
   /**
-   * R09 split for actions already declared, in declaration order.
-   * Base = the LOWEST of their normal pools; the player divides it however they like
-   * (a custom allocation must add up to the base), otherwise an even split with the
-   * remainder on the first action. Full pool (Time 3 or equivalent): each keeps its own pool.
+   * R09 split for actions already declared, in declaration order (M20 p. 388–389 — no
+   * extra penalty per action; the 20th Anniversary rules replaced the old split system).
+   * Base = the LOWEST of their normal pools; the player divides it however they like, at
+   * least 1 die per action (a custom allocation must add up to the base), otherwise an even
+   * split with the remainder on the first action. Full pool (Time 3 or equivalent): each
+   * keeps its own pool.
+   *
+   * Actions that roll nothing (aim, reload — pool 0) still count as actions but take no
+   * dice and don't set the lowest pool.
+   *
+   * impossible: more rolling actions than dice in the lowest pool (each needs 1 die).
    *
    * @param {number[]} nativePools — each action's normal pool, declaration order
    * @param {number[]|null} [custom] — the player's chosen dice per action
    * @param {{ fullPool?: boolean }} [opts]
-   * @returns {{ basePool: number, allocation: number[], isSplit: boolean, customValid: boolean }}
+   * @returns {{ basePool: number, allocation: number[], isSplit: boolean, customValid: boolean, impossible: boolean, rolling: boolean[] }}
    */
   static splitPools(nativePools, custom = null, { fullPool = false } = {}) {
     const pools = (nativePools ?? []).map(p => Math.max(0, Number(p) || 0));
+    const rolling = pools.map(p => p > 0);
     if (pools.length <= 1 || fullPool) {
-      return { basePool: pools[0] ?? 0, allocation: pools, isSplit: false, customValid: false };
+      return { basePool: pools[0] ?? 0, allocation: pools, isSplit: false, customValid: false, impossible: false, rolling };
     }
-    const basePool = Math.min(...pools);
-    const customValid = Array.isArray(custom)
-      && custom.length === pools.length
-      && custom.every(v => Number.isInteger(v) && v >= 0)
-      && custom.reduce((s, v) => s + v, 0) === basePool;
-    if (customValid) return { basePool, allocation: [...custom], isSplit: true, customValid };
+    const rollingPools = pools.filter(p => p > 0);
+    const basePool = rollingPools.length ? Math.min(...rollingPools) : 0;
+    const rollingCount = rollingPools.length;
+    const impossible = rollingCount > basePool;
 
-    const per = Math.floor(basePool / pools.length);
-    const remainder = basePool % pools.length;
-    const allocation = pools.map((_, i) => per + (i === 0 ? remainder : 0));
-    return { basePool, allocation, isSplit: true, customValid: false };
+    const customValid = !impossible
+      && Array.isArray(custom)
+      && custom.length === pools.length
+      && custom.every((v, i) => Number.isInteger(v) && (rolling[i] ? v >= 1 : v === 0))
+      && custom.reduce((s, v) => s + v, 0) === basePool;
+    if (customValid) return { basePool, allocation: [...custom], isSplit: true, customValid, impossible, rolling };
+
+    const per = rollingCount ? Math.floor(basePool / rollingCount) : 0;
+    let remainder = rollingCount ? basePool % rollingCount : 0;
+    const allocation = pools.map((_, i) => {
+      if (!rolling[i]) return 0;
+      const dice = per + remainder;
+      remainder = 0;
+      return dice;
+    });
+    return { basePool, allocation, isSplit: true, customValid: false, impossible, rolling };
   }
 
   /**

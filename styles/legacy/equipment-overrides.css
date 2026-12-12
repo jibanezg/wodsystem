@@ -325,6 +325,14 @@
   display: none !important;
 }
 
+/* An open Modes & features editor (STORY-13.10) hides with its item's type */
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list:not([data-filter]) .equipment-modes-row:not([data-type="weapons"]),
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="weapons"] .equipment-modes-row:not([data-type="weapons"]),
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="armor"] .equipment-modes-row:not([data-type="armor"]),
+.wod.sheet.actor .tab[data-tab="equipment"] .equipment-list[data-filter="gear"] .equipment-modes-row:not([data-type="gear"]) {
+  display: none !important;
+}
+
 /* Hide footer buttons based on active tab - default to weapons */
 .wod.sheet.actor .tab[data-tab="equipment"] .equipment-footer .footer-add-btn {
   display: inline-flex !important;

@@ -119,3 +119,31 @@ describe('MultipleActionCalculator', () => {
     });
   });
 });
+
+describe('splitPools — M20 multiple actions (no extra penalty, 1 die minimum)', () => {
+  it('lowest pool divided; no −1 per extra action', () => {
+    const r = MultipleActionCalculator.splitPools([7, 5]);
+    expect(r.basePool).toBe(5);
+    expect(r.allocation.reduce((a, b) => a + b, 0)).toBe(5);
+    expect(r.impossible).toBe(false);
+  });
+  it('more actions than dice in the lowest pool: impossible', () => {
+    expect(MultipleActionCalculator.splitPools([6, 2, 5]).impossible).toBe(true);
+    expect(MultipleActionCalculator.splitPools([6, 3, 5]).impossible).toBe(false);
+  });
+  it('a custom division with an action at 0 dice is refused', () => {
+    const r = MultipleActionCalculator.splitPools([4, 4], [4, 0]);
+    expect(r.customValid).toBe(false);
+    expect(r.allocation).toEqual([2, 2]);
+    expect(MultipleActionCalculator.splitPools([4, 4], [3, 1]).customValid).toBe(true);
+  });
+  it('actions that roll nothing (pool 0) take no dice and do not set the lowest pool', () => {
+    const r = MultipleActionCalculator.splitPools([5, 0]);
+    expect(r.basePool).toBe(5);
+    expect(r.allocation).toEqual([5, 0]);
+    expect(r.impossible).toBe(false);
+  });
+  it('Time 3 full pool: each keeps its own pool', () => {
+    expect(MultipleActionCalculator.splitPools([6, 2, 5], null, { fullPool: true }).allocation).toEqual([6, 2, 5]);
+  });
+});

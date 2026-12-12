@@ -1045,12 +1045,21 @@
   border: 1px solid var(--wod-c-border-section);
   border-radius: var(--wod-c-radius);
   background: var(--wod-c-bg);
+  /* Dark box: light text. Without this it inherits the chat's black text (unreadable) */
+  color: var(--wod-c-text);
 }
 
 .wod-rs-entry:last-child {
   margin-bottom: 0;
 }
 
+.wod-rs-who,
+.wod-rs-who strong {
+  color: #f2efe8;
+}
+.wod-rs-who .wod-rs-maneuver {
+  color: var(--wod-c-accent);
+}
 .wod-rs-who {
   font-size: 13px;
   margin-bottom: 4px;
@@ -1361,6 +1370,17 @@
   color: var(--wod-c-text-label);
 }
 .wod-actions-bar label { display: flex; align-items: center; gap: 4px; }
+/* − n + steppers (number of actions, split dice, roll bonuses): click, never type */
+.wod-actions-count, .wod-alloc-item, .wod-stepper { display: inline-flex; align-items: center; gap: 3px; }
+.wod-step-btn {
+  width: 18px; height: 18px; min-width: 18px; line-height: 16px; padding: 0;
+  font-size: 12px; font-weight: bold; text-align: center;
+  background: var(--wod-c-bg-input); border: 1px solid var(--wod-c-border);
+  border-radius: var(--wod-c-radius); color: var(--wod-c-text); cursor: pointer;
+}
+.wod-step-btn:disabled { opacity: 0.35; cursor: default; }
+.wod-actions-count strong, .wod-alloc-value, .wod-stepper strong { min-width: 1.4em; text-align: center; }
+.wod-alloc-problem { margin: 2px 0 4px; font-size: 11px; color: var(--wod-c-warning, #e0a040); }
 .wod-actions-bar select {
   font-size: 11px;
   padding: 2px 4px;
@@ -1375,14 +1395,21 @@
    list. Same look as the old floating palette; part of the layout, so it can't be dragged
    and never covers anything.
    ══════════════════════════════════════════════════════════════════ */
-#ui-left-column-1 > #wod-action-palette-panel {
-  margin-top: auto;            /* sit at the bottom of the column, just above the players list */
+/* Docked in #ui-left beside the scene-control buttons; top / left / height set by the panel
+   (_layoutDock): from under the scene navigation down to just above the players list. */
+#ui-left > #wod-action-palette-panel {
+  position: absolute;
+  height: var(--wod-dock-height, calc(100vh - 360px));
+}
+#ui-left > #wod-action-palette-panel.collapsed {
+  height: auto;
+  max-height: var(--wod-dock-height, calc(100vh - 360px));
 }
 #wod-action-palette-panel.wod-action-card {
   pointer-events: auto;
   position: relative;
   width: 280px;
-  max-height: calc(100vh - 360px);
+  max-height: calc(100vh - 32px);
   display: flex;
   flex-direction: column;
   background: var(--wod-c-bg);
@@ -1395,6 +1422,8 @@
 #wod-action-palette-panel.wod-action-card .wod-palette {
   max-height: none;
   overflow-y: auto;
+  flex: 1 1 auto;
+  min-height: 0;   /* lets the content scroll inside the card's fixed height */
 }
 #wod-action-palette-panel.wod-action-card .wod-pal-header {
   justify-content: flex-start;
@@ -1419,3 +1448,126 @@
 #wod-action-palette-panel.wod-action-card.collapsed .wod-palette > :not(.wod-pal-header):not(.wod-declared-section) {
   display: none;
 }
+
+/* Round Review: one scroll area only (the window). The nested 400px / 60vh / 70vh scroll boxes
+   and the dialog's 540px cap were clipping each action's row. */
+.app.dialog.round-review-dialog,
+.window-app.dialog.round-review-dialog {
+  max-width: min(680px, 95vw) !important;
+}
+.round-review-dialog .window-content {
+  max-height: 85vh !important;
+  overflow-x: hidden !important;
+}
+.round-review-dialog .wod-palette,
+.round-review-dialog .wod-rr-container,
+.round-review-dialog .wod-rr-rows {
+  max-height: none !important;
+  overflow: visible !important;
+}
+.round-review-dialog .wod-rr-group { overflow: visible; }
+.round-review-dialog .wod-rr-row { overflow: visible; height: auto; }
+.round-review-dialog .wod-rr-details,
+.round-review-dialog .wod-rr-controls,
+.round-review-dialog .wod-rr-adjline,
+.round-review-dialog .wod-rr-defense { flex-wrap: wrap; row-gap: 4px; }
+.round-review-dialog .wod-rr-adjline { display: flex; align-items: center; gap: 4px; }
+.round-review-dialog .wod-rr-who { overflow: hidden; } /* contains the floated action name */
+
+/* ── Equipment Library window (STORY-13.3) — combat design tokens (ADR-025) ── */
+#wod-equipment-library .window-content { padding: 0; overflow: hidden; }
+#wod-equipment-library .wod-lib { display: flex; height: 100%; min-height: 0; gap: 0; }
+#wod-equipment-library .wod-lib-left {
+  flex: 0 0 52%; display: flex; flex-direction: column; min-height: 0;
+  border-right: 1px solid var(--wod-c-border, #444); padding: 8px;
+}
+#wod-equipment-library .wod-lib-right { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+#wod-equipment-library .wod-lib-search { width: 100%; }
+#wod-equipment-library .wod-lib-types { display: flex; gap: 4px; margin: 6px 0; }
+#wod-equipment-library .wod-lib-type { flex: 1; padding: 2px 4px; line-height: 1.6; }
+#wod-equipment-library .wod-lib-type.active {
+  background: var(--wod-c-accent, #8b6d3f); color: #fff; border-color: var(--wod-c-accent, #8b6d3f);
+}
+#wod-equipment-library .wod-lib-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#wod-equipment-library .wod-lib-group-title {
+  font-weight: bold; margin: 8px 0 2px; color: var(--wod-c-text-label, inherit); opacity: 0.9;
+  text-transform: uppercase; font-size: 0.8em; letter-spacing: 0.04em;
+}
+#wod-equipment-library .wod-lib-entry {
+  display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left;
+  margin: 1px 0; padding: 2px 6px; line-height: 1.5; background: transparent;
+  border: 1px solid transparent; border-radius: var(--wod-c-radius, 3px);
+}
+#wod-equipment-library .wod-lib-entry:hover { background: var(--wod-c-bg-hover, rgba(255,255,255,0.06)); border-color: var(--wod-c-border-hover, #666); }
+#wod-equipment-library .wod-lib-entry.selected { border-color: var(--wod-c-accent, #8b6d3f); background: var(--wod-c-bg-raised, rgba(255,255,255,0.08)); }
+#wod-equipment-library .wod-lib-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#wod-equipment-library .wod-lib-summary { opacity: 0.8; font-size: 0.88em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+#wod-equipment-library .wod-lib-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 6px; border-top: 1px solid var(--wod-c-border, #444); }
+#wod-equipment-library .wod-lib-footer button { flex: 0 0 auto; width: auto; }
+#wod-equipment-library .wod-lib-count { opacity: 0.7; font-size: 0.85em; }
+#wod-equipment-library .wod-lib-changes { margin: 4px 0 6px 1.2em; padding: 0; color: var(--wod-c-accent, inherit); }
+#wod-equipment-library .wod-lib-hint { opacity: 0.75; font-size: 0.9em; padding: 6px; }
+#wod-equipment-library .wod-lib-title { margin: 0 0 2px; border: none; font-size: 1.3em; }
+#wod-equipment-library .wod-lib-meta { opacity: 0.75; font-size: 0.85em; margin-bottom: 6px; }
+#wod-equipment-library .wod-lib-line { font-weight: 600; margin-bottom: 8px; }
+#wod-equipment-library .wod-lib-stats { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0 0 8px; }
+#wod-equipment-library .wod-lib-stats dt { opacity: 0.75; }
+#wod-equipment-library .wod-lib-stats dd { margin: 0; }
+#wod-equipment-library .wod-lib-desc { white-space: pre-wrap; font-size: 0.92em; opacity: 0.9; }
+#wod-equipment-library .wod-lib-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#wod-equipment-library .wod-lib-actions button { flex: 0 0 auto; width: auto; }
+#wod-equipment-library .wod-lib-actions .danger { color: var(--wod-c-danger, #c44); }
+#wod-equipment-library .wod-lib-add { border-color: var(--wod-c-accent, #8b6d3f); }
+#wod-equipment-library .wod-lib-stats-edit { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 6px 0; }
+#wod-equipment-library .wod-lib-field { display: flex; flex-direction: column; gap: 1px; font-size: 0.9em; }
+#wod-equipment-library .wod-lib-field span { opacity: 0.75; }
+#wod-equipment-library .wod-lib-field input[type="checkbox"] { align-self: flex-start; }
+#wod-equipment-library .wod-lib-field.wide { width: 100%; }
+/* STORY-13.4 — proposals */
+#wod-equipment-library .wod-lib-views { display: flex; gap: 4px; margin-bottom: 6px; }
+#wod-equipment-library .wod-lib-view { flex: 1; line-height: 1.8; }
+#wod-equipment-library .wod-lib-view.active { border-color: var(--wod-c-accent, #8b6d3f); background: var(--wod-c-bg-raised, rgba(255,255,255,0.08)); }
+.wod-lib-badge {
+  display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 9px; margin-left: 4px;
+  background: var(--wod-c-danger, #c44); color: #fff; font-size: 0.8em; line-height: 1.4em; text-align: center;
+}
+#wod-equipment-library .wod-lib-footer-buttons { display: flex; gap: 4px; }
+#wod-equipment-library .wod-lib-tag { font-weight: normal; opacity: 0.65; font-size: 0.85em; }
+#wod-equipment-library .wod-lib-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 2px 6px; }
+#wod-equipment-library .wod-lib-mini { flex: 0 0 auto; width: auto; line-height: 1.2; padding: 0 6px; }
+#wod-equipment-library .wod-lib-status.ok { color: var(--wod-c-success, #6a6); }
+#wod-equipment-library .wod-lib-status.no { color: var(--wod-c-danger, #c44); }
+#wod-equipment-library .wod-lib-field select { width: 100%; }
+
+/* ── STORY-13.10: Modes & features editor (sheet item rows + Equipment Library) ── */
+.wod-modes-editor { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; font-size: 0.85em; }
+.wod-modes-editor .wod-me-block { border: 1px solid var(--wod-c-border, #555); border-radius: var(--wod-c-radius, 3px); padding: 3px 5px; }
+.wod-modes-editor .wod-me-head { display: flex; align-items: center; gap: 4px; font-weight: bold; color: var(--wod-c-text-label, inherit); }
+.wod-modes-editor .wod-me-mode-name { flex: 1; min-width: 6em; height: 1.6em; }
+.wod-modes-editor .wod-me-stats,
+.wod-modes-editor .wod-me-params { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; margin: 2px 0 2px 1.2em; }
+.wod-modes-editor .wod-me-features { display: flex; flex-direction: column; gap: 1px; }
+.wod-modes-editor .wod-me-feature:not(.on) { opacity: 0.7; }
+.wod-modes-editor .wod-me-feature.on > .wod-me-toggle { color: var(--wod-c-accent, inherit); }
+.wod-modes-editor .wod-me-toggle .wod-me-note { margin-left: 4px; font-weight: normal; opacity: 0.75; font-style: italic; }
+.wod-modes-editor .wod-me-tag { display: inline-flex; align-items: center; gap: 2px; }
+.wod-modes-editor .wod-me-newtag { width: 7em; height: 1.6em; }
+.wod-modes-editor .wod-me-toggle { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.wod-modes-editor .wod-me-toggle input { margin: 0; }
+.wod-modes-editor .wod-me-param { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.wod-modes-editor .wod-me-plabel { color: var(--wod-c-text-muted, inherit); }
+.wod-modes-editor .wod-me-num { min-width: 1.6em; text-align: center; font-weight: bold; }
+.wod-modes-editor .wod-me-step { width: 1.6em; height: 1.6em; line-height: 1; padding: 0; flex: none; }
+.wod-modes-editor .wod-me-remove { width: 1.8em; height: 1.6em; padding: 0; flex: none; color: var(--wod-c-danger, inherit); }
+.wod-modes-editor select { height: 1.7em; width: auto; max-width: 14em; }
+.wod-modes-editor input[type="text"] { height: 1.6em; width: 7em; }
+.wod-modes-editor .wod-me-add-entry { width: auto; margin-left: 1.2em; padding: 0 6px; height: 1.7em; line-height: 1; }
+.wod-modes-editor .wod-me-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wod-modes-editor .wod-me-footer button { width: auto; padding: 0 8px; height: 1.9em; line-height: 1; }
+.wod-modes-editor .wod-me-note { color: var(--wod-c-text-muted, inherit); font-style: italic; }
+.wod.sheet.actor .equipment-modes-row { margin: -2px 0 4px 2.2em; }
+.wod.sheet.actor .toggle-item-modes { position: relative; }
+.wod.sheet.actor .toggle-item-modes.active { color: var(--wod-c-accent, inherit); }
+.wod.sheet.actor .toggle-item-modes .modes-count { position: absolute; top: -4px; right: -4px; font-size: 0.65em; line-height: 1; padding: 1px 3px; border-radius: 6px; background: var(--wod-c-accent, #888); color: #000; }
+#wod-equipment-library .wod-lib-modes { width: 100%; margin: 6px 0; }
+#wod-equipment-library .wod-lib-modes h3 { margin: 0 0 2px; font-size: 1em; border: none; }

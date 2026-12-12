@@ -212,6 +212,9 @@ export class CombatResolver {
       });
     }
 
+    // STORY-13.9: M20 tasers / sprays — the weapon's damage only, successes add nothing
+    if (context.noSuccessDamage) damageBonus = 0;
+
     if (WodSettings.swiftMode) {
       // Swift mode: no damage roll — damageBonus + weapon rating directly
       rawDamage = Math.max(0, damageBonus + weaponRating + (context.rollAdjust?.damage?.dice ?? 0));

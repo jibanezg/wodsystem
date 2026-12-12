@@ -50,8 +50,8 @@ describe('registerActions()', () => {
     registerActions(registry);
   });
 
-  it('registers exactly 6 actions (pass removed — End Turn auto-queues; move replaced by token dragging)', () => {
-    expect(registry.size).toBe(6);
+  it('registers exactly 7 actions (pass removed — End Turn auto-queues; move replaced by token dragging; refill clip added)', () => {
+    expect(registry.size).toBe(7);
   });
 
   it('does NOT register "move" — movement is tracked by dragging the token', () => {

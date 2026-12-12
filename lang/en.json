@@ -569,7 +569,7 @@
           "OwnClip": "This profile's own clip: rounds loaded now"
         },
         "SpareClips": "SPARE",
-        "SpareClipsTooltip": "Spare clips or speed-loaders. Each Reload uses one. Leave blank to not track spares.",
+        "SpareClipsTooltip": "Spare clips or speed-loaders (bows: arrows or bolts). Each Reload uses one. Leave blank to not track spares.",
         "Revolver": "REV",
         "RevolverTooltip": "Revolver: with a speed-loader (SPARE) reloading is one action; without one it is loaded bullet by bullet and takes the whole turn.",
         "SoaksLethal": "LET",
@@ -620,7 +620,11 @@
         "AddWeapon": "Add Weapon",
         "AddArmor": "Add Armor",
         "AddGear": "Add Gear",
-        "ManageEffects": "Configure Equipment Effects"
+        "ManageEffects": "Configure Equipment Effects",
+        "SpentClips": "EMPTY",
+        "SpentClipsTooltip": "Empty clips / speed-loaders. Each Reload with a tracked spare adds one; the Refill clip action (Dexterity + Firearms, difficulty 6, the whole turn) fills one again.",
+        "Crossbow": "XBOW",
+        "CrossbowTooltip": "Crossbow: readying it takes the whole turn whatever the skill (two turns to ready and shoot). Unticked: a bow — nock and draw is one action; Archery 3+ nocks, draws and looses as one."
       },
       "Charms": {
         "AddCharm": "Add Charm",
@@ -1537,7 +1541,20 @@
         "Move": "Move",
         "Reload": "Reload",
         "FullTurnReload": "Reloading a revolver without a speed-loader takes the whole turn: no other actions or defense.",
-        "Pass": "Pass"
+        "Pass": "Pass",
+        "RefillClip": "Refill clip"
+      },
+      "Ammo": {
+        "Title": "Reload {weapon}",
+        "Question": "Load which rounds?",
+        "Standard": "Standard",
+        "LoadedHint": "{weapon}: {round} loaded"
+      },
+      "StrayBlast": {
+        "Title": "Area attack missed",
+        "Question": "{attacker}'s shot missed, but it still goes off. Next to whom does it land?",
+        "Nobody": "Away from everyone (no one caught)",
+        "Confirm": "Detonate"
       }
     },
 
@@ -1629,6 +1646,350 @@
       "useLegacyStylesheets": {
         "Name": "Use Legacy Stylesheets (CSS rollback)",
         "Hint": "Enable if a recent system update broke the visual appearance of character sheets. Loads the pre-cleanup CSS bundle on top of the live one. Refresh required after toggling."
+      }
+    },
+    "ModesEditor": {
+      "Toggle": "Modes & features",
+      "Title": "Modes & features",
+      "ItemFeatures": "Item features (every mode)",
+      "ModeName": "Mode name",
+      "RemoveMode": "Remove this mode",
+      "RemoveEntry": "Remove",
+      "AddAnother": "Another",
+      "AddMode": "Add mode",
+      "BlankUsesItem": "Blank: uses the item's own stat",
+      "SendToGM": "Send to GM",
+      "Discard": "Discard",
+      "PlayerHint": "The GM approves changes to modes and features.",
+      "Waiting": "A change is waiting for the GM",
+      "Sent": "Your changes to {name} were sent to the GM.",
+      "FromItem": "from the item",
+      "TurnedOff": "turned off for this mode",
+      "NoStatuses": "no statuses installed",
+      "NewTag": "new tag…",
+      "RoundBlock": "This round",
+      "FitsIn": "Fits guns marked",
+      "TakesRounds": "Takes rounds marked",
+      "UseItems": "Back to the item's own",
+      "GmEditsHere": "The GM edits this; change it in Modes & features (sent to the GM)",
+      "NoProposals": "Proposals aren't available — ask the GM to change it.",
+      "SameAsItem": "Same as item",
+      "NoAttack": "No attack",
+      "DefaultModeName": "Mode {n}",
+      "Feature": {
+        "auto": {
+          "Label": "Full auto",
+          "Hint": "Full-auto (+10 dice, +2 difficulty, empties the clip) and strafing."
+        },
+        "burst": {
+          "Label": "Three-round burst",
+          "Hint": "Three-round burst (+3 dice, +1 difficulty, 3 rounds)."
+        },
+        "reload": {
+          "Label": "Reload",
+          "Hint": "Clip: one action (the shot after it −2 dice). Revolver: a speed-loader is one action, loose rounds the whole turn. Bullet by bullet: the whole turn. Nock: one action, no dice lost (Archery 3+ nocks with the shot). Crossbow: the whole turn."
+        },
+        "area": {
+          "Label": "Area attack",
+          "Hint": "Hits everyone in the area (M20 explosions): blast power dice, full damage inside the area, −1 success per yard outward."
+        },
+        "launcher": {
+          "Label": "Launcher",
+          "Hint": "Fires explosive rounds: the loaded grenade / rocket item's blast, else the standard round below."
+        },
+        "expends": {
+          "Label": "Used up",
+          "Hint": "Each attack uses one from the item's quantity; none left, no attack."
+        },
+        "causesStatus": {
+          "Label": "Causes a status",
+          "Hint": "On a hit (or when it deals damage, or with enough successes) the target gets a status — for a number of turns, unless resisted."
+        },
+        "strengthMinimum": {
+          "Label": "Strength minimum",
+          "Hint": "Too heavy below this Strength: +1 difficulty per missing dot (M20 heavy weapons)."
+        },
+        "sight": {
+          "Label": "Sight",
+          "Hint": "After aiming the turns it needs: −difficulty; a scope adds dice to that aimed shot; night vision only in the dark."
+        },
+        "flatDamage": {
+          "Label": "No extra damage from successes",
+          "Hint": "Damage is the weapon's alone — successes on the attack add nothing (M20 tasers, sprays)."
+        }
+      },
+      "Param": {
+        "size": "Blast area (10-ft steps)",
+        "power": "Blast dice",
+        "falloff": "Lost per yard",
+        "fire": "Fire",
+        "loads": "Loads",
+        "roundName": "Standard round",
+        "damageType": "Damage",
+        "status": "Status",
+        "when": "When",
+        "minSuccesses": "Successes needed",
+        "duration": "Turns (0 = until removed)",
+        "perSuccess": "1 turn per success",
+        "resistAttribute": "Resisted with",
+        "resistDifficulty": "Resist difficulty",
+        "value": "Strength",
+        "perDot": "Difficulty per missing dot",
+        "difficulty": "Difficulty",
+        "aimTurns": "Turns aiming",
+        "firstShotDice": "Dice on aimed shot",
+        "darkOnly": "Dark only",
+        "kind": "Reload",
+        "sizeIn": "Blast area ({unit})"
+      },
+      "Option": {
+        "when": {
+          "hit": "On a hit",
+          "damage": "When it deals damage",
+          "successes": "With enough successes"
+        },
+        "resistAttribute": {
+          "none": "Not resisted",
+          "strength": "Strength",
+          "dexterity": "Dexterity",
+          "stamina": "Stamina",
+          "wits": "Wits",
+          "perception": "Perception",
+          "willpower": "Willpower"
+        },
+        "damageType": {
+          "none": "Same as the gun",
+          "B": "Bashing",
+          "L": "Lethal",
+          "A": "Aggravated"
+        },
+        "loads": {
+          "grenade": "Grenades",
+          "rocket": "Rockets"
+        },
+        "roundOf": {
+          "none": "Not a launcher round",
+          "grenade": "Grenade launchers",
+          "rocket": "Rocket launchers"
+        },
+        "kind": {
+          "clip": "Clip",
+          "revolver": "Revolver",
+          "bulletByBullet": "Bullet by bullet",
+          "nock": "Nock (bow)",
+          "crossbow": "Crossbow"
+        }
+      },
+      "Stat": {
+        "weapon_category": "Type",
+        "damage": "Damage",
+        "difficulty": "Difficulty",
+        "range": "Range",
+        "rate": "Rate",
+        "clip": "Clip",
+        "ammo": "Ammo",
+        "spare_clips": "Spare"
+      },
+      "Round": {
+        "damageRating": "Damage (0 = the gun's)",
+        "damageType": "Damage type",
+        "armorReduction": "Armor reduced by",
+        "roundOf": "Fired from",
+        "afterHitDice": "After-hit dice",
+        "afterHitType": "After-hit damage",
+        "afterHitTurns": "For turns"
+      },
+      "Tag": {
+        "shotgun": "Shotgun",
+        "technocratic": "Technocratic"
+      },
+      "Change": {
+        "Whole": "Replaces the item's modes and features",
+        "ModeAdded": "Mode \"{name}\" added",
+        "ModeChanged": "Mode \"{name}\" changed",
+        "ModeRemoved": "Mode \"{name}\" removed",
+        "Features": "The item's features changed",
+        "Round": "The round's own stats changed"
+      }
+    },
+    "EquipmentLibrary": {
+      "ModeDefault": "Mode",
+      "ImportButton": "Import M20 equipment",
+      "ImportHint": "Fill the shared Equipment Library (world compendium) from the local M20 weapon, armor and gear lists (ammunition, sights, explosives, toxins, vehicles). Running it again updates the M20 entries and never touches items the GM or players added.",
+      "Importing": "Importing M20 equipment into the Equipment Library...",
+      "Imported": "Equipment Library: {created} added, {updated} updated, {unchanged} already up to date, {kept} M20 items you edited kept as they are, {skipped} M20 items you deleted not brought back, {custom} custom items left alone.",
+      "ImportFailed": "Equipment Library import failed — see the console (F12).",
+      "NoM20Data": "No M20 equipment lists found (datasource/M20/weapons.json, armor.json, gear.json).",
+      "NoLibrary": "The Equipment Library couldn't be created.",
+      "GmOnly": "Only the GM can change the Equipment Library.",
+      "Title": "Equipment Library",
+      "Library": "Library",
+      "OpenFromSheet": "Browse the shared Equipment Library (weapons, armor, gear) and add items to this character",
+      "SearchHint": "Search: name, group, type (gun, blade, ammo, vehicle...), notes",
+      "EmptyGM": "The library is empty. Use \"Import M20 equipment\" below to fill it from your local M20 lists.",
+      "EmptyPlayer": "The library is empty — ask your GM to fill it.",
+      "NothingMatches": "Nothing matches.",
+      "PickOne": "Pick an item on the left to see its details.",
+      "Custom": "Custom",
+      "Name": "Name",
+      "Description": "Description",
+      "EditHint": "Modes and features (special ammunition, areas, status effects) get their own editor in a later update.",
+      "Save": "Save",
+      "Cancel": "Cancel",
+      "Edit": "Edit",
+      "Delete": "Delete",
+      "DeleteTitle": "Delete from the Equipment Library",
+      "DeleteConfirm": "Delete <strong>{name}</strong> from the shared library? Characters who already have it keep their copy.",
+      "AddTo": "Add to",
+      "Added": "{name} added to {actor} (unequipped).",
+      "Proposals": "Proposals",
+      "MyProposals": "My proposals",
+      "NewItem": "New item",
+      "ProposeItem": "Propose item",
+      "NewHintGM": "Add a custom item straight into the library",
+      "NewHintPlayer": "Propose a new item for the library — the GM approves it first",
+      "CopyAsNew": "Copy as new",
+      "CopyHintGM": "Start a new library item from this one",
+      "CopyHintPlayer": "Propose a variant of this item (the GM approves it first)",
+      "Variant": "variant",
+      "ProposeTitle": "Propose a new item",
+      "NewTitle": "New library item",
+      "ApproveEditTitle": "Edit, then approve",
+      "SendProposal": "Send to GM",
+      "AddToLibrary": "Add to library",
+      "ApproveWithEdits": "Approve with these changes",
+      "ProposingFor": "Proposal from",
+      "ItemType": "Type",
+      "GearKindLabel": "Kind",
+      "GearKind": {
+        "gear": "General",
+        "ammo": "Ammunition",
+        "sight": "Gun sight",
+        "explosive": "Explosive",
+        "toxin": "Toxin / drug",
+        "vehicle": "Vehicle"
+      },
+      "Status": {
+        "approved": "Approved",
+        "denied": "Denied",
+        "withdrawn": "Withdrawn"
+      },
+      "NoProposals": "No proposals waiting.",
+      "Pending": "Waiting for the GM",
+      "Decided": "Decided",
+      "Withdraw": "Withdraw this proposal",
+      "ChangeTag": "change to their item",
+      "ProposedBy": "proposed by",
+      "Approve": "Approve",
+      "EditApprove": "Edit & approve",
+      "Deny": "Deny",
+      "ApproveNewHint": "Approving adds it to the shared library. The player then adds it to their sheet from there.",
+      "ApproveChangeHint": "Approving applies these stats to the item on the player's sheet.",
+      "PickProposal": "Pick a proposal on the left to review it.",
+      "MyProposalsHint": "Proposals you send wait here until the GM approves or denies them.",
+      "NeedCharacter": "Proposals are saved on your character — open the library from your character sheet, or ask the GM to assign you a character.",
+      "NeedName": "Give the item a name.",
+      "BadType": "Pick weapon, armor or gear.",
+      "ProposalSent": "{name} sent to the GM for approval.",
+      "ProposalGone": "That proposal is no longer there.",
+      "ProposalItemGone": "The player's item for that change no longer exists.",
+      "ProposalArrived": "New equipment proposal from {actor} — {count} waiting in the Equipment Library.",
+      "ProposalApproved": "The GM approved {name} — it's in the Equipment Library now.",
+      "ProposalDenied": "The GM denied {name}.",
+      "PackLabel": "WoD Equipment Library",
+      "ProposalBusy": "That proposal is already being decided.",
+      "WaitingCount": "{count} waiting",
+      "M20Edited": "M20 (edited)",
+      "Type": {
+        "all": "All",
+        "weapon": "Weapons",
+        "armor": "Armor",
+        "gear": "Gear"
+      },
+      "Field": {
+        "weapon_category": "Type",
+        "damage": "Damage",
+        "difficulty": "Difficulty",
+        "range": "Range",
+        "rate": "Rate",
+        "clip": "Clip",
+        "auto_capable": "Full auto",
+        "two_handed": "Two-handed",
+        "revolver": "Revolver",
+        "crossbow": "Crossbow",
+        "concealment": "Concealment",
+        "strength_minimum": "Strength minimum",
+        "armor_type": "Armor type",
+        "rating": "Rating",
+        "penalty": "Dex penalty",
+        "soaks_lethal": "Soaks lethal",
+        "soaks_aggravated": "Soaks aggravated",
+        "no_dex_penalty": "No Dex penalty",
+        "shield_rating": "Shield rating",
+        "shield_difficulty": "Shield difficulty",
+        "subtype": "Kind",
+        "quantity": "Quantity",
+        "weight": "Weight",
+        "armor_reduction": "Armor reduction",
+        "difficulty_mod": "Difficulty change",
+        "aim_turns": "Turns to aim",
+        "first_shot_dice": "Dice on first shot",
+        "dark_only": "Dark only",
+        "blast_area": "Blast area",
+        "blast_power": "Blast power",
+        "blast_area_text": "Blast area (book)",
+        "blast_power_text": "Blast power (book)",
+        "burn": "Burns",
+        "burn_text": "Burns (book)",
+        "damage_type": "Damage type",
+        "dodge_difficulty": "Dodge difficulty",
+        "toxin_rating": "Toxin rating",
+        "toxin_difficulty": "Resist difficulty",
+        "interval": "Interval",
+        "cloud": "Cloud",
+        "drugConditionId": "Condition",
+        "safe_speed": "Safe speed",
+        "max_speed": "Max speed",
+        "maneuver": "Maneuver",
+        "crew": "Crew",
+        "durability": "Durability",
+        "structure": "Structure",
+        "weapons_notes": "Weapons",
+        "resource_tier": "Resources",
+        "old_style": "Old-style thick armor",
+        "round_of": "Launcher round"
+      },
+      "Extra": {
+        "mode": "Mode: {name}",
+        "features": "Features",
+        "ammoDamage": "Damage (ammo)",
+        "area": "Area",
+        "afterHit": "After a hit",
+        "usableIn": "Usable in",
+        "ammoTags": "Takes ammo for",
+        "launches": "Launches",
+        "weapons": "Weapons"
+      }
+    },
+    "EquipmentCatalog": {
+      "NothingMatches": "Nothing matches.",
+      "Custom": "Custom",
+      "Cancel": "Cancel",
+      "Hint": "Every stat can still be changed on the sheet after adding. Hover an entry for its notes.",
+      "Title": {
+        "weapon": "Add weapon",
+        "armor": "Add armor",
+        "gear": "Add gear"
+      },
+      "SearchHint": {
+        "weapon": "Search: name, type (gun, blade, bow...), notes",
+        "armor": "Search: name, notes (kevlar, shield, Technocracy...)",
+        "gear": "Search: name, type (ammo, sight, explosive, toxin, vehicle...), notes"
+      },
+      "CustomHint": {
+        "weapon": "A blank weapon to fill in yourself (custom weapon)",
+        "armor": "A blank armor to fill in yourself (custom armor)",
+        "gear": "A blank gear item to fill in yourself (custom gear)"
       }
     }
   },

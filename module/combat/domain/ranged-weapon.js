@@ -17,6 +17,7 @@
  */
 
 import { selectWeapon, asWeapon } from "./weapon-profiles.js";
+import { reloadKind } from "../../items/feature-registry.js";
 
 // Point-blank: M20 says "within two yards"; this table rules within 2 metres (2.19 yd).
 export const POINT_BLANK_METERS = 2;
@@ -103,9 +104,19 @@ export function clipCapacity(clip) {
   return text.split("+").reduce((sum, part) => sum + parseInt(part, 10), 0);
 }
 
+/**
+ * Rounds the weapon / mode holds: its CLP, or 1 for a bow / crossbow left at "-" (one arrow or
+ * bolt nocked — code review 2026-12-12). null = nothing to track (thrown weapons, melee).
+ */
+export function capacityOf(system = {}) {
+  const capacity = clipCapacity(system?.clip);
+  if (capacity != null) return capacity;
+  return ["nock", "crossbow"].includes(reloadKind(system ?? {})) ? 1 : null;
+}
+
 /** Rounds loaded right now; a weapon never fired yet counts as fully loaded. null = no clip. */
 export function loadedRounds(system = {}) {
-  const capacity = clipCapacity(system.clip);
+  const capacity = capacityOf(system);
   if (capacity == null) return null;
   const n = Number(system.ammo);
   if (system.ammo === null || system.ammo === undefined || system.ammo === "" || !Number.isFinite(n)) return capacity;
@@ -118,8 +129,8 @@ export function loadedRounds(system = {}) {
  */
 export function roundsForShot(system, fireMode = "single") {
   const loaded = loadedRounds(system);
-  if (loaded == null) return { rounds: 0 }; // bows, thrown weapons: nothing to track
-  const capacity = clipCapacity(system.clip);
+  if (loaded == null) return { rounds: 0 }; // thrown weapons: nothing to track
+  const capacity = capacityOf(system);
   if (loaded === 0) return { error: "empty" };
   if (fireMode === "burst") return loaded >= 3 ? { rounds: 3 } : { error: "burst" };
   // Full-auto and strafing (full-auto hosed across several targets) empty the clip
@@ -140,18 +151,90 @@ export function spareClips(system = {}) {
  * @returns {{ ammo: number, spare_clips?: number } | { error: string }}
  */
 export function reload(system = {}) {
-  const capacity = clipCapacity(system.clip);
+  const capacity = capacityOf(system);
   if (capacity == null) return { error: "no-clip" };
   if (loadedRounds(system) >= capacity) return { error: "full" };
   const spares = spareClips(system);
+  // A spare clip / speed-loader used up becomes an empty one (refilled later: refillClip)
+  const spent = { spent_clips: spentClips(system) + 1 };
+  // STORY-13.7: the weapon's / mode's reload feature decides (bow / XBOW / revolver read as one)
+  const kind = reloadKind(system);
+  // M20 bows: SPARE counts arrows / bolts. A bow is nocked and drawn as one action (no roll,
+  // no dice lost — that's a gun rule); a crossbow takes a whole turn to ready, whatever the skill.
+  if (kind === "nock" || kind === "crossbow") {
+    if (spares === 0) return { error: "no-arrows" };
+    const base = spares == null ? { ammo: capacity } : { ammo: capacity, spare_clips: spares - 1 };
+    return kind === "crossbow" ? { ...base, fullTurn: true, crossbow: true } : { ...base, nock: true };
+  }
   // M20 revolvers: a primed speed-loader (SPARE) goes in as one action; without one the gun is
   // loaded bullet by bullet — a full turn, no other actions that turn.
-  if (system.revolver === true) {
-    if (spares != null && spares > 0) return { ammo: capacity, spare_clips: spares - 1, speedLoader: true };
+  if (kind === "revolver") {
+    if (spares != null && spares > 0) return { ammo: capacity, spare_clips: spares - 1, speedLoader: true, ...spent };
     return { ammo: capacity, fullTurn: true };
   }
+  // Loaded one round at a time (tube magazines, single-shot launchers loaded by hand): the whole turn
+  // SPARE counts loose rounds here (blank = not tracked); none left, nothing to load
+  if (kind === "bulletByBullet") {
+    if (spares === 0) return { error: "no-spares" };
+    if (spares == null) return { ammo: capacity, fullTurn: true, byHand: true };
+    const loaded = loadedRounds(system) ?? 0;
+    const n = Math.min(spares, capacity - loaded);
+    return { ammo: loaded + n, spare_clips: spares - n, fullTurn: true, byHand: true };
+  }
   if (spares === 0) return { error: "no-spares" };
-  return spares == null ? { ammo: capacity } : { ammo: capacity, spare_clips: spares - 1 };
+  return spares == null ? { ammo: capacity } : { ammo: capacity, spare_clips: spares - 1, ...spent };
+}
+
+/**
+ * A reload (clip / speed-loader) or a bow's nock declared earlier this turn: the shot after it
+ * may be declared even though the weapon is empty right now (it's loaded by the time it fires).
+ */
+export const reloadDeclared = (declarations = []) =>
+  declarations.some(d => d?.actionId === "reload" && (d.quickReload || d.nock));
+
+/** The weapon keys ("itemId" / "itemId:modeId") a reload / nock declared this turn loads. */
+export const reloadedWeaponKeys = (declarations = []) => new Set(declarations
+  .filter(d => d?.actionId === "reload" && (d.quickReload || d.nock) && d.weaponKey)
+  .map(d => d.weaponKey));
+
+/** Bows (long, short, hunting, crossbows): Dexterity + Archery. */
+export const isBow = (system) => system?.weapon_category === "ranged-bow";
+/** Crossbows: a bow with the XBOW box ticked (or a crossbow reload feature) — a whole turn to ready. */
+export const isCrossbow = (system) => reloadKind(system) === "crossbow";
+/** M20: Archery 3+ nocks, draws and looses as a single action. */
+export const ARCHERY_QUICK_SHOT = 3;
+
+/** Empty clips / speed-loaders carried (spent by Reload, refilled by Refill). */
+export function spentClips(system = {}) {
+  const n = Number(system.spent_clips);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+}
+
+/**
+ * M20: "Reloading a spent clip or speed-loader with fresh bullets requires a Dexterity +
+ * Firearms roll (difficulty 6) and an entire turn." Only when spares are tracked (blank SPARE
+ * = unlimited, nothing to refill) and there's an empty one.
+ * @returns {{ spare_clips: number, spent_clips: number } | { error: string }}
+ */
+export function refillClip(system = {}) {
+  if (!isFirearm(system) || clipCapacity(system.clip) == null) return { error: "no-clip" };
+  const spares = spareClips(system);
+  if (spares == null) return { error: "untracked" };
+  const spent = spentClips(system);
+  if (spent <= 0) return { error: "none-spent" };
+  return { spare_clips: spares + 1, spent_clips: spent - 1 };
+}
+
+/**
+ * Archery 3+ with an un-nocked bow: the shot nocks, draws and looses in one action, using an
+ * arrow from SPARE. null when that doesn't apply; { error } when there's no arrow left.
+ */
+export function quickShot(system = {}, archery = 0) {
+  if (reloadKind(system) !== "nock" || (Number(archery) || 0) < ARCHERY_QUICK_SHOT) return null;
+  if (loadedRounds(system) !== 0) return null;
+  const spares = spareClips(system);
+  if (spares === 0) return { error: "no-arrows" };
+  return spares == null ? { autoNock: true } : { autoNock: true, spare_clips: spares - 1 };
 }
 
 /**

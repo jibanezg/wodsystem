@@ -18,8 +18,9 @@ import { detectSpecialtyFromPool } from "./domain/specialty-detector.js";
 import {
   equippedRangedWeapon, roundsForShot, loadedRounds, reload, parseRangeYards, rangeBand,
   rangeBandDelta, metersToYards, isFirearm, dodgeDifficulty, defenseWorksAgainst, tokensTouch, dodgeNeedsCover,
+  isBow, refillClip, quickShot, spareClips, reloadedWeaponKeys,
 } from "./domain/ranged-weapon.js";
-import { clipUpdate, selectWeapon } from "./domain/weapon-profiles.js";
+import { clipUpdate, selectWeapon, weaponOptions } from "./domain/weapon-profiles.js";
 import { isTwoHanded } from "../items/shield.js";
 import { fireModeReasons } from "./ui/fire-mode-gate.js";
 import { CombatLogger } from "./combat-logger.js";
@@ -30,6 +31,11 @@ import { drunkenStyleGate } from "./domain/maneuver-gates.js";
 import { IGNORE_WOUNDS_FLAG, woundsIgnoredThisRound } from "./domain/willpower-wounds.js";
 import { getSpendableWillpower } from "../dice/roll-adjustments.js";
 import { buildAdjustments, exchangeTotals } from "./domain/combat-roll-adjustments.js";
+import { AreaAttack, isOutOfFight } from "./domain/area-attack.js"; // STORY-13.7: M20 explosions
+import { roundEffects, shotArea, compatibleAmmo, reloadWith, hasLeft } from "../items/ammunition.js"; // STORY-13.8
+import { hasFeature, featureParams } from "../items/feature-registry.js";
+import { sightModifiers, causeTriggered, causeDuration } from "../items/item-effects.js"; // STORY-13.9
+import { soakAndApply } from "./domain/area-attack.js";
 
 /**
  * WodCombatManager — Orchestrator for all combat operations.
@@ -92,13 +98,20 @@ export class WodCombatManager {
       const combat = game.combat;
       const snapshot = CombatSnapshot.from(actor);
       let result = null;
+      // The weapon / mode chosen at declaration must still be there (deleted, unequipped, its
+      // mode removed): never fall back to another weapon's clip and stats (review 2026-12-12)
+      const weaponGone = WodCombatManager.chosenWeaponGone(snapshot, actionId, context.weaponKey ?? null);
 
-      if (actionId === "pass") {
+      if (weaponGone) {
+        result = { error: weaponGone };
+      } else if (actionId === "pass") {
         result = { actionId: "pass", resolved: true };
       } else if (actionId === "move") {
         result = { actionId: "move", resolved: true, ...context };
       } else if (actionId === "reload") {
-        result = await WodCombatManager.#resolveReload(actor, snapshot, context.weaponKey ?? null);
+        result = await WodCombatManager.#resolveReload(actor, snapshot, context.weaponKey ?? null, context.ammoId ?? null);
+      } else if (actionId === "refill-clip") {
+        result = await WodCombatManager.#resolveRefill(actor, snapshot, context.weaponKey ?? null);
       } else if (actionId === "cast-effect") {
         // Spell path → SpellResolver
         result = await WodCombatManager.#resolveSpell(actor, snapshot, context);
@@ -145,6 +158,18 @@ export class WodCombatManager {
             if (context.difficulty !== undefined) mergedContext.difficulty = context.difficulty;
             if (context.damageType) mergedContext.damageType = context.damageType;
           }
+          // STORY-13.8: a shot's damage is what's loaded NOW (a reload earlier this turn may have
+          // changed the round since it was declared); its armor piercing goes to the soak
+          if (actionId === "attack-ranged" && !context.maneuverId) {
+            if (attackCtx.damageBase !== undefined) mergedContext.weaponRating = attackCtx.damageBase;
+            if (attackCtx.damageType) mergedContext.damageType = attackCtx.damageType;
+          } else if (actionId === "attack-ranged" && context.declaredDamageBase != null && attackCtx.damageBase !== undefined) {
+            // A maneuver shot (burst, called shot...) keeps the maneuver's damage changes; only
+            // what a different round adds or takes away since it was declared is applied
+            mergedContext.weaponRating = (mergedContext.weaponRating ?? 0) + (attackCtx.damageBase - context.declaredDamageBase);
+            if (attackCtx.damageType && attackCtx.damageType !== context.declaredDamageType) mergedContext.damageType = attackCtx.damageType;
+          }
+          if (attackCtx.ammo?.armor) mergedContext._ammoArmor = attackCtx.ammo.armor;
           // M20 untrained: a weapon maneuver with no Melee dots is +1 difficulty (a plain Strike
           // already has it from the handler)
           if (actionId === "attack-melee" && attackCtx.untrainedMelee && context.maneuverId) {
@@ -158,6 +183,20 @@ export class WodCombatManager {
 
           // STORY-085: Consume consumable effects BEFORE resolution (bonus applied to pool)
           await WodCombatManager.#consumeConsumableEffects(actor, target, actionId, mergedContext);
+
+          // STORY-13.9: a sight pays off on the shot it was aimed for (−difficulty; a scope's dice)
+          const itemModifiers = [...(attackCtx.itemModifiers ?? [])];
+          if (actionId === "attack-ranged" && attackCtx.sights?.length) {
+            // Turns actually spent aiming (the Aim dice stop at Perception; the turns don't)
+            const aimed = (mergedContext._consumedEffects ?? []).find(e => e.effectId === "aiming");
+            const aimedTurns = aimed?.turns ?? aimed?.bonus ?? 0;
+            for (const m of sightModifiers(attackCtx.sights, { aimedTurns, isDark: WodCombatManager.isDark(combat) })) {
+              if (m.type === "dice") mergedContext.pool = (mergedContext.pool ?? 0) + m.value;
+              else mergedContext.difficulty = (mergedContext.difficulty ?? 6) + m.value;
+              itemModifiers.push(m);
+            }
+          }
+          mergedContext._itemModifiers = itemModifiers;
 
           // STORY-083: Pre-damage Tier 3 modifiers
           const maneuverId = mergedContext.maneuverId;
@@ -216,9 +255,11 @@ export class WodCombatManager {
               const currentBonus = memory.accumulators?.aiming?.bonus ?? 0;
               const maxBonus = snapshot.system?.attributes?.perception ?? 3;
               const newBonus = Math.min(currentBonus + 1, maxBonus);
+              // Turns aimed (for sights) aren't capped by Perception
+              const turns = (memory.accumulators?.aiming?.turns ?? currentBonus) + 1;
               await CombatMemory.set(actor, "accumulators", {
                 ...(memory.accumulators ?? {}),
-                aiming: { bonus: newBonus, targetId: target?.id ?? null },
+                aiming: { bonus: newBonus, turns, targetId: target?.id ?? null },
               });
             }
             result = { netSuccesses: 1, preparation: true, maneuverId: mConfig.maneuverId, actionId: mergedContext.actionId };
@@ -232,9 +273,48 @@ export class WodCombatManager {
             if (shot.error) result = { error: shot.error };
           }
 
+          if (!result && mergedContext.isAoE && actionId === "attack-ranged") {
+            // STORY-13.7: M20 explosion — lands on the target (a miss: the GM places it), one
+            // Blast Power roll, everyone in the area takes it, −1 success per yard beyond
+            const all = [];
+            combat?.combatants?.forEach?.(c => all.push(c));
+            // A target that isn't in the combat tracker is still where the blast lands, and hit
+            let centerCombatant = findCombatantForActor(combat, target);
+            if (!centerCombatant) {
+              centerCombatant = { id: `target:${target?.id ?? "?"}`, actor: target, name: target?.name };
+              all.push(centerCombatant);
+            }
+            result = await AreaAttack.resolve({
+              attacker: actor,
+              centerCombatant,
+              context: mergedContext,
+              combatants: all,
+              measure: (a, b) => WodCombatManager.measureYards(combat, a, b),
+              chooseStray: (candidates, aimedAt) => WodCombatManager.askStrayBlast(candidates, aimedAt, { attackerName: actor.name }),
+            });
+            if (shot?.rounds > 0 || shot?.autoNock || shot?.expend) await WodCombatManager.#spendAmmo(actor, shot);
+            // Everyone else the blast stunned / knocked out gets the condition (the target: step 5)
+            for (const v of result.areaVictims ?? []) {
+              if (v.isTarget || !v.healthUpdate) continue;
+              const victim = all.find(c => c.id === v.combatantId)?.actor;
+              if (victim) await CombatConditionApplicator.applyFromResult(victim, null, v.healthUpdate);
+            }
+          }
           if (!result) {
             result = await CombatResolver.resolve(actor, target, actionHandler, mergedContext);
-            if (shot?.rounds > 0) await WodCombatManager.#spendAmmo(actor, shot);
+            if (shot?.rounds > 0 || shot?.autoNock || shot?.expend) await WodCombatManager.#spendAmmo(actor, shot);
+          }
+          // STORY-13.9: Strength minimum / sight in the round summary's "why" line
+          if (result && !result.error && itemModifiers.length) {
+            result.modifiers = [...(result.modifiers ?? []), ...itemModifiers];
+          }
+          // STORY-13.9: statuses the weapon puts on whoever it hits; the round's lingering damage
+          if (result && !result.error && !result.preparation && !(context.vetoedFields?.has?.("itemEffects"))) {
+            const itemEffects = await WodCombatManager.#applyItemEffects({
+              combat, result, target, causes: attackCtx.itemCauses ?? [], lingering: attackCtx.lingering ?? null,
+              sourceName: attackCtx.weaponName ?? null,
+            });
+            if (itemEffects.length) result.itemEffects = itemEffects;
           }
         } else {
           result = { error: "Attack action requires a target" };
@@ -626,12 +706,31 @@ export class WodCombatManager {
     const actionId = context.actionId;
     const registry = game.wod?.actions;
 
+    // A full-turn action already declared (aim, a crossbow, a revolver bullet by bullet...)
+    if (!["pass", "move"].includes(actionId)) {
+      const fullTurnDecl = (actor.getFlag?.("wodsystem", "combatDeclarations") ?? []).find(d => d.fullTurn);
+      if (fullTurnDecl) {
+        return { error: WodCombatManager.#fullTurnMessage(fullTurnDecl,
+          game.i18n?.localize?.("WODSYSTEM.Combat.Action.FullTurnReload") ?? "Reloading without a speed-loader takes the whole turn.") };
+      }
+    }
+
     // Validate action is available (skip for pass/move — always valid)
     if (registry && actionId && !["pass", "move"].includes(actionId)) {
       const snapshot = CombatSnapshot.from(actor);
-      const validActions = ActionValidator.getValidActions(snapshot, registry);
+      // An empty gun / un-nocked bow may still shoot after a reload of THAT weapon declared
+      // earlier this turn; every other rule (grappled...) still applies
+      const reloadedKeys = reloadedWeaponKeys(actor.getFlag?.("wodsystem", "combatDeclarations") ?? []);
+      const validActions = ActionValidator.getValidActions(snapshot, registry, { reloadedKeys });
       if (!validActions.includes(actionId)) {
         return { error: `Action "${actionId}" is not valid for this combatant` };
+      }
+      // The chosen gun itself must be able to fire (another loaded gun doesn't make it so)
+      if (actionId === "attack-ranged") {
+        const chosen = selectWeapon(snapshot.items ?? [], "ranged", context.weaponKey ?? null);
+        if (chosen && !ActionValidator.canFire(chosen, snapshot, reloadedKeys)) {
+          return { error: `${chosen.label} is empty — reload it first` };
+        }
       }
     }
 
@@ -659,6 +758,9 @@ export class WodCombatManager {
       difficulty: context.maneuverId ? (context.difficulty ?? attackCtx.difficulty ?? 6) : (attackCtx.difficulty ?? context.difficulty ?? 6),
       weaponRating: context.maneuverId ? (context.weaponRating ?? 0) : (attackCtx.damageBase ?? attackCtx.weaponRating ?? context.weaponRating ?? 0),
       damageType: context.maneuverId ? (context.damageType ?? attackCtx.damageType ?? "B") : (attackCtx.damageType ?? context.damageType ?? "B"),
+      // The loaded round's damage when declared: a reload before the shot changes it (STORY-13.8)
+      declaredDamageBase: actionId === "attack-ranged" ? (attackCtx.damageBase ?? null) : null,
+      declaredDamageType: actionId === "attack-ranged" ? (attackCtx.damageType ?? null) : null,
       attackType: attackCtx.attackType ?? context.attackType ?? "melee",
       attackerName: actor.name ?? "Unknown",
 
@@ -669,6 +771,8 @@ export class WodCombatManager {
       // The weapon / weapon profile chosen on the palette ("itemId" or "itemId:profileId")
       weaponKey: context.weaponKey ?? attackCtx.weaponKey ?? null,
       weaponName: attackCtx.weaponName ?? null,
+      // STORY-13.7: the chosen weapon / mode hits an area (M20 explosion) — no defense roll vs it
+      isAoE: attackCtx.isAoE === true,
       // Dice / difficulty changes to this exchange's rolls (magic etc.). A player's are requests
       // the GM approves in the Round Review; the GM's apply as entered. This action only.
       rollAdjustments: buildAdjustments(context.rollAdjustments, { byGm: game.user?.isGM === true, kind: "attack" }),
@@ -746,24 +850,79 @@ export class WodCombatManager {
       }
     }
 
-    // Full-turn actions (reloading a revolver without a speed-loader): nothing else that turn
-    const alreadyDeclared = actor.getFlag?.("wodsystem", "combatDeclarations") ?? [];
+    // Full-turn actions — nothing else that turn, not even a defense (M20):
+    //  • Aiming: the character stays still and aims for the whole turn
+    //  • Reloading a revolver without a speed-loader, bullet by bullet
+    const alreadyDeclared = (actor.getFlag?.("wodsystem", "combatDeclarations") ?? [])
+      .filter(d => d.actionId !== "pass");
     const fullTurnMsg = game.i18n?.localize?.("WODSYSTEM.Combat.Action.FullTurnReload") ?? "Reloading without a speed-loader takes the whole turn.";
-    if (alreadyDeclared.some(d => d.fullTurn)) return { error: fullTurnMsg };
+    const fullTurnDecl = alreadyDeclared.find(d => d.fullTurn);
+    if (fullTurnDecl) {
+      return { error: WodCombatManager.#fullTurnMessage(fullTurnDecl, fullTurnMsg) };
+    }
+    if (context.fullTurn === true) {
+      if (alreadyDeclared.length > 0 || WodCombatManager.actorDefenses(actor).length) {
+        return { error: `${declaration.maneuverLabel ?? "Aiming"} takes the whole turn: remove your other actions and defenses first.` };
+      }
+      declaration.fullTurn = true;
+    }
     if (actionId === "reload") {
       const weapon = equippedRangedWeapon(snapshot.items ?? [], context.weaponKey ?? null);
-      const outcome = weapon ? reload(weapon.system) : { error: "none" };
+      // STORY-13.8: special ammunition to load (null = standard) — only what this gun takes
+      const ammoId = context.ammoId ?? null;
+      if (ammoId && weapon && !compatibleAmmo(snapshot.items ?? [], weapon.system).some(a => a.id === ammoId)) {
+        return { error: `${weapon.name} can't load that ammunition` };
+      }
+      const outcome = weapon ? WodCombatManager.reloadOutcome(weapon.system, ammoId) : { error: "none" };
       if (outcome.error) {
-        const reason = { full: `${weapon?.name} is already full`, "no-spares": `No spare clips left for ${weapon?.name}`,
+        const reason = { full: `${weapon?.name} is already ${isBow(weapon?.system) ? "loaded" : "full"}`,
+          "no-spares": `No spare clips left for ${weapon?.name}`, "no-arrows": `No arrows / bolts left for ${weapon?.name}`,
           "no-clip": `${weapon?.name} doesn't use a clip` }[outcome.error] ?? "Nothing to reload";
         return { error: reason };
       }
       declaration.weaponKey = weapon.key ?? null;
       declaration.weaponName = weapon.name ?? null;
-      if (outcome.fullTurn) {
-        if (alreadyDeclared.length > 0 || actor.getFlag?.("wodsystem", "defenseIntent")) return { error: fullTurnMsg };
+      declaration.ammoId = ammoId;
+      declaration.ammoName = ammoId ? ((snapshot.items ?? []).find(i => (i._id ?? i.id) === ammoId)?.name ?? null) : null;
+      // M20: Time 3 gives the extra actions to load a revolver bullet by bullet, or ready a
+      // crossbow, and still act — the reload is then one action
+      const timeShifted = WodCombatManager.#fullPoolOn(combat, actor);
+      if (outcome.fullTurn && !timeShifted) {
+        const msg = outcome.crossbow ? `Readying ${weapon.name} takes the whole turn: no other actions or defense.`
+          : outcome.byHand ? `Loading ${weapon.name} round by round takes the whole turn: no other actions or defense.`
+          : fullTurnMsg;
+        if (alreadyDeclared.length > 0 || WodCombatManager.actorDefenses(actor).length) return { error: msg };
         declaration.fullTurn = true;
+        declaration.fullTurnReason = msg;
+      } else if (outcome.nock) {
+        declaration.nock = true;        // bow: nock and draw — one action, no dice lost
+      } else if (!outcome.fullTurn) {
+        declaration.quickReload = true; // a clip / speed-loader: one action; a shot after it loses 2 dice
       }
+    }
+    if (actionId === "refill-clip") {
+      const weapon = equippedRangedWeapon(snapshot.items ?? [], context.weaponKey ?? null);
+      const outcome = weapon ? refillClip(weapon.system) : { error: "none" };
+      if (outcome.error) {
+        const reason = { untracked: `${weapon?.name}: spare clips aren't tracked (SPARE is blank)`,
+          "none-spent": `${weapon?.name} has no empty clips to refill`, "no-clip": `${weapon?.name} doesn't use clips` }[outcome.error]
+          ?? "Nothing to refill";
+        return { error: reason };
+      }
+      const msg = "Refilling a spent clip with bullets takes the whole turn: no other actions or defense.";
+      if (alreadyDeclared.length > 0 || WodCombatManager.actorDefenses(actor).length) return { error: msg };
+      declaration.weaponKey = weapon.key ?? null;
+      declaration.weaponName = weapon.name ?? null;
+      declaration.fullTurn = true;
+      declaration.fullTurnReason = msg;
+    }
+
+    // R09: one more action must still leave at least 1 die per action (M20 multiple actions)
+    if (actionId !== "pass" && actionId !== "move") {
+      const room = WodCombatManager.checkSplitRoom(combat, actor, {
+        label: declaration.maneuverLabel ?? actionId, native: declaration.pool ?? 0,
+      });
+      if (room) return { error: room };
     }
 
     // Store on actor flags — players CAN write to their own actor (no sockets needed)
@@ -784,6 +943,11 @@ export class WodCombatManager {
   /**
    * Queue a defense intent declaration.
    * Records WHAT defense type and pool — NOT who to defend against (that's at resolution time).
+   *
+   * M20: each dodge / block / parry is one action and defends ONE attack. To defend several
+   * attacks, declare several defenses (multiple actions — the pool is split between them).
+   * Desperate Defense is the exception: the whole turn, full pool against every attack,
+   * −1 die per attack after the first. Cover is a stance (no roll, not used up).
    *
    * @param {Object} combatant — WodCombatant (the defender)
    * @param {string} defenseActionId — "dodge", "block", "parry", "desperate-defense"
@@ -836,13 +1000,25 @@ export class WodCombatManager {
       isDesperateDefense: declaration.isDesperateDefense,
     });
 
-    // A full-turn reload leaves no room for a defense
-    if ((actor.getFlag?.("wodsystem", "combatDeclarations") ?? []).some(d => d.fullTurn)) {
-      return { error: game.i18n?.localize?.("WODSYSTEM.Combat.Action.FullTurnReload") ?? "Reloading without a speed-loader takes the whole turn." };
+    // Aiming / a full-turn reload leave no room for a defense
+    const fullTurnDecl = (actor.getFlag?.("wodsystem", "combatDeclarations") ?? []).find(d => d.fullTurn);
+    if (fullTurnDecl) {
+      return { error: WodCombatManager.#fullTurnMessage(fullTurnDecl,
+        game.i18n?.localize?.("WODSYSTEM.Combat.Action.FullTurnReload") ?? "Reloading without a speed-loader takes the whole turn.") };
     }
 
-    // Store on actor flags — players CAN write to their own actor
-    await actor.setFlag("wodsystem", "defenseIntent", declaration);
+    // Store on actor flags — players CAN write to their own actor. Defenses add up (one per
+    // attack to defend); Desperate Defense is the whole turn, so it replaces any other.
+    const existingDefenses = WodCombatManager.actorDefenses(actor);
+    if (existingDefenses.some(d => d.isDesperateDefense)) {
+      return { error: "Desperate Defense already covers the whole turn." };
+    }
+    if (!declaration.isDesperateDefense && !declaration.appliesEffect) {
+      const room = WodCombatManager.checkSplitRoom(combat, actor, { label: defenseActionId, native: declaration.pool ?? 0 });
+      if (room) return { error: room };
+    }
+    const defenses = declaration.isDesperateDefense ? [declaration] : [...existingDefenses, declaration];
+    await WodCombatManager.#storeDefenses(actor, defenses);
     await WodCombatManager.applySplit(combat, actor);
 
     // Emit hook
@@ -869,6 +1045,52 @@ export class WodCombatManager {
       console.warn("WoD | range measurement unavailable", err);
       return null;
     }
+  }
+
+  /**
+   * The weapon / mode a declaration chose (its key) is gone by resolution — deleted, unequipped,
+   * its mode removed. Returns why (shown as the action's error), or null when it's still there
+   * or no weapon was chosen. Public for tests.
+   */
+  static chosenWeaponGone(snapshot, actionId, key = null) {
+    if (!key) return null;
+    const kind = actionId === "attack-melee" ? "melee"
+      : ["attack-ranged", "reload", "refill-clip"].includes(actionId) ? "ranged" : null;
+    if (!kind) return null;
+    if (weaponOptions(snapshot?.items ?? [], kind).some(o => o.key === key)) return null;
+    return "The weapon chosen for this action isn't equipped any more (or its mode was removed)";
+  }
+
+  /**
+   * An area attack missed: it still goes off. The GM says next to whom it lands (default: the
+   * one it was aimed at), or "nowhere near anyone". Public so tests and other UIs can replace it.
+   * @returns {Promise<Object|null>} the combatant it lands next to, or null
+   */
+  static async askStrayBlast(candidates = [], aimedAt = null, { attackerName = "" } = {}) {
+    const list = candidates.filter(c => c?.actor && !isOutOfFight(c));
+    const DialogV2 = foundry.applications?.api?.DialogV2;
+    if (!DialogV2 || !list.length) return aimedAt ?? null;
+    const esc = (v) => foundry.utils.escapeHTML?.(String(v ?? "")) ?? String(v ?? "");
+    const options = list.map(c => `<option value="${esc(c.id)}" ${c.id === aimedAt?.id ? "selected" : ""}>${esc(c.name ?? c.actor.name)}</option>`).join("");
+    let id = null;
+    try {
+      id = await DialogV2.wait({
+        window: { title: game.i18n.localize("WODSYSTEM.Combat.StrayBlast.Title") },
+        content: `<p>${game.i18n.format("WODSYSTEM.Combat.StrayBlast.Question", { attacker: esc(attackerName) })}</p>
+          <div class="form-group"><select name="center" style="width:100%">${options}
+          <option value="">${esc(game.i18n.localize("WODSYSTEM.Combat.StrayBlast.Nobody"))}</option></select></div>`,
+        buttons: [{
+          action: "ok", icon: "fas fa-check", label: game.i18n.localize("WODSYSTEM.Combat.StrayBlast.Confirm"), default: true,
+          callback: (_event, button) => button.form?.elements?.center?.value ?? "",
+        }],
+        rejectClose: false,
+      });
+    } catch {
+      id = null;
+    }
+    // Closed without choosing: it lands where it was aimed
+    if (id === null || id === undefined) return aimedAt ?? null;
+    return list.find(c => c.id === id) ?? null;
   }
 
   /**
@@ -911,6 +1133,32 @@ export class WodCombatManager {
   static #shotAmmo(snapshot, fireMode, weaponKey = null) {
     const weapon = equippedRangedWeapon(snapshot.items ?? [], weaponKey);
     if (!weapon) return { rounds: 0 };
+    // STORY-13.8: a thrown grenade / Molotov / stick of dynamite is used up: one from the quantity
+    if (hasFeature(weapon.system, "expends")) {
+      const id = weapon._id ?? weapon.id;
+      const item = (snapshot.items ?? []).find(i => (i._id ?? i.id) === id);
+      // A blank quantity (weapons have no QTY box) isn't tracked: thrown as often as wanted
+      const raw = item?.system?.quantity;
+      if (raw === undefined || raw === null || raw === "") return { rounds: 0 };
+      const quantity = Number(raw);
+      if (!(quantity > 0)) return { error: `No ${item?.name ?? weapon.name} left` };
+      return { rounds: 0, expend: 1, weaponId: id, profileId: weapon.profileId ?? null };
+    }
+    // A launcher's loaded grenade / rocket: gone from the inventory, or none left (user decision
+    // 2026-12-12: one from its quantity per round fired)
+    let roundItem = null;
+    if (featureParams(weapon.system, "launcher") && weapon.system?.loaded_ammo) {
+      roundItem = (snapshot.items ?? []).find(i => (i._id ?? i.id) === weapon.system.loaded_ammo) ?? null;
+      if (!roundItem) return { error: `${weapon.name ?? "Launcher"}: the loaded round isn't carried any more — reload` };
+      if (!hasLeft(roundItem)) return { error: `No ${roundItem.name} left — reload ${weapon.name ?? "the launcher"} with another round` };
+    }
+    const roundSpend = roundItem && !["", null, undefined].includes(roundItem.system?.quantity) ? { roundItemId: roundItem._id ?? roundItem.id } : {};
+    // Archery 3+: an un-nocked bow is nocked, drawn and loosed in one action (M20)
+    const quick = quickShot(weapon.system, snapshot.system?.abilities?.archery ?? 0);
+    if (quick?.error) return { error: `${weapon.name ?? "Bow"}: no arrows left` };
+    if (quick?.autoNock) {
+      return { rounds: 0, autoNock: true, spareClips: quick.spare_clips, weaponId: weapon._id ?? weapon.id, profileId: weapon.profileId ?? null, loaded: 0 };
+    }
     const shot = roundsForShot(weapon.system, fireMode ?? "single");
     if (shot.error) {
       const name = weapon.name ?? "Weapon";
@@ -921,37 +1169,93 @@ export class WodCombatManager {
       }[shot.error] ?? `${name} can't fire`;
       return { error: reason };
     }
-    return { rounds: shot.rounds, weaponId: weapon._id ?? weapon.id, profileId: weapon.profileId ?? null, loaded: loadedRounds(weapon.system) };
+    return { rounds: shot.rounds, weaponId: weapon._id ?? weapon.id, profileId: weapon.profileId ?? null, loaded: loadedRounds(weapon.system), ...roundSpend };
   }
 
   static async #spendAmmo(actor, shot) {
     const item = actor.items?.get?.(shot.weaponId);
     if (!item?.update) return;
+    if (shot.expend) {
+      const raw = item.system?.quantity;
+      if (raw === undefined || raw === null || raw === "") return; // not tracked
+      const left = Math.max(0, Number(raw) - shot.expend);
+      await item.update({ "system.quantity": left });
+      CombatTrace.log("resolution", "item-used-up", { actorName: actor.name, item: item.name, left });
+      return;
+    }
+    if (shot.autoNock) {
+      // The arrow came straight from the quiver: the bow stays un-nocked
+      if (shot.spareClips !== undefined) await item.update(clipUpdate(item.system, shot.profileId, { spare_clips: shot.spareClips }));
+      CombatTrace.log("resolution", "arrow-loosed", { actorName: actor.name, weapon: item.name, arrowsLeft: shot.spareClips ?? null });
+      return;
+    }
     const ammo = Math.max(0, shot.loaded - shot.rounds);
     // A weapon profile has its own clip
     await item.update(clipUpdate(item.system, shot.profileId, { ammo }));
+    // A launcher's grenade / rocket item: one from its quantity per round fired
+    if (shot.roundItemId && shot.rounds > 0) {
+      const round = actor.items?.get?.(shot.roundItemId);
+      if (round?.update && !["", null, undefined].includes(round.system?.quantity)) {
+        const left = Math.max(0, Number(round.system.quantity) - shot.rounds);
+        await round.update({ "system.quantity": left });
+        CombatTrace.log("resolution", "round-used-up", { actorName: actor.name, round: round.name, left });
+      }
+    }
     CombatTrace.log("resolution", "ammo-spent", { actorName: actor.name, weapon: item.name, spent: shot.rounds, left: ammo });
   }
 
-  /** Reload action: one clip (or speed-loader) in, as one action. */
-  static async #resolveReload(actor, snapshot, weaponKey = null) {
+  /** Refill a spent clip / speed-loader: Dexterity + Firearms, difficulty 6, the whole turn (M20). */
+  static async #resolveRefill(actor, snapshot, weaponKey = null) {
     const weapon = equippedRangedWeapon(snapshot.items ?? [], weaponKey);
     if (!weapon) return { error: "No ranged weapon equipped" };
-    const outcome = reload(weapon.system);
+    const outcome = refillClip(weapon.system);
+    if (outcome.error) return { error: `Can't refill a clip for ${weapon.name}` };
+    const pool = (snapshot.system?.attributes?.dexterity ?? 0) + (snapshot.system?.abilities?.firearms ?? 0);
+    const roll = await WodDicePool.roll({ actor, pool, difficulty: 6, rollType: "refill-clip", label: `Refill a clip — ${weapon.name}` });
+    const successes = roll?.successes ?? roll?.netSuccesses ?? 0;
+    const refilled = successes > 0;
+    if (refilled) {
+      const item = actor.items?.get?.(weapon._id ?? weapon.id);
+      if (item?.update) await item.update(clipUpdate(item.system, weapon.profileId ?? null, outcome));
+    }
+    CombatTrace.log("resolution", "refill-clip", { actorName: actor.name, weapon: weapon.name, successes, refilled });
+    return { actionId: "refill-clip", resolved: true, weaponName: weapon.name, refilled, successes,
+      spareClips: refilled ? outcome.spare_clips : spareClips(weapon.system) };
+  }
+
+  /**
+   * Reload, possibly with a different round (STORY-13.8): a full clip of another round is
+   * swapped (eject and reload) instead of refused as "already full".
+   */
+  static reloadOutcome(system = {}, ammoId = null) {
+    return reloadWith(system, ammoId);
+  }
+
+  /** Reload action: one clip (or speed-loader) in, as one action — with the chosen round. */
+  static async #resolveReload(actor, snapshot, weaponKey = null, ammoId = null) {
+    const weapon = equippedRangedWeapon(snapshot.items ?? [], weaponKey);
+    if (!weapon) return { error: "No ranged weapon equipped" };
+    if (ammoId && !compatibleAmmo(snapshot.items ?? [], weapon.system).some(a => a.id === ammoId)) {
+      return { error: `${weapon.name} can't load that ammunition` };
+    }
+    const outcome = WodCombatManager.reloadOutcome(weapon.system, ammoId);
     if (outcome.error) {
       const reason = {
         "no-clip": `${weapon.name} doesn't use a clip`,
         full: `${weapon.name} is already full`,
         "no-spares": `No spare clips left for ${weapon.name}`,
+        "no-arrows": `No arrows / bolts left for ${weapon.name}`,
       }[outcome.error] ?? "Can't reload";
       return { error: reason };
     }
     const item = actor.items?.get?.(weapon._id ?? weapon.id);
-    const changes = { ammo: outcome.ammo };
+    const changes = { ammo: outcome.ammo, loaded_ammo: ammoId ?? null };
     if (outcome.spare_clips !== undefined) changes.spare_clips = outcome.spare_clips;
+    if (outcome.spent_clips !== undefined) changes.spent_clips = outcome.spent_clips;
     if (item?.update) await item.update(clipUpdate(item.system, weapon.profileId ?? null, changes));
     CombatTrace.log("resolution", "reload", { actorName: actor.name, weapon: weapon.name, ...outcome });
-    return { actionId: "reload", resolved: true, weaponName: weapon.name, ammo: outcome.ammo, spareClips: outcome.spare_clips ?? null };
+    const ammoName = ammoId ? ((snapshot.items ?? []).find(i => (i._id ?? i.id) === ammoId)?.name ?? null) : null;
+    return { actionId: "reload", resolved: true, weaponName: weapon.name, ammo: outcome.ammo, spareClips: outcome.spare_clips ?? null, ammoName };
   }
 
   /**
@@ -986,8 +1290,7 @@ export class WodCombatManager {
     const options = [{ id: "dodge", label: "Dodge" }];
     if (attackType !== "ranged") {
       options.push({ id: "block", label: "Block" });
-      const hasMeleeWeapon = snapshot.items?.some(i =>
-        i.type === "weapon" && i.system?.equipped && (i.system?.weapon_category?.startsWith("melee-") ?? false));
+      const hasMeleeWeapon = weaponOptions(snapshot.items ?? [], "melee").length > 0; // weapon, profile or mode
       if (hasMeleeWeapon) options.push({ id: "parry", label: "Parry" });
     }
     // M20: a shield blocks hand-to-hand attacks and projectiles alike
@@ -1092,10 +1395,26 @@ export class WodCombatManager {
   static getDefenseIntents(combat) {
     const intents = [];
     combat?.combatants?.forEach?.(c => {
-      const intent = c.actor?.getFlag?.("wodsystem", "defenseIntent");
-      if (intent) intents.push(intent);
+      intents.push(...WodCombatManager.actorDefenses(c.actor));
     });
     return intents;
+  }
+
+  /**
+   * The defenses an actor declared this round, in order (one per attack they mean to defend).
+   * Reads the older single-defense flag too, for declarations made before the change.
+   */
+  static actorDefenses(actor) {
+    const list = actor?.getFlag?.("wodsystem", "defenseIntents");
+    if (Array.isArray(list)) return list.filter(Boolean);
+    const legacy = actor?.getFlag?.("wodsystem", "defenseIntent");
+    return legacy ? [legacy] : [];
+  }
+
+  static async #storeDefenses(actor, defenses) {
+    if (defenses.length) await actor.setFlag("wodsystem", "defenseIntents", defenses);
+    else await actor.unsetFlag("wodsystem", "defenseIntents");
+    if (actor.getFlag?.("wodsystem", "defenseIntent")) await actor.unsetFlag("wodsystem", "defenseIntent");
   }
 
   /**
@@ -1123,10 +1442,14 @@ export class WodCombatManager {
    * @param {Combat} combat
    * @param {string} combatantId
    */
-  static async removeDefenseIntent(combat, combatantId) {
+  static async removeDefenseIntent(combat, combatantId, defenseId = null) {
     const combatant = combat?.combatants?.get?.(combatantId) ?? combat?.combatants?.find?.(c => c.id === combatantId);
     if (combatant?.actor) {
-      await combatant.actor.unsetFlag("wodsystem", "defenseIntent");
+      // One defense by id; without an id, the last one declared
+      const list = WodCombatManager.actorDefenses(combatant.actor);
+      const index = defenseId ? list.findIndex(d => d.id === defenseId) : list.length - 1;
+      if (index >= 0) list.splice(index, 1);
+      await WodCombatManager.#storeDefenses(combatant.actor, list);
       await WodCombatManager.applySplit(combat, combatant.actor);
     }
   }
@@ -1145,11 +1468,74 @@ export class WodCombatManager {
     const slots = decls
       .filter(d => d.actionId !== "pass" && d.actionId !== "move")
       .map(d => ({ kind: "action", id: d.id, label: d.maneuverLabel ?? d.actionId, native: d.nativePool ?? d.pool ?? 0 }));
-    const defense = actor?.getFlag?.("wodsystem", "defenseIntent");
-    if (defense && !defense.isDesperateDefense && !defense.appliesEffect) {
+    for (const defense of WodCombatManager.actorDefenses(actor)) {
+      if (defense.isDesperateDefense || defense.appliesEffect) continue;
       slots.push({ kind: "defense", id: defense.id, label: defense.defenseActionId, native: defense.nativePool ?? defense.pool ?? 0 });
     }
     return slots;
+  }
+
+  static #fullTurnMessage(decl, reloadMsg) {
+    if (decl.fullTurnReason) return decl.fullTurnReason;
+    if (decl.actionId === "reload") return reloadMsg;
+    return `${decl.maneuverLabel ?? "Aiming"} takes the whole turn: no other action or defense.`;
+  }
+
+  /**
+   * M20 Reloading: a clip (or a revolver's speed-loader) goes in as one action, and "that gun
+   * can still be fired within the same turn — the player simply loses two dice". The dice a
+   * ranged attack loses because the same gun was reloaded earlier this turn (0 or 2).
+   */
+  static reloadDicePenalty(declaration, actorDeclarations = []) {
+    if (declaration?.actionId !== "attack-ranged") return 0;
+    const index = actorDeclarations.findIndex(d => d.id === declaration.id);
+    const before = index >= 0 ? actorDeclarations.slice(0, index) : [];
+    const sameGun = (a, b) => a == null || b == null || a === b;
+    return before.some(d => d.actionId === "reload" && d.quickReload && sameGun(d.weaponKey, declaration.weaponKey)) ? 2 : 0;
+  }
+
+  static #fullPoolOn(combat, actor) {
+    let combatant = null;
+    try { combatant = findCombatantForActor(combat, actor); } catch { /* partial combat (tests, mid-teardown) */ }
+    return !!(actor?.getFlag?.("wodsystem", "fullPoolMultipleActions")
+      || combatant?.getFlag?.("wodsystem", "fullPoolMultipleActions")
+      || combatant?.flags?.wodsystem?.fullPoolMultipleActions);
+  }
+
+  /**
+   * Why the character can't take these actions together, or null if they can. M20 (p. 388):
+   * the lowest pool among the actions is divided between them, at least 1 die each — so N
+   * actions that roll need a lowest pool of N or more. Time 3 (full pool) skips the split.
+   * @param {Object} [extra] — an action about to be declared: { label, native }
+   * @returns {string|null}
+   */
+  static checkSplitRoom(combat, actor, extra = null) {
+    const slots = [...WodCombatManager.#splitSlots(actor), ...(extra ? [extra] : [])];
+    if (slots.length <= 1 || WodCombatManager.#fullPoolOn(combat, actor)) return null;
+    const rolling = slots.filter(s => (Number(s.native) || 0) > 0);
+    if (!rolling.length) return null;
+    const lowest = rolling.reduce((a, b) => (Number(b.native) < Number(a.native) ? b : a));
+    if (rolling.length <= Number(lowest.native)) return null;
+    return `${slots.length} actions need at least ${rolling.length} dice (1 per roll) — your lowest pool is ${lowest.native} (${lowest.label}). Declare fewer actions.`;
+  }
+
+  /**
+   * End of declaration: what the character declared must match the number of actions they
+   * chose, and the lowest pool must cover them (1 die each). Null when fine.
+   * @param {number} plannedCount — the number of actions the player chose
+   * @returns {string|null}
+   */
+  static validateDeclaredActions(combat, actor, plannedCount) {
+    const decls = actor?.getFlag?.("wodsystem", "combatDeclarations") ?? [];
+    if (decls.some(d => d.fullTurn)) return null;
+    const defenses = WodCombatManager.actorDefenses(actor);
+    if (defenses.some(d => d.isDesperateDefense)) return null; // the whole turn
+    const declared = WodCombatManager.#splitSlots(actor).length;
+    const planned = Math.max(1, Number(plannedCount) || 1);
+    if (planned > 1 && declared !== planned) {
+      return `You chose ${planned} actions but declared ${declared}. Declare ${planned - declared > 0 ? `${planned - declared} more` : `${declared - planned} fewer`}, or change the number of actions.`;
+    }
+    return WodCombatManager.checkSplitRoom(combat, actor);
   }
 
   /**
@@ -1158,11 +1544,7 @@ export class WodCombatManager {
    */
   static computeSplit(combat, actor) {
     const slots = WodCombatManager.#splitSlots(actor);
-    let combatant = null;
-    try { combatant = findCombatantForActor(combat, actor); } catch { /* partial combat (tests, mid-teardown) */ }
-    const fullPool = !!(actor?.getFlag?.("wodsystem", "fullPoolMultipleActions")
-      || combatant?.getFlag?.("wodsystem", "fullPoolMultipleActions")
-      || combatant?.flags?.wodsystem?.fullPoolMultipleActions);
+    const fullPool = WodCombatManager.#fullPoolOn(combat, actor);
     const custom = actor?.getFlag?.("wodsystem", "splitAllocation") ?? null;
     const split = MultipleActionCalculator.splitPools(slots.map(s => s.native), custom, { fullPool });
     return { ...split, slots, fullPool };
@@ -1189,14 +1571,17 @@ export class WodCombatManager {
     });
     if (changed) await actor.setFlag("wodsystem", "combatDeclarations", updated);
 
-    const defense = actor.getFlag("wodsystem", "defenseIntent");
-    if (defense && byId.has(defense.id)) {
+    const defenses = WodCombatManager.actorDefenses(actor);
+    let defensesChanged = false;
+    const updatedDefenses = defenses.map(defense => {
+      if (!byId.has(defense.id)) return defense;
       const nativePool = defense.nativePool ?? defense.pool ?? 0;
       const allocatedPool = byId.get(defense.id);
-      if (defense.nativePool !== nativePool || defense.allocatedPool !== allocatedPool) {
-        await actor.setFlag("wodsystem", "defenseIntent", { ...defense, nativePool, allocatedPool });
-      }
-    }
+      if (defense.nativePool === nativePool && defense.allocatedPool === allocatedPool) return defense;
+      defensesChanged = true;
+      return { ...defense, nativePool, allocatedPool };
+    });
+    if (defensesChanged) await WodCombatManager.#storeDefenses(actor, updatedDefenses);
     return split;
   }
 
@@ -1246,6 +1631,7 @@ export class WodCombatManager {
       try {
         await actor.setFlag("wodsystem", "combatDeclarations", []);
         await actor.unsetFlag("wodsystem", "defenseIntent");
+        await actor.unsetFlag("wodsystem", "defenseIntents");
         await actor.unsetFlag("wodsystem", "splitAllocation");
         await actor.unsetFlag("wodsystem", "fullPoolMultipleActions"); // Time 3: per turn
         await actor.unsetFlag("wodsystem", "drunkenStance");           // declared each round
@@ -1318,10 +1704,23 @@ export class WodCombatManager {
 
     const resolutions = [];
     const desperateDefenseCount = new Map(); // combatantId → number of attacks defended
-    // R28 Abort: combatants who gave up their declared action to defend, and the defense
-    // they switched to (it covers the rest of this round's attacks against them).
+    // R28 Abort: combatants who gave up their declared action to defend. The aborted defense
+    // covers the attack that triggered it only (one dodge = one attack).
     const abortedCombatants = new Set();
-    const abortDefenses = new Map(); // combatantId → defense intent
+    // M20: each declared dodge / block / parry defends ONE attack. Unused ones per defender,
+    // in declaration order; one is used up when the defender defends an attack with it.
+    const remainingDefenses = new Map(); // combatantId → defense intents not yet used
+    const defensesLeft = (combatantId) => {
+      if (!remainingDefenses.has(combatantId)) {
+        remainingDefenses.set(combatantId, defenseIntents.filter(d => d.combatantId === combatantId));
+      }
+      return remainingDefenses.get(combatantId);
+    };
+    const useDefense = (combatantId, intent) => {
+      const list = defensesLeft(combatantId);
+      const i = list.indexOf(intent);
+      if (i >= 0) list.splice(i, 1);
+    };
 
     for (const [declIndex, declaration] of sorted.entries()) {
       const combatant = combat.combatants?.get(declaration.combatantId);
@@ -1390,22 +1789,37 @@ export class WodCombatManager {
         }
       }
 
+      // STORY-13.7/13.8: an area attack, judged from what's loaded NOW (a launcher reloaded
+      // with a grenade earlier this turn) — falls back to what was declared
+      let isAreaAttack = declaration.isAoE === true;
+      if (declaration.actionId === "attack-ranged") {
+        const w = equippedRangedWeapon(freshSnapshot.items ?? [], declaration.weaponKey ?? null);
+        if (w) isAreaAttack = !!shotArea(w.system, roundEffects(freshSnapshot.items ?? [], w.system));
+      }
+
       if (targetActor) {
         const targetId = declaration.targetCombatantId;
-        const defenseIntent = defenseIntents.find(d => d.combatantId === targetId)
-          ?? abortDefenses.get(targetId);
+        // Desperate Defense covers every attack; otherwise the next unused defense that works
+        // against this kind of attack (block / parry can't stop bullets); Cover is a stance.
+        const attackKind = declaration.attackType ?? "melee";
+        // An explosion isn't dodged or parried like a blow (M20: cover / prone / dodging the
+        // blast are the GM's call for now): the target keeps their defenses for other attacks
+        const left = isAreaAttack ? [] : defensesLeft(targetId);
+        const defenseIntent = left.find(d => d.isDesperateDefense)
+          ?? left.find(d => !d.appliesEffect && defenseWorksAgainst(d.defenseActionId, attackKind))
+          ?? left.find(d => d.appliesEffect)
+          ?? null;
 
         // R28 Abort: the target declared an action but has not acted yet (lower initiative:
         // they declared knowing this attack comes first). They may give that action up to defend.
         // A defense declared as their action needs no abort; once they have acted, no abort.
-        const pendingAction = !defenseIntent && !abortedCombatants.has(targetId)
+        const pendingAction = !defenseIntent && !isAreaAttack && !abortedCombatants.has(targetId)
           ? sorted.slice(declIndex + 1).find(d => d.combatantId === targetId && d.actionId !== "pass")
           : null;
         if (pendingAction) {
           const abort = await WodCombatManager.#offerAbortToDefense(targetActor, targetId, declaration, pendingAction, registry);
           if (abort?.intent) {
             abortedCombatants.add(targetId);
-            abortDefenses.set(targetId, abort.intent);
             preResolvedDefense = abort.preResolvedDefense;
             defenseType = abort.intent.defenseActionId;
           } else if (abort?.failed) {
@@ -1464,6 +1878,7 @@ export class WodCombatManager {
               });
 
               if (dialogResult.defend) {
+                useDefense(targetId, defenseIntent); // this dodge / parry is spent on this attack
                 {
                   // STORY 10-2: Compute defense specialty
                   const defPoolAbilities2 = WodCombatManager.#defensePoolAbilities(defenseIntent.defenseActionId, defenseIntent.maneuverId, registry, targetSnapshot);
@@ -1569,22 +1984,28 @@ export class WodCombatManager {
           targetActor,
           attackType: declaration.attackType,
           attackerName: declaration.attackerName,
-          pool: declaration.allocatedPool ?? declaration.pool,
+          // Reloaded this same gun earlier this turn (clip / speed-loader): −2 dice (M20)
+          pool: Math.max(0, (declaration.allocatedPool ?? declaration.pool)
+            - WodCombatManager.reloadDicePenalty(declaration, actor?.getFlag?.("wodsystem", "combatDeclarations") ?? [])),
           // Range band from token distance: point-blank −2, long range +2 (M20)
           difficulty: (declaration.difficulty ?? 6) + rangeBandDelta(rangeInfo?.band) + drunkenAttackDelta,
           weaponRating: declaration.weaponRating,
           damageType: declaration.damageType,
+          declaredDamageBase: declaration.declaredDamageBase ?? null,
+          declaredDamageType: declaration.declaredDamageType ?? null,
           position: declaration.position,
           numOpponents,
           spatialModifiers, // ADR-022: flanked, rearExposed, highGround
           fireMode: declaration.fireMode,
           weaponKey: declaration.weaponKey ?? null,
+          ammoId: declaration.ammoId ?? null, // STORY-13.8: reload with this round
           massDamage: massDamage.has?.(declaration.id) === true,
           // Approved dice / difficulty changes for each roll of this exchange
           rollAdjust: exchangeTotals(
             adjustmentsFor(declaration.id, declaration.rollAdjustments),
             adjustmentsFor(`defense:${declaration.targetCombatantId}`,
-              defenseIntents.find(d => d.combatantId === declaration.targetCombatantId)?.rollAdjustments),
+              defenseIntents.filter(d => d.combatantId === declaration.targetCombatantId)
+                .flatMap(d => d.rollAdjustments ?? [])),
           ),
           // Strafing: this target's place in the spray; the attack roll is shared
           strafe: strafe ? { index: declaration.strafeIndex ?? 0, count: declaration.strafeCount ?? 1, shared: strafe } : null,
@@ -1686,6 +2107,15 @@ export class WodCombatManager {
             weaponName: declaration.weaponName ?? null,
             // Strafing: this target's share of the successes
             strafe: result?.strafe ?? null,
+            // STORY-13.7: area attack — the blast and everyone it caught
+            area: result?.area ?? false,
+            blastRoll: result?.blastRoll ?? null,
+            blastCenter: result?.blastCenter ?? null,
+            stray: result?.stray ?? false,
+            areaVictims: result?.areaVictims ?? null,
+            itemEffects: result?.itemEffects ?? null, // STORY-13.9: statuses / lingering damage
+            // STORY-13.8: the round a reload put in
+            ammoName: result?.ammoName ?? declaration.ammoName ?? null,
           });
         }
       } catch (err) {
@@ -1699,6 +2129,8 @@ export class WodCombatManager {
 
     // STORY-081: Process ongoing effects (Clinch, Bleeding, Fire damage per round)
     const tickResults = await WodCombatManager.processOngoingEffects(combat);
+    // STORY-13.9: lingering damage (Incendiary, Taser rounds) and timed statuses from items
+    tickResults.push(...await WodCombatManager.processItemTimers(combat));
 
     // Clear queue
     await WodCombatManager.clearRoundQueue(combat);
@@ -1761,19 +2193,30 @@ export class WodCombatManager {
    * Called after every declaration write.
    */
   static #checkAllDeclared(combat) {
-    const queue = WodCombatManager.getActionQueue(combat);
-    const declaredIds = new Set(queue.map(d => d.combatantId));
+    const { allDeclared, active } = WodCombatManager.declarationStatus(combat);
+    if (allDeclared) {
+      console.log(`[WoD Combat] All ${active} combatants declared — ready to resolve`);
+      Hooks.callAll(WOD_HOOKS.ALL_DECLARED, { combat, queue: WodCombatManager.getActionQueue(combat) });
+    }
+  }
+
+  /**
+   * Who has declared this round. A combatant has declared when they queued an action OR
+   * declared a defense — a dodge / parry is one of their actions (one defense per attack),
+   * so a character who only defends has still declared.
+   * @returns {{ declared: number, active: number, allDeclared: boolean }}
+   */
+  static declarationStatus(combat) {
+    const declaredIds = new Set([
+      ...WodCombatManager.getActionQueue(combat).map(d => d.combatantId),
+      ...WodCombatManager.getDefenseIntents(combat).map(d => d.combatantId),
+    ]);
     const activeCombatants = [];
-    combat.combatants?.forEach?.(c => {
+    combat?.combatants?.forEach?.(c => {
       if (!c.defeated) activeCombatants.push(c.id);
     });
-    const allDeclared = activeCombatants.length > 0
-      && activeCombatants.every(id => declaredIds.has(id));
-
-    if (allDeclared) {
-      console.log(`[WoD Combat] All ${activeCombatants.length} combatants declared — ready to resolve`);
-      Hooks.callAll(WOD_HOOKS.ALL_DECLARED, { combat, queue });
-    }
+    const allDeclared = activeCombatants.length > 0 && activeCombatants.every(id => declaredIds.has(id));
+    return { declared: activeCombatants.filter(id => declaredIds.has(id)).length, active: activeCombatants.length, allDeclared };
   }
 
   /**
@@ -1943,7 +2386,7 @@ export class WodCombatManager {
     if (actionId === "attack-ranged" && accumulators.aiming?.bonus > 0) {
       context.pool = (context.pool ?? 0) + accumulators.aiming.bonus;
       context._consumedEffects = context._consumedEffects ?? [];
-      context._consumedEffects.push({ effectId: "aiming", bonus: accumulators.aiming.bonus });
+      context._consumedEffects.push({ effectId: "aiming", bonus: accumulators.aiming.bonus, turns: accumulators.aiming.turns ?? accumulators.aiming.bonus });
       await CombatMemory.set(actor, "accumulators", { ...accumulators, aiming: null });
       // Remove the ActiveEffect
       if (game.wod?.coreEffectsManager) {
@@ -2052,6 +2495,172 @@ export class WodCombatManager {
    * @param {Combat} combat
    * @returns {Array<Object>} Tick results for narration
    */
+  /** Is the active scene dark (night vision scopes)? Replaceable (tests, other lighting UIs). */
+  static isDark(combat = null) {
+    // The scene the fight is on (not whichever scene is active)
+    const scene = combat?.scene ?? game.combat?.scene ?? game.scenes?.active;
+    const level = scene?.environment?.darknessLevel ?? scene?.darkness ?? 0;
+    return Number(level) >= 0.5;
+  }
+
+  /**
+   * STORY-13.9: after an attack, the weapon / mode's statuses (causesStatus) on whoever it hit —
+   * the target, or everyone a blast caught — unless resisted; and the round's lingering damage.
+   * Timed statuses and lingering damage are kept on the victim's flags; processItemTimers runs them.
+   * @returns {Promise<Array<{ name, status?, applied?, resisted?, turns?, lingering? }>>}
+   */
+  static async #applyItemEffects({ combat, result, target, causes = [], lingering = null, sourceName = null }) {
+    const notes = [];
+    if (!causes.length && !lingering) return notes;
+    // A blast victim's successes are the blast levels that reached them (gas: see AreaAttack),
+    // not the thrower's attack roll (review 2026-12-12)
+    const areaActor = (v) => combat?.combatants?.get?.(v.combatantId)?.actor ?? (v.isTarget || String(v.combatantId).startsWith("target:") ? target : null);
+    const victims = result.area
+      ? (result.areaVictims ?? []).map(v => ({ actor: areaActor(v), netSuccesses: v.successes ?? v.levels ?? 0, netDamage: v.netDamage }))
+      // An attack that can't touch the target (immune; an unmaterialized spirit) brings nothing with it
+      : (result.targetImmune || result.noEffect ? [] : [{ actor: target, netSuccesses: result.netSuccesses ?? 0, netDamage: result.netDamage ?? 0 }]);
+    const round = combat?.round ?? game.combat?.round ?? 0;
+    for (const v of victims) {
+      const victim = v.actor;
+      if (!victim) continue;
+      for (const cause of causes) {
+        if (!causeTriggered(cause, v)) continue;
+        const statusName = game.wod?.statusEffectManager?.getEffectTemplate?.(cause.status)?.name ?? cause.status;
+        // Resistance roll (if any): one success shrugs it off
+        if (cause.resistAttribute) {
+          const snap = CombatSnapshot.from(victim);
+          // Willpower isn't an attribute: a Willpower roll is the permanent rating (M20)
+          const pool = cause.resistAttribute === "willpower"
+            ? (Number(snap.system?.miscellaneous?.willpower?.permanent ?? snap.system?.miscellaneous?.willpower?.temporary) || 0)
+            : (Number(snap.system?.attributes?.[cause.resistAttribute]) || 0);
+          const roll = pool > 0 ? await WodDicePool.roll({ actor: victim, pool, difficulty: Number(cause.resistDifficulty) || 6,
+            rollType: "resist-status", label: `Resist ${statusName}` }) : null;
+          if ((roll?.successes ?? 0) > 0) {
+            notes.push({ name: victim.name, status: statusName, resisted: true });
+            continue;
+          }
+        }
+        const turns = causeDuration(cause, v.netSuccesses);
+        const sourceId = `item-${cause.status}-${round}`;
+        const applied = await CombatConditionApplicator.apply(victim, cause.status, { sourceId });
+        // One timer per status: hit again while it's on, the longer time wins (two causes in one
+        // round used to share a source and the shorter timer took the status off early)
+        const timers = victim.getFlag?.("wodsystem", "itemStatusTimers") ?? [];
+        const running = timers.find(t => t.effectId === cause.status);
+        if (applied?.applied && turns > 0) {
+          await victim.setFlag?.("wodsystem", "itemStatusTimers", [...timers, { effectId: cause.status, sourceId, untilRound: round + turns }]);
+        } else if (applied?.alreadyActive && running) {
+          const next = turns > 0
+            ? timers.map(t => (t === running ? { ...t, untilRound: Math.max(t.untilRound, round + turns) } : t))
+            : timers.filter(t => t !== running); // now until it ends the status's own way
+          await victim.setFlag?.("wodsystem", "itemStatusTimers", next);
+        }
+        notes.push({ name: victim.name, status: statusName, applied: !!applied?.applied, already: !!applied?.alreadyActive, turns });
+        CombatTrace.log("effect", "item-status", { target: victim.name, status: cause.status, turns, source: sourceName });
+      }
+      if (lingering && v.netSuccesses > 0) {
+        const list = victim.getFlag?.("wodsystem", "lingeringDamage") ?? [];
+        await victim.setFlag?.("wodsystem", "lingeringDamage", [...list, { ...lingering, turnsLeft: lingering.turns }]);
+        notes.push({ name: victim.name, lingering: { ...lingering } });
+        CombatTrace.log("effect", "lingering-damage-started", { target: victim.name, ...lingering });
+      }
+      // Someone outside the combat tracker: remembered on the combat so their timers still run
+      await WodCombatManager.#rememberOutsider(combat, victim);
+    }
+    return notes;
+  }
+
+  /** Actors with item timers / lingering damage who aren't combatants (flag on the combat). */
+  static async #rememberOutsider(combat, actor) {
+    if (!combat?.getFlag || !actor) return;
+    let inFight = false;
+    combat.combatants?.forEach?.(c => { if (c.actor === actor || (c.actor?.id && c.actor.id === actor.id && !actor.isToken)) inFight = true; });
+    if (inFight) return;
+    const hasState = (actor.getFlag?.("wodsystem", "itemStatusTimers") ?? []).length || (actor.getFlag?.("wodsystem", "lingeringDamage") ?? []).length;
+    if (!hasState) return;
+    const ref = actor.uuid ?? actor.id;
+    const list = combat.getFlag("wodsystem", "itemEffectOutsiders") ?? [];
+    if (!list.includes(ref)) await combat.setFlag("wodsystem", "itemEffectOutsiders", [...list, ref]);
+  }
+
+  /** Everyone whose item timers / lingering damage this combat runs: combatants and outsiders. */
+  static #itemTimerActors(combat) {
+    const out = [];
+    combat?.combatants?.forEach?.(c => { if (c?.actor) out.push({ actor: c.actor, combatant: c }); });
+    for (const ref of combat?.getFlag?.("wodsystem", "itemEffectOutsiders") ?? []) {
+      const actor = (typeof fromUuidSync === "function" ? fromUuidSync(ref) : null) ?? game.actors?.get?.(ref) ?? null;
+      if (actor && !out.some(o => o.actor === actor)) out.push({ actor, combatant: null });
+    }
+    return out;
+  }
+
+  /**
+   * The combat ends (review 2026-12-12): timed item statuses come off and lingering damage stops,
+   * for combatants and anyone outside the tracker they reached. Called from deleteCombat.
+   */
+  static async endItemEffects(combat) {
+    for (const { actor } of WodCombatManager.#itemTimerActors(combat)) {
+      if (!actor?.getFlag) continue;
+      try {
+        for (const t of actor.getFlag("wodsystem", "itemStatusTimers") ?? []) {
+          await CombatConditionApplicator.dropSource(actor, t.effectId, t.sourceId);
+        }
+        if ((actor.getFlag("wodsystem", "itemStatusTimers") ?? []).length) await actor.setFlag("wodsystem", "itemStatusTimers", []);
+        if ((actor.getFlag("wodsystem", "lingeringDamage") ?? []).length) await actor.setFlag("wodsystem", "lingeringDamage", []);
+      } catch (err) {
+        console.error(`WodCombatManager.endItemEffects | ${actor.name}:`, err);
+      }
+    }
+  }
+
+  /**
+   * STORY-13.9: end of the round — lingering damage from items takes its turn (soaked as usual),
+   * and item statuses whose time is up come off.
+   * @returns {Promise<Array>} tick entries (same shape as processOngoingEffects')
+   */
+  static async processItemTimers(combat) {
+    const out = [];
+    if (!combat?.combatants) return out;
+    const round = combat.round ?? 0;
+    for (const { actor, combatant } of WodCombatManager.#itemTimerActors(combat)) {
+      if (!actor?.getFlag) continue;
+      try {
+        const lingering = actor.getFlag("wodsystem", "lingeringDamage") ?? [];
+        // A defeated character isn't burned / bled further (the timers below still run out)
+        if (lingering.length && combatant && isOutOfFight(combatant)) {
+          await actor.setFlag("wodsystem", "lingeringDamage", []);
+        } else if (lingering.length) {
+          const left = [];
+          for (const l of lingering) {
+            let levels = Number(l.levels) || 0;
+            if (Number(l.dice) > 0) {
+              const roll = await WodDicePool.roll({ actor, pool: Number(l.dice), difficulty: 6, rollType: "lingering-damage", label: l.name });
+              levels = roll?.successes ?? 0;
+            }
+            const hurt = levels > 0 ? await soakAndApply(actor, levels, l.type ?? "L") : { netDamage: 0, healthUpdate: null };
+            // Stunned / Incapacitated by it, like any other damage
+            if (hurt.healthUpdate) await CombatConditionApplicator.applyFromResult(actor, combatant, hurt.healthUpdate);
+            out.push({ actorId: actor.id, actorName: actor.name, effectName: l.name, damage: hurt.netDamage, damageType: l.type ?? "L", healthUpdate: hurt.healthUpdate });
+            if ((Number(l.turnsLeft) || 0) > 1) left.push({ ...l, turnsLeft: Number(l.turnsLeft) - 1 });
+          }
+          await actor.setFlag("wodsystem", "lingeringDamage", left);
+        }
+        const timers = actor.getFlag("wodsystem", "itemStatusTimers") ?? [];
+        if (timers.length) {
+          const keep = timers.filter(t => round < t.untilRound);
+          for (const t of timers.filter(t => round >= t.untilRound)) {
+            await CombatConditionApplicator.dropSource(actor, t.effectId, t.sourceId);
+            CombatTrace.log("effect", "item-status-expired", { actorName: actor.name, status: t.effectId });
+          }
+          if (keep.length !== timers.length) await actor.setFlag("wodsystem", "itemStatusTimers", keep);
+        }
+      } catch (err) {
+        console.error(`WodCombatManager.processItemTimers | ${actor.name}:`, err);
+      }
+    }
+    return out;
+  }
+
   static async processOngoingEffects(combat) {
     const tickResults = [];
     if (!combat?.combatants) return tickResults;

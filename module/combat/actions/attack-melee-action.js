@@ -2,6 +2,8 @@ import { detectSpecialtyFromPool } from "../domain/specialty-detector.js";
 import { parseWeaponDamage, defaultDamageType } from "./weapon-stats.js";
 import { selectWeapon, asWeapon } from "../domain/weapon-profiles.js";
 import { gripModifiers } from "../../items/shield.js";
+import { strengthPenalty, statusCauses } from "../../items/item-effects.js";
+import { hasFeature } from "../../items/feature-registry.js";
 
 /**
  * Attack Melee — Dex + Melee + weapon bonus, diff 6.
@@ -34,8 +36,10 @@ export const AttackMeleeAction = {
     // a weapon; without a single Melee dot it's +1 difficulty (untrained).
     const weaponDifficulty = Number(weapon?.system?.difficulty);
     const untrainedMelee = melee <= 0;
+    // STORY-13.9: too heavy for this Strength — +1 difficulty per missing dot
+    const heavy = strengthPenalty(weapon?.system, strength);
     const difficulty = (Number.isFinite(weaponDifficulty) && weaponDifficulty > 0 ? weaponDifficulty : 6)
-      + (untrainedMelee ? 1 : 0) + grip.difficulty;
+      + (untrainedMelee ? 1 : 0) + grip.difficulty + (heavy?.value ?? 0);
 
     return {
       ...context,
@@ -50,6 +54,10 @@ export const AttackMeleeAction = {
       weaponName: weapon?.name ?? "Melee Weapon",
       weaponKey: weapon?.key ?? null,
       gripNote: grip.note,
+      // STORY-13.9: what the weapon / mode does beyond its numbers
+      itemModifiers: heavy ? [heavy] : [],
+      itemCauses: statusCauses(weapon?.system),
+      noSuccessDamage: hasFeature(weapon?.system ?? {}, "flatDamage"),
       specialty,
       specialtySource,
     };

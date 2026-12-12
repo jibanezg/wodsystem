@@ -1175,6 +1175,8 @@
                     "clip": "-",
                     "ammo": null,
                     "spare_clips": "",
+                    "spent_clips": 0,
+                    "crossbow": false,
                     "revolver": false,
                     "profiles": [],
                     "concealment": "P",

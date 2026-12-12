@@ -1,6 +1,7 @@
 import { CombatSnapshot } from "../combat-snapshot.js";
 import { ActionValidator } from "../domain/action-validator.js";
 import { MultipleActionCalculator } from "../domain/multiple-action-calculator.js";
+import { reloadedWeaponKeys } from "../domain/ranged-weapon.js";
 
 /**
  * ActionPalette — Computes the data model for the combat tracker action palette.
@@ -22,7 +23,9 @@ export class ActionPalette {
     if (!actor) return ActionPalette.#emptyPalette();
 
     const snapshot = CombatSnapshot.from(actor);
-    const validActions = ActionValidator.getValidActions(snapshot, registry);
+    // An empty gun / un-nocked bow can still shoot after a reload of it declared earlier this turn
+    const reloadedKeys = reloadedWeaponKeys(actor.getFlag?.("wodsystem", "combatDeclarations") ?? []);
+    const validActions = ActionValidator.getValidActions(snapshot, registry, { reloadedKeys });
     const isStunned = validActions.length === 0;
 
     // STORY-078: Discover groups dynamically from registry

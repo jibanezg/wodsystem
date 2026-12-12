@@ -51,6 +51,9 @@ import { WodActiveEffectProvider } from "./module/effects/wod-active-effect-prov
 
 // Import Item Classes
 import { WodItem, WodWeapon, WodArmor, WodGear } from "./module/items/wod-item.js";
+import { EquipmentLibrary } from "./module/items/equipment-library-service.js"; // STORY-13.1
+import { WodEquipmentLibraryApp } from "./module/apps/wod-equipment-library-app.js"; // STORY-13.3
+import { EquipmentProposals } from "./module/items/equipment-proposals-service.js"; // STORY-13.4
 
 // Import Specialty Migration (STORY-10.1)
 import { runPlayerMigration, runGmValidationPass } from "./module/migration/specialty-migration.js";
@@ -137,6 +140,12 @@ Hooks.once("init", async function() {
     registerActions(game.wod.actions);
     game.wod.maneuvers = new ManeuverRegistry();
     registerManeuvers(game.wod.maneuvers);
+    game.wod.equipmentLibrary = EquipmentLibrary; // STORY-13.1: shared world-compendium library
+    EquipmentLibrary.registerSettings(); // remembers M20 entries the GM deleted (code review 2026-12-11)
+    game.wod.equipmentLibraryApp = WodEquipmentLibraryApp;
+    WodEquipmentLibraryApp.registerAccessPoints(); // Token controls + Items sidebar (STORY-13.3)
+    game.wod.equipmentProposals = EquipmentProposals;
+    EquipmentProposals.registerHooks(); // STORY-13.4: proposal notifications
     registerSpatialEvaluators(); // ADR-022: flanked, rearExposed, highGround
     game.wod.effects.register(new WoundPenaltyProvider());
     game.wod.effects.register(new MovementPenaltyProvider()); // M20: moved past half run → −1 die/yard
@@ -377,7 +386,7 @@ Hooks.once("init", async function() {
         "systems/wodsystem/templates/actor/partials/mortal-numina.html",
         "systems/wodsystem/templates/actor/partials/experience.html",
         "systems/wodsystem/templates/actor/partials/equipment.html",
-        "systems/wodsystem/templates/actor/partials/earthbound-equipment.html",
+        "systems/wodsystem/templates/items/modes-editor.hbs", // STORY-13.10
         "systems/wodsystem/templates/actor/partials/active-effects.html",
         "systems/wodsystem/templates/apps/roll-dialog.html",
         "systems/wodsystem/templates/apps/effect-manager.html",
@@ -485,6 +494,26 @@ Hooks.on("ready", async () => {
     // have declared. If yes → auto-open review. If no → just track the round change.
     // GM can also trigger manually via "Resolve Round" button at any time.
     let _lastKnownRound = game.combat?.round ?? 0;
+    // Round Review → resolve → chat report. Same options as the tracker's "Resolve Round"
+    // button (GM roll-adjustment decisions, mass damage, pauses).
+    const runRoundReview = async (combat) => {
+      const { WodRoundReviewDialog } = await import("./module/combat/ui/wod-round-review-dialog.js");
+      const reviewResult = await WodRoundReviewDialog.open(combat);
+      if (!reviewResult.resolved) return;
+      const roundResult = await WodCombatManager.resolveRound(combat, {
+        adjustments: reviewResult.adjustments,
+        pauseOn: reviewResult.pauseOn,
+        vetos: reviewResult.vetos,
+        rollAdjustments: reviewResult.rollAdjustments,
+        massDamage: reviewResult.massDamage,
+        onPause: (info) => WodRoundReviewDialog.pauseBeforeRoll(info),
+      });
+      if (!roundResult.skipped) {
+        console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
+        const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
+        await CombatNarrator.reportRound(roundResult, combat);
+      }
+    };
     Hooks.on("updateCombat", async (combat, updateData) => {
       if (!game.user?.isGM) return;
       const newRound = updateData.round;
@@ -496,37 +525,16 @@ Hooks.on("ready", async () => {
         console.log(`[WoD Combat] Round change detected: ${newRound}. Queue: ${queue.length} actions, ${defenses.length} defenses.`,
           queue.map(d => `${d.attackerName}→${d.actionId}`));
 
-        if (queue.length > 0) {
-          // Count how many unique combatants have declared
-          const declaredIds = new Set(queue.map(d => d.combatantId));
-          // Count active (non-defeated) combatants
-          const activeCombatants = [];
-          combat.combatants?.forEach?.(c => {
-            if (!c.defeated) activeCombatants.push(c.id);
-          });
-          const allDeclared = activeCombatants.length > 0
-            && activeCombatants.every(id => declaredIds.has(id));
-
-          console.log(`[WoD Combat] Declared: ${declaredIds.size}/${activeCombatants.length}. allDeclared=${allDeclared}`);
+        if (queue.length > 0 || defenses.length > 0) {
+          // Declared = queued an action OR declared a defense (a dodge is an action too)
+          const { declared, active, allDeclared } = WodCombatManager.declarationStatus(combat);
+          console.log(`[WoD Combat] Declared: ${declared}/${active}. allDeclared=${allDeclared}`);
 
           if (allDeclared && !WodCombatManager._isResolving) {
-            console.log(`[WoD Combat] All ${activeCombatants.length} combatants declared, opening review`);
-            const { WodRoundReviewDialog } = await import("./module/combat/ui/wod-round-review-dialog.js");
-            const reviewResult = await WodRoundReviewDialog.open(combat);
-            if (reviewResult.resolved) {
-              const roundResult = await WodCombatManager.resolveRound(combat, {
-                adjustments: reviewResult.adjustments,
-                pauseOn: reviewResult.pauseOn,
-                vetos: reviewResult.vetos,
-              });
-              if (!roundResult.skipped) {
-                console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
-                const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
-                await CombatNarrator.reportRound(roundResult, combat);
-              }
-            }
+            console.log(`[WoD Combat] All ${active} combatants declared, opening review`);
+            await runRoundReview(combat);
           } else {
-            console.log(`[WoD Combat] Round wrapped but only ${declaredIds.size}/${activeCombatants.length} declared. Waiting for "Resolve Round".`);
+            console.log(`[WoD Combat] Round wrapped but only ${declared}/${active} declared. Waiting for "Resolve Round".`);
           }
         }
       } else if (newRound !== undefined) {
@@ -544,20 +552,7 @@ Hooks.on("ready", async () => {
       if (!game.user?.isGM) return;
       if (WodCombatManager._isResolving) return;
       console.log(`[WoD Combat] ALL_DECLARED hook fired — opening review dialog`);
-      const { WodRoundReviewDialog } = await import("./module/combat/ui/wod-round-review-dialog.js");
-      const reviewResult = await WodRoundReviewDialog.open(combat);
-      if (reviewResult.resolved) {
-        const roundResult = await WodCombatManager.resolveRound(combat, {
-          adjustments: reviewResult.adjustments,
-          pauseOn: reviewResult.pauseOn,
-          vetos: reviewResult.vetos,
-        });
-        if (!roundResult.skipped) {
-          console.log(`[WoD Combat] Resolved: ${roundResult.resolutions.length} actions`);
-          const { CombatNarrator } = await import("./module/combat/narrator/combat-narrator.js");
-          await CombatNarrator.reportRound(roundResult, combat);
-        }
-      }
+      await runRoundReview(combat);
     });
 
     // Initialize queue on combat start, clear on combat end
@@ -586,6 +581,8 @@ Hooks.on("ready", async () => {
         try { CombatTrace.exportFull(); CombatTrace.clear(); } catch { /* trace export optional */ }
         // STORY-084: Clear per-combatant combat memory
         try { await CombatMemory.clearAll(combat); } catch { /* actors may be gone */ }
+        // Code review 2026-12-12: timed item statuses come off and lingering damage stops
+        try { await WodCombatManager.endItemEffects(combat); } catch { /* actors may be gone */ }
 
         // Prompt GM to clear all combat status effects from combatants
         const actors = [];

@@ -71,13 +71,13 @@ describe('Action Handlers', () => {
   // --- Registry ---
 
   describe('registerActions()', () => {
-    it('registers 6 actions (pass removed — End Turn auto-queues; move replaced by token dragging; reload added)', () => {
+    it('registers 7 actions (pass removed — End Turn auto-queues; move replaced by token dragging; reload + refill clip added)', () => {
       const registry = new WodCombatActionRegistry();
       registerActions(registry);
-      expect(registry.size).toBe(6);
+      expect(registry.size).toBe(7);
 
       const all = registry.getAll();
-      expect(all).toHaveLength(6);
+      expect(all).toHaveLength(7);
       for (const entry of all) {
         expect(entry.id).toBeDefined();
         expect(typeof registry.get(entry.id).execute).toBe("function");

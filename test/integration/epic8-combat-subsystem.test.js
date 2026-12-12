@@ -169,8 +169,8 @@ describe('INT — Surrounded Detection (spatial → modifier)', () => {
 
 describe('INT — Status Effect Roles Taxonomy', () => {
 
-  it('31 total effects with 4 roles', () => {
-    expect(statusEffectsData.effects.length).toBe(31);
+  it('32 total effects with 4 roles', () => {
+    expect(statusEffectsData.effects.length).toBe(32);
     const roles = {};
     statusEffectsData.effects.forEach(e => { roles[e.role] = (roles[e.role] || 0) + 1; });
     expect(roles.modifier).toBeGreaterThanOrEqual(15);

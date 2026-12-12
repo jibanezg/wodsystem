@@ -29,13 +29,11 @@
   {{!-- How many actions this turn (R09 split), right on the palette --}}
   {{#if wodPalette.isMyTurn}}
   <div class="wod-actions-bar">
-    <label title="Doing several things this turn? Your lowest dice pool among them is divided between them.">Actions
-      <select class="wod-split-select">
-        <option value="1" {{#if (eq wodPalette.declaredActionCount 1)}}selected{{/if}}>1</option>
-        <option value="2" {{#if (eq wodPalette.declaredActionCount 2)}}selected{{/if}}>2</option>
-        <option value="3" {{#if (eq wodPalette.declaredActionCount 3)}}selected{{/if}}>3</option>
-      </select>
-    </label>
+    <span class="wod-actions-count" title="Doing several things this turn (attacks, dodges, parries…)? Your lowest dice pool among them is divided between them. Each dodge or parry defends one attack.">Actions
+      <button type="button" class="wod-actions-step wod-step-btn" data-step="-1" data-max="{{wodPalette.maxActionCount}}" {{#unless wodPalette.canRemoveAction}}disabled{{/unless}}>−</button>
+      <strong>{{wodPalette.declaredActionCount}}</strong>
+      <button type="button" class="wod-actions-step wod-step-btn" data-step="1" data-max="{{wodPalette.maxActionCount}}" {{#unless wodPalette.canAddAction}}disabled{{/unless}}>+</button>
+    </span>
     {{#if wodPalette.showFullPoolToggle}}
     <label title="Time 3 (or a Wonder/Charm granting extra actions): each action keeps its own full pool instead of splitting. The GM sees it in Round Review.">
       <input type="checkbox" class="wod-full-pool-toggle" {{#if wodPalette.fullPoolOn}}checked{{/if}}> Full pool (Time)
@@ -76,12 +74,23 @@
     {{/if}}
   </div>
   {{#if wodPalette.showAllocation}}
-  <div class="wod-alloc" title="Your lowest pool among these actions, divided between them. Change the numbers to divide it your way; they must add up to the total.">
+  <div class="wod-alloc" title="Your lowest pool among these actions, divided between them, at least 1 die each. + / − move a die from one action to another.">
     {{wodPalette.splitData.basePool}} dice:
     {{#each wodPalette.allocation}}
-    <label>{{this.label}} <input type="number" class="wod-alloc-spinner" min="0" value="{{this.dice}}" data-index="{{this.index}}" style="width:3em"></label>
+    <span class="wod-alloc-item">{{this.label}}
+      {{#if this.rolls}}
+      <button type="button" class="wod-alloc-step wod-step-btn" data-index="{{this.index}}" data-step="-1" {{#unless this.canLower}}disabled{{/unless}}>−</button>
+      <strong class="wod-alloc-value" data-dice="{{this.dice}}" data-rolls="true">{{this.dice}}</strong>
+      <button type="button" class="wod-alloc-step wod-step-btn" data-index="{{this.index}}" data-step="1">+</button>
+      {{else}}
+      <small class="wod-alloc-value" data-dice="0" data-rolls="false">(no roll)</small>
+      {{/if}}
+    </span>
     {{/each}}
   </div>
+  {{/if}}
+  {{#if wodPalette.declarationProblem}}
+  <div class="wod-alloc-problem">⚠ {{wodPalette.declarationProblem}}</div>
   {{/if}}
   {{/if}}
 
@@ -102,18 +111,20 @@
   </div>
   {{/if}}
 
-  {{!-- Already declared defense --}}
-  {{#if wodPalette.myDefenseIntent}}
+  {{!-- Already declared defenses (each dodge / parry defends one attack) --}}
+  {{#if wodPalette.myDefenseIntents.length}}
   <div class="wod-declared-section">
     <span class="wod-group-title">Defense Intent</span>
+    {{#each wodPalette.myDefenseIntents}}
     <div class="wod-declared-item wod-declared-defense">
-      <span class="wod-declared-label">{{wodPalette.myDefenseIntent.defenseActionId}}</span>
-      <span class="wod-declared-pool">{{wodPalette.myDefenseIntent.pool}}d</span>
-      {{#each wodPalette.myDefenseIntent.adjustments}}<div class="wod-declared-adj" style="flex-basis:100%"><small>± {{text}} · {{status}}</small></div>{{/each}}
-      {{#if wodPalette.isMyTurn}}
-      <button class="wod-undo-btn wod-undo-defense" title="Change defense">&#10005;</button>
+      <span class="wod-declared-label">{{defenseActionId}} <small>({{note}})</small></span>
+      <span class="wod-declared-pool">{{pool}}d</span>
+      {{#each adjustments}}<div class="wod-declared-adj" style="flex-basis:100%"><small>± {{text}} · {{status}}</small></div>{{/each}}
+      {{#if ../wodPalette.isMyTurn}}
+      <button class="wod-undo-btn wod-undo-defense" data-defense-id="{{id}}" title="Remove this defense">&#10005;</button>
       {{/if}}
     </div>
+    {{/each}}
   </div>
   {{/if}}
 
@@ -132,6 +143,7 @@
     {{#each actions}}
     <button class="wod-btn {{#unless isValid}}wod-btn-off{{/unless}}"
             data-wod-action="{{actionId}}"
+            {{#if hint}}title="{{hint}}"{{/if}}
             {{#unless isValid}}disabled{{/unless}}>
       <span class="wod-btn-label">{{localize label}}</span>
       {{#if displayPool}}<span class="wod-btn-dice">{{displayPool}}d / {{displayDiff}}</span>{{/if}}
@@ -143,10 +155,10 @@
   <div class="wod-locked-msg">All actions declared. Click End Turn to proceed.</div>
   {{/unless}}
 
-  {{!-- DEFENSE INTENT (only on your turn, only if not already declared) --}}
-  {{#unless wodPalette.myDefenseIntent}}
+  {{!-- DEFENSE INTENT (your turn; one per attack you mean to defend — each takes an action) --}}
+  {{#if wodPalette.canDeclareDefense}}
   <div class="wod-group wod-group-react">
-    <span class="wod-group-title">Defense Intent <small>(for this round)</small></span>
+    <span class="wod-group-title" title="Each dodge, block or parry defends ONE attack and takes one of your actions (the pool is split). Desperate Defense: the whole turn, full pool against every attack, −1 die for each attack after the first.">Defense Intent <small>(one per attack)</small></span>
     {{#each wodPalette.defenseActions}}
     <button class="wod-btn wod-btn-react {{#unless isValid}}wod-btn-off{{/unless}}"
             data-wod-action="{{actionId}}"
@@ -156,7 +168,7 @@
     </button>
     {{/each}}
   </div>
-  {{/unless}}
+  {{/if}}
 
   {{!-- Footer with options + End Turn --}}
   <div class="wod-pal-foot">

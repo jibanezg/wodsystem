@@ -1,3 +1,4 @@
+import { armorTotalAgainst } from "../../items/ammunition.js";
 import { WodSettings } from "../../settings/wod-settings.js";
 import { armorSoak, armorSoaksLethal, armorSoaksAggravated, armorDexPenalty } from "../actions/weapon-stats.js";
 
@@ -24,7 +25,8 @@ export class SoakCalculator {
     // ADR-026 armorInteraction.bypasses (e.g. Shiv — "bypasses all armor"): the blow finds
     // the gap, so no armor of any kind adds soak dice or enables lethal/aggravated soak.
     const bypassesArmor = !!context._armorInteraction?.bypasses;
-    const armorData = SoakCalculator.#getArmorData(snapshot);
+    // STORY-13.8: the round's armor piercing (Teflon −1; Flechettes −2, old armor double)
+    const armorData = SoakCalculator.#getArmorData(snapshot, context._ammoArmor ?? null);
     const armorBonus = bypassesArmor ? 0 : armorData.armorBonus;
     // Worn armor ticked "soaks lethal" / "soaks aggravated" (Equipment tab)
     const lethalWorn = bypassesArmor ? 0 : armorData.lethalArmor;
@@ -180,9 +182,9 @@ export class SoakCalculator {
     return { pool, static: null, hardened: null, difficulty, canSoak, source, dexPenalty };
   }
 
-  static #getArmorData(snapshot) {
+  static #getArmorData(snapshot, ammoArmor = null) {
     const equipped = snapshot.items?.filter(i => i.type === "armor" && i.system?.equipped) ?? [];
-    const sum = (list) => list.reduce((total, i) => total + armorSoak(i.system), 0);
+    const sum = (list) => armorTotalAgainst(list.map(i => i.system), armorSoak, ammoArmor);
     return {
       armorBonus: sum(equipped),
       lethalArmor: sum(equipped.filter(i => armorSoaksLethal(i.system))),

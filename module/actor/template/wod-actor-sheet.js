@@ -1,14 +1,17 @@
 import { WodEquipmentCatalogDialog } from "../../apps/wod-equipment-catalog-dialog.js";
-import { catalogEntryToItemData, armorEntryToItemData, weaponSheetFields } from "../../items/equipment-catalog.js";
+import { weaponSheetFields } from "../../items/equipment-catalog.js";
 import { isShield, shieldStats } from "../../items/shield.js";
 import { WodRollDialog } from "../../apps/wod-roll-dialog.js";
-import { clipCapacity, loadedRounds } from "../../combat/domain/ranged-weapon.js";
+import { capacityOf, loadedRounds } from "../../combat/domain/ranged-weapon.js";
 import { weaponProfiles, effectiveSystem } from "../../combat/domain/weapon-profiles.js";
 import { WodEffectEditor } from "../../apps/wod-effect-manager.js";
 import { i18n } from "../../helpers/i18n.js";
 import { getTraitSpecialties, getTraitValue, getSecondaryEntrySpecialties } from "../../migration/specialty-migration.js";
 import { isSpecialtyRequired, computeSpecialtyFlags } from "../data/specialty-rules.js";
 import { openSpecialtyPopover } from "./specialty-popover.js";
+import { libraryTypeFromSheetFilter } from "../../items/equipment-library.js"; // STORY-13.3
+import { applyEdit, toItemUpdate, editorPart, MODE_STATE } from "../../items/modes-editor.js"; // STORY-13.10
+import { bindModesEditor, editorContext } from "../../items/modes-editor-ui.js";
 
 /**
  * Base Actor Sheet for World of Darkness System
@@ -173,6 +176,8 @@ export class WodActorSheet extends ActorSheet {
         // Prepare equipment Items for template
         // Get all Items owned by this actor, filtered by type
         const allItems = this.actor.items || [];
+        // STORY-13.10: the Modes & features editor under an item row (expand arrow)
+        const modesFor = (item) => this._modesEditorContext(item);
         context.equipment = {
             weapons: allItems.filter(item => item.type === 'weapon').map(item => ({
                 id: item.id,
@@ -181,7 +186,7 @@ export class WodActorSheet extends ActorSheet {
                 system: item.system,
                 equipped: item.system.equipped || false,
                 // Ammunition: only weapons whose CLP is a number ("17+1") use clips
-                usesClip: clipCapacity(item.system.clip) != null,
+                usesClip: capacityOf(item.system) != null,
                 ammoLoaded: loadedRounds(item.system),
                 // Boxes shown for the weapon's TYPE (CAT): melee / thrown / bow / gun
                 fields: weaponSheetFields(item.system.weapon_category),
@@ -191,12 +196,13 @@ export class WodActorSheet extends ActorSheet {
                     const eff = effectiveSystem(item.system, p.id);
                     return {
                         ...p,
-                        usesClip: clipCapacity(eff.clip) != null,
+                        usesClip: capacityOf(eff) != null,
                         ammoLoaded: loadedRounds(eff),
                         fields: weaponSheetFields(eff.weapon_category),
                         base: item.system
                     };
-                })
+                }),
+                ...modesFor(item)
             })),
             armor: allItems.filter(item => item.type === 'armor').map(item => ({
                 id: item.id,
@@ -208,14 +214,16 @@ export class WodActorSheet extends ActorSheet {
                 soaksLethal: item.system.soaks_lethal !== false,
                 // TYPE: armor or shield (shields show their own boxes)
                 isShield: isShield(item.system),
-                shield: shieldStats(item.system)
+                shield: shieldStats(item.system),
+                ...modesFor(item)
             })),
             gear: allItems.filter(item => item.type === 'gear').map(item => ({
                 id: item.id,
                 name: item.name,
                 type: item.type,
                 system: item.system,
-                equipped: item.system.equipped || false
+                equipped: item.system.equipped || false,
+                ...modesFor(item)
             }))
         };
         
@@ -583,12 +591,22 @@ export class WodActorSheet extends ActorSheet {
         html.find('.add-armor').click(this._onAddArmor.bind(this));
         html.find('.add-armor-empty').click(this._onAddArmor.bind(this));
         html.find('.add-gear').click(this._onAddGear.bind(this));
+        // STORY-13.3: the shared Equipment Library, on this tab's type, with "Add to <character>"
+        html.find('.open-equipment-library').click((event) => {
+            event.preventDefault();
+            const filter = event.currentTarget.closest('.tab')?.querySelector('.equipment-list')?.dataset?.filter;
+            game.wod?.equipmentLibraryApp?.open({ actor: this.actor, type: libraryTypeFromSheetFilter(filter) });
+        });
         html.find('.add-gear-empty').click(this._onAddGear.bind(this));
         html.find('.delete-weapon').click(this._onDeleteWeapon.bind(this));
         // Weapon profiles (special weapons with several firing modes)
         html.find('.add-weapon-profile').click(this._onAddWeaponProfile.bind(this));
         html.find('.delete-weapon-profile').click(this._onDeleteWeaponProfile.bind(this));
         html.on('change', '[data-profile-id][data-profile-field]', this._onWeaponProfileFieldChange.bind(this));
+        // STORY-13.10: Modes & features editor (expand arrow on each item row)
+        html.find('.toggle-item-modes').click(this._onToggleItemModes.bind(this));
+        // Only someone who may edit this sheet gets the editor's controls (an observer just looks)
+        if (this.isEditable) bindModesEditor(html[0]?.closest?.('form') ?? html[0], (itemId, edit) => this._onModesEdit(itemId, edit));
         html.find('.delete-armor').click(this._onDeleteArmor.bind(this));
         html.find('.delete-gear').click(this._onDeleteGear.bind(this));
         
@@ -2305,12 +2323,12 @@ export class WodActorSheet extends ActorSheet {
     async _onAddWeapon(event) {
         event.preventDefault();
 
-        // Pick from the M20 weapon lists (datasource/M20/weapons.json), or "Custom" for a blank one.
-        // Without the catalog file this goes straight to a blank weapon.
-        const pick = await WodEquipmentCatalogDialog.pick("weapon");
+        // STORY-13.5: pick from the Equipment Library (or the M20 list when the library is empty),
+        // or "Custom" for a blank one. With neither, this goes straight to a blank weapon.
+        const pick = await WodEquipmentCatalogDialog.pickItemData("weapon");
         if (!pick) return; // cancelled
         if (pick !== "custom") {
-            const created = await Item.create(catalogEntryToItemData(pick), { parent: this.actor });
+            const created = await Item.create(pick, { parent: this.actor });
             if (created) this.render(false);
             return;
         }
@@ -2419,12 +2437,12 @@ export class WodActorSheet extends ActorSheet {
     async _onAddArmor(event) {
         event.preventDefault();
 
-        // Pick from the M20 armor / shield lists (datasource/M20/armor.json), or "Custom" for a
-        // blank piece. Without the catalog file this goes straight to a blank piece.
-        const pick = await WodEquipmentCatalogDialog.pick("armor");
+        // STORY-13.5: pick from the Equipment Library (or the M20 list when the library is empty),
+        // or "Custom" for a blank piece. With neither, this goes straight to a blank piece.
+        const pick = await WodEquipmentCatalogDialog.pickItemData("armor");
         if (!pick) return; // cancelled
         if (pick !== "custom") {
-            const created = await Item.create(armorEntryToItemData(pick), { parent: this.actor });
+            const created = await Item.create(pick, { parent: this.actor });
             if (created) this.render(false);
             return;
         }
@@ -2516,6 +2534,15 @@ export class WodActorSheet extends ActorSheet {
      */
     async _onAddGear(event) {
         event.preventDefault();
+
+        // STORY-13.5: pick from the Equipment Library (or the M20 gear list), or "Custom" for a blank item.
+        const pick = await WodEquipmentCatalogDialog.pickItemData("gear");
+        if (!pick) return; // cancelled
+        if (pick !== "custom") {
+            const created = await Item.create(pick, { parent: this.actor });
+            if (created) this.render(false);
+            return;
+        }
         
         const newGearData = {
             name: "New Gear",
@@ -2673,9 +2700,112 @@ export class WodActorSheet extends ActorSheet {
     /**
      * Handle equipment field change
      */
+    // ── STORY-13.10: Modes & features editor ──────────────────────────────────
+
+    /**
+     * Template data for an item row's editor: whether it's open, how many modes / features the
+     * item has (shown on the arrow), and — when open — the editor itself. A player's edits are a
+     * working copy (sent to the GM as a change proposal); the GM's apply at once.
+     */
+    _modesEditorContext(item) {
+        const asList = (v) => (Array.isArray(v) ? v : v && typeof v === "object" ? Object.values(v) : []);
+        const modeCount = asList(item.system?.profiles).length + asList(item.system?.modes).length;
+        const out = { modesOpen: false, modesCount: modeCount || "", modesEditor: null };
+        if (!this._modesOpen?.has(item.id)) return out;
+        const isGM = !!game.user?.isGM;
+        // A player sees their unsent working copy, else the change still waiting for the GM
+        const waiting = isGM ? null : this._waitingChange(item);
+        const draft = isGM ? null : this._modesDrafts?.[item.id] ?? null;
+        const system = { ...item.system, ...(draft?.system ?? waiting?.data?.system ?? {}) };
+        const editor = editorContext(item.id, system, {
+            itemType: item.type,
+            showModeStats: "modes",
+            // A weapon profile's stats are on its own row — editable there by the GM only, so a
+            // player edits them here (sent to the GM)
+            knownProfileIds: isGM ? asList(item.system?.profiles).map(p => p?.id).filter(Boolean) : []
+        });
+        if (!isGM) editor.proposal = { dirty: !!draft, waiting: !!waiting };
+        return { ...out, modesOpen: true, modesEditor: editor };
+    }
+
+    /** The player's change proposal still waiting for the GM on this item, or null. */
+    _waitingChange(item) {
+        const pending = game.wod?.equipmentProposals?.mine?.(this.actor)?.pending ?? [];
+        return pending.find(p => p.kind === "change" && p.itemId === item.id) ?? null;
+    }
+
+    _onToggleItemModes(event) {
+        event.preventDefault();
+        const itemId = event.currentTarget.dataset.itemId;
+        this._modesOpen ??= new Set();
+        if (this._modesOpen.has(itemId)) this._modesOpen.delete(itemId);
+        else this._modesOpen.add(itemId);
+        this.render(false);
+    }
+
+    /** An edit in the Modes & features editor — one at a time, so a quick second click isn't lost. */
+    _onModesEdit(itemId, edit) {
+        this._modesQueue = (this._modesQueue ?? Promise.resolve())
+            .then(() => this._applyModesEdit(itemId, edit))
+            .catch(err => console.error("WoD | Modes editor:", err));
+        return this._modesQueue;
+    }
+
+    /** GM → the item; player → their working copy (a mode's clip — their own state — goes straight to the item). */
+    async _applyModesEdit(itemId, edit) {
+        const item = this.actor.items.get(itemId);
+        if (!item) return;
+        this._modesDrafts ??= {};
+        if (edit.op === "discardDraft") {
+            delete this._modesDrafts[itemId];
+            return this.render(false);
+        }
+        if (edit.op === "sendProposal") return this._sendModesProposal(item);
+
+        const isGM = !!game.user?.isGM;
+        const opts = {
+            itemType: item.type,
+            newId: () => foundry.utils.randomID(),
+            modeName: (n) => game.i18n.format('WODSYSTEM.CharacterSheet.Equipment.Profile.DefaultName', { n })
+        };
+        const clipState = edit.op === "modeField" && MODE_STATE.includes(edit.field);
+        if (isGM || clipState) {
+            const patch = applyEdit(item.system, edit, opts);
+            if (Object.keys(patch).length) await item.update(toItemUpdate(patch));
+            return;
+        }
+        // Player: a working copy — started from the change still waiting (so a second edit adds
+        // to it), else from the item; `base` is the item as it was, so approval applies only this
+        let draft = this._modesDrafts[itemId];
+        if (!draft) {
+            const waiting = this._waitingChange(item);
+            const base = waiting?.base ?? editorPart(item.system);
+            draft = { system: structuredClone(waiting?.data?.system ?? base), base: structuredClone(base) };
+        }
+        const patch = applyEdit({ ...item.system, ...draft.system }, edit, opts);
+        if (!Object.keys(patch).length) return;
+        this._modesDrafts[itemId] = { ...draft, system: { ...draft.system, ...patch } };
+        this.render(false);
+    }
+
+    /** A player sends their modes / features changes to the GM (Proposals tab, STORY-13.4). */
+    async _sendModesProposal(item) {
+        const draft = this._modesDrafts?.[item.id];
+        if (!draft) return;
+        const proposals = game.wod?.equipmentProposals;
+        if (!proposals) return ui.notifications?.warn?.(game.i18n.localize('WODSYSTEM.ModesEditor.NoProposals'));
+        const result = await proposals.propose(this.actor, { name: item.name, type: item.type, system: draft.system },
+            { kind: "change", itemId: item.id, base: draft.base });
+        if (result?.error) return ui.notifications?.warn?.(result.error);
+        delete this._modesDrafts[item.id];
+        ui.notifications?.info?.(game.i18n.format('WODSYSTEM.ModesEditor.Sent', { name: item.name }));
+        this.render(false);
+    }
+
     /** Add a firing profile to a weapon (own stats, own clip). */
     async _onAddWeaponProfile(event) {
         event.preventDefault();
+        if (!game.user?.isGM) return; // players add modes in the editor (sent to the GM)
         const item = this.actor.items.get(event.currentTarget.dataset.itemId);
         if (!item) return;
         const profiles = weaponProfiles(item.system);
@@ -2690,6 +2820,7 @@ export class WodActorSheet extends ActorSheet {
 
     async _onDeleteWeaponProfile(event) {
         event.preventDefault();
+        if (!game.user?.isGM) return;
         const { itemId, profileId } = event.currentTarget.dataset;
         const item = this.actor.items.get(itemId);
         if (!item) return;
@@ -2702,6 +2833,8 @@ export class WodActorSheet extends ActorSheet {
         const { itemId, profileId, profileField } = input.dataset;
         const item = this.actor.items.get(itemId);
         if (!item || !profileField) return;
+        // A player keeps their own clip (AMMO / SPARE); the mode's stats go through the GM (PROP-010 Q7)
+        if (!game.user?.isGM && !MODE_STATE.includes(profileField)) return;
         let value;
         if (input.type === 'checkbox') value = input.checked === true;
         else if (profileField === 'ammo') value = input.value.trim() === '' ? null : Math.max(0, parseInt(input.value, 10) || 0);

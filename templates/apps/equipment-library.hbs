@@ -1,0 +1,252 @@
+<div class="wod-lib">
+  <section class="wod-lib-left">
+    <div class="wod-lib-views">
+      <button type="button" class="wod-lib-view {{#if libraryView}}active{{/if}}" data-action="setView" data-view="library">
+        <i class="fa-solid fa-boxes-stacked"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Library'}}
+      </button>
+      <button type="button" class="wod-lib-view {{#unless libraryView}}active{{/unless}}" data-action="setView" data-view="proposals">
+        <i class="fa-solid fa-inbox"></i>
+        {{#if isGM}}{{localize 'WODSYSTEM.EquipmentLibrary.Proposals'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.MyProposals'}}{{/if}}
+        {{#if pendingCount}}<span class="wod-lib-badge">{{pendingCount}}</span>{{/if}}
+      </button>
+    </div>
+
+    {{#if libraryView}}
+    <div class="wod-lib-toolbar">
+      <input type="text" class="wod-lib-search" value="{{query}}"
+             placeholder="{{localize 'WODSYSTEM.EquipmentLibrary.SearchHint'}}" autocomplete="off">
+    </div>
+    <div class="wod-lib-types">
+      {{#each types}}
+      <button type="button" class="wod-lib-type {{#if active}}active{{/if}}" data-action="setType" data-type="{{type}}">{{label}}</button>
+      {{/each}}
+    </div>
+    <div class="wod-lib-list">
+      {{#if empty}}
+        <p class="wod-lib-hint">
+          {{#if isGM}}{{localize 'WODSYSTEM.EquipmentLibrary.EmptyGM'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.EmptyPlayer'}}{{/if}}
+        </p>
+      {{else}}
+        {{#each groups}}
+        <div class="wod-lib-group">
+          <div class="wod-lib-group-title">{{group}}</div>
+          {{#each items}}
+          <button type="button" class="wod-lib-entry {{#if selected}}selected{{/if}}" data-action="select" data-id="{{id}}">
+            <span class="wod-lib-name">{{name}}</span>
+            <span class="wod-lib-summary">{{summary}}</span>
+          </button>
+          {{/each}}
+        </div>
+        {{else}}
+        <p class="wod-lib-hint">{{localize 'WODSYSTEM.EquipmentLibrary.NothingMatches'}}</p>
+        {{/each}}
+      {{/if}}
+    </div>
+    <div class="wod-lib-footer">
+      <span class="wod-lib-count">{{shown}} / {{total}}</span>
+      <span class="wod-lib-footer-buttons">
+        <button type="button" data-action="newItem" data-tooltip="{{#if isGM}}{{localize 'WODSYSTEM.EquipmentLibrary.NewHintGM'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.NewHintPlayer'}}{{/if}}">
+          <i class="fa-solid fa-plus"></i> {{#if isGM}}{{localize 'WODSYSTEM.EquipmentLibrary.NewItem'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.ProposeItem'}}{{/if}}
+        </button>
+        {{#if canImport}}
+        <button type="button" class="wod-lib-import" data-action="importM20" data-tooltip="{{localize 'WODSYSTEM.EquipmentLibrary.ImportHint'}}">
+          <i class="fa-solid fa-file-import"></i> {{localize 'WODSYSTEM.EquipmentLibrary.ImportButton'}}
+        </button>
+        {{/if}}
+      </span>
+    </div>
+    {{else}}
+    <div class="wod-lib-list">
+      {{#if isGM}}
+        {{#each gmProposals}}
+        <button type="button" class="wod-lib-entry {{#if selected}}selected{{/if}}" data-action="selectProposal" data-actor-id="{{actorId}}" data-id="{{id}}">
+          <span class="wod-lib-name">{{name}} <span class="wod-lib-tag">{{typeLabel}}{{#if (eq kind "change")}} · {{localize 'WODSYSTEM.EquipmentLibrary.ChangeTag'}}{{/if}}</span></span>
+          <span class="wod-lib-summary">{{who}}</span>
+        </button>
+        {{else}}
+        <p class="wod-lib-hint">{{localize 'WODSYSTEM.EquipmentLibrary.NoProposals'}}</p>
+        {{/each}}
+      {{else}}
+        {{#if myProposals.actorName}}
+          <div class="wod-lib-group-title">{{localize 'WODSYSTEM.EquipmentLibrary.Pending'}}</div>
+          {{#each myProposals.pending}}
+          <div class="wod-lib-row">
+            <span class="wod-lib-name">{{name}} <span class="wod-lib-tag">{{typeLabel}}</span></span>
+            <button type="button" class="wod-lib-mini" data-action="withdrawProposal" data-id="{{id}}" data-tooltip="{{localize 'WODSYSTEM.EquipmentLibrary.Withdraw'}}"><i class="fa-solid fa-xmark"></i></button>
+          </div>
+          {{else}}
+          <p class="wod-lib-hint">{{localize 'WODSYSTEM.EquipmentLibrary.NoProposals'}}</p>
+          {{/each}}
+          {{#if myProposals.history.length}}
+          <div class="wod-lib-group-title">{{localize 'WODSYSTEM.EquipmentLibrary.Decided'}}</div>
+          {{#each myProposals.history}}
+          <div class="wod-lib-row">
+            <span class="wod-lib-name">{{name}} <span class="wod-lib-tag">{{typeLabel}}</span></span>
+            <span class="wod-lib-status {{#if approved}}ok{{else}}no{{/if}}">{{statusLabel}}</span>
+          </div>
+          {{/each}}
+          {{/if}}
+        {{else}}
+          <p class="wod-lib-hint">{{localize 'WODSYSTEM.EquipmentLibrary.NeedCharacter'}}</p>
+        {{/if}}
+      {{/if}}
+    </div>
+    <div class="wod-lib-footer">
+      <span class="wod-lib-count"></span>
+      <button type="button" data-action="newItem">
+        <i class="fa-solid fa-plus"></i> {{#if isGM}}{{localize 'WODSYSTEM.EquipmentLibrary.NewItem'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.ProposeItem'}}{{/if}}
+      </button>
+    </div>
+    {{/if}}
+  </section>
+
+  <section class="wod-lib-right">
+    {{#if draft}}
+      <div class="wod-lib-edit wod-lib-draft" data-form-key="{{draft.key}}">
+        <h2 class="wod-lib-title">{{draft.title}}</h2>
+        {{#if draft.proposerName}}<div class="wod-lib-meta">{{localize 'WODSYSTEM.EquipmentLibrary.ProposingFor'}} {{draft.proposerName}}</div>{{/if}}
+        {{#if draft.changes}}<ul class="wod-lib-changes">{{#each draft.changes}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+        <div class="wod-lib-stats-edit">
+          <label class="wod-lib-field">
+            <span>{{localize 'WODSYSTEM.EquipmentLibrary.Name'}}</span>
+            <input type="text" name="name" value="{{draft.name}}">
+          </label>
+          <label class="wod-lib-field">
+            <span>{{localize 'WODSYSTEM.EquipmentLibrary.ItemType'}}</span>
+            <select name="draftType" {{#if draft.lockType}}disabled{{/if}}>
+              {{#each draft.types}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+          </label>
+          {{#if draft.isGear}}
+          <label class="wod-lib-field">
+            <span>{{localize 'WODSYSTEM.EquipmentLibrary.GearKindLabel'}}</span>
+            <select name="gearKind" {{#if draft.lockType}}disabled{{/if}}>
+              {{#each draft.gearKinds}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}
+            </select>
+          </label>
+          {{/if}}
+          {{#each draft.stats}}
+          <label class="wod-lib-field">
+            <span>{{label}}</span>
+            {{#if (eq kind "boolean")}}
+              <input type="checkbox" name="system.{{key}}" {{#if value}}checked{{/if}}>
+            {{else if (eq kind "select")}}
+              <select name="system.{{key}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+            {{else}}
+              <input type="{{#if (eq kind 'number')}}number{{else}}text{{/if}}" name="system.{{key}}" value="{{value}}">
+            {{/if}}
+          </label>
+          {{/each}}
+        </div>
+        <div class="wod-lib-modes">
+          <h3>{{localize 'WODSYSTEM.ModesEditor.Title'}}</h3>
+          {{> "systems/wodsystem/templates/items/modes-editor.hbs" editor=draft.modesEditor}}
+        </div>
+        <label class="wod-lib-field wide">
+          <span>{{localize 'WODSYSTEM.EquipmentLibrary.Description'}}</span>
+          <textarea name="description" rows="4">{{draft.description}}</textarea>
+        </label>
+        <p class="wod-lib-hint">{{localize 'WODSYSTEM.EquipmentLibrary.EditHint'}}</p>
+        <div class="wod-lib-actions">
+          <button type="button" data-action="submitDraft"><i class="fa-solid fa-check"></i> {{draft.submitLabel}}</button>
+          <button type="button" data-action="cancelDraft"><i class="fa-solid fa-xmark"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Cancel'}}</button>
+        </div>
+      </div>
+    {{else if libraryView}}
+      {{#if selected}}
+        {{#if editing}}
+        <div class="wod-lib-edit" data-form-key="{{selected.editKey}}">
+          <label class="wod-lib-field wide">
+            <span>{{localize 'WODSYSTEM.EquipmentLibrary.Name'}}</span>
+            <input type="text" name="name" value="{{selected.name}}">
+          </label>
+          <div class="wod-lib-stats-edit">
+            {{#each selected.stats}}
+            <label class="wod-lib-field">
+              <span>{{label}}</span>
+              {{#if (eq kind "boolean")}}
+                <input type="checkbox" name="system.{{key}}" {{#if value}}checked{{/if}}>
+              {{else if (eq kind "select")}}
+                <select name="system.{{key}}">{{#each options}}<option value="{{value}}" {{#if selected}}selected{{/if}}>{{label}}</option>{{/each}}</select>
+              {{else}}
+                <input type="{{#if (eq kind 'number')}}number{{else}}text{{/if}}" name="system.{{key}}" value="{{value}}">
+              {{/if}}
+            </label>
+            {{/each}}
+          </div>
+          {{#if selected.modesEditor}}
+          <div class="wod-lib-modes">
+            <h3>{{localize 'WODSYSTEM.ModesEditor.Title'}}</h3>
+            {{> "systems/wodsystem/templates/items/modes-editor.hbs" editor=selected.modesEditor}}
+          </div>
+          {{/if}}
+          <label class="wod-lib-field wide">
+            <span>{{localize 'WODSYSTEM.EquipmentLibrary.Description'}}</span>
+            <textarea name="description" rows="5">{{selected.description}}</textarea>
+          </label>
+          <p class="wod-lib-hint">{{localize 'WODSYSTEM.EquipmentLibrary.EditHint'}}</p>
+          <div class="wod-lib-actions">
+            <button type="button" data-action="save"><i class="fa-solid fa-check"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Save'}}</button>
+            <button type="button" data-action="cancelEdit"><i class="fa-solid fa-xmark"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Cancel'}}</button>
+          </div>
+        </div>
+        {{else}}
+        <div class="wod-lib-details">
+          <h2 class="wod-lib-title">{{selected.name}}</h2>
+          <div class="wod-lib-meta">{{selected.typeLabel}}{{#if selected.group}} · {{selected.group}}{{/if}} · {{selected.source}}</div>
+          {{#if selected.summary}}<div class="wod-lib-line">{{selected.summary}}</div>{{/if}}
+          <dl class="wod-lib-stats">
+            {{#each selected.stats}}
+            <dt>{{label}}</dt><dd>{{#if (eq kind "boolean")}}✓{{else}}{{value}}{{/if}}</dd>
+            {{/each}}
+            {{#each selected.extras}}
+            <dt>{{label}}</dt><dd>{{value}}</dd>
+            {{/each}}
+          </dl>
+          {{#if selected.description}}<p class="wod-lib-desc">{{selected.description}}</p>{{/if}}
+          <div class="wod-lib-actions">
+            {{#if actorName}}
+            <button type="button" class="wod-lib-add" data-action="addToActor">
+              <i class="fa-solid fa-plus"></i> {{localize 'WODSYSTEM.EquipmentLibrary.AddTo'}} {{actorName}}
+            </button>
+            {{/if}}
+            <button type="button" data-action="copyAsNew" data-tooltip="{{#if isGM}}{{localize 'WODSYSTEM.EquipmentLibrary.CopyHintGM'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.CopyHintPlayer'}}{{/if}}">
+              <i class="fa-solid fa-copy"></i> {{localize 'WODSYSTEM.EquipmentLibrary.CopyAsNew'}}
+            </button>
+            {{#if isGM}}
+            <button type="button" data-action="edit"><i class="fa-solid fa-pen"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Edit'}}</button>
+            <button type="button" class="danger" data-action="delete"><i class="fa-solid fa-trash"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Delete'}}</button>
+            {{/if}}
+          </div>
+        </div>
+        {{/if}}
+      {{else}}
+        <p class="wod-lib-hint">{{localize 'WODSYSTEM.EquipmentLibrary.PickOne'}}</p>
+      {{/if}}
+    {{else if proposal}}
+      <div class="wod-lib-details">
+        <h2 class="wod-lib-title">{{proposal.name}}</h2>
+        <div class="wod-lib-meta">{{proposal.typeLabel}} · {{localize 'WODSYSTEM.EquipmentLibrary.ProposedBy'}} {{proposal.who}}{{#if proposal.isChange}} · {{localize 'WODSYSTEM.EquipmentLibrary.ChangeTag'}}{{/if}}</div>
+        {{#if proposal.changes}}<ul class="wod-lib-changes">{{#each proposal.changes}}<li>{{this}}</li>{{/each}}</ul>{{/if}}
+        {{#if proposal.summary}}<div class="wod-lib-line">{{proposal.summary}}</div>{{/if}}
+        <dl class="wod-lib-stats">
+          {{#each proposal.stats}}
+          <dt>{{label}}</dt><dd>{{#if (eq kind "boolean")}}✓{{else}}{{value}}{{/if}}</dd>
+          {{/each}}
+          {{#each proposal.extras}}
+          <dt>{{label}}</dt><dd>{{value}}</dd>
+          {{/each}}
+        </dl>
+        {{#if proposal.description}}<p class="wod-lib-desc">{{proposal.description}}</p>{{/if}}
+        <p class="wod-lib-hint">{{#if proposal.isChange}}{{localize 'WODSYSTEM.EquipmentLibrary.ApproveChangeHint'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.ApproveNewHint'}}{{/if}}</p>
+        <div class="wod-lib-actions">
+          <button type="button" class="wod-lib-add" data-action="approveProposal" data-actor-id="{{proposal.actorId}}" data-id="{{proposal.id}}"><i class="fa-solid fa-check"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Approve'}}</button>
+          <button type="button" data-action="editProposal" data-actor-id="{{proposal.actorId}}" data-id="{{proposal.id}}"><i class="fa-solid fa-pen"></i> {{localize 'WODSYSTEM.EquipmentLibrary.EditApprove'}}</button>
+          <button type="button" class="danger" data-action="denyProposal" data-actor-id="{{proposal.actorId}}" data-id="{{proposal.id}}"><i class="fa-solid fa-xmark"></i> {{localize 'WODSYSTEM.EquipmentLibrary.Deny'}}</button>
+        </div>
+      </div>
+    {{else}}
+      <p class="wod-lib-hint">{{#if isGM}}{{localize 'WODSYSTEM.EquipmentLibrary.PickProposal'}}{{else}}{{localize 'WODSYSTEM.EquipmentLibrary.MyProposalsHint'}}{{/if}}</p>
+    {{/if}}
+  </section>
+</div>

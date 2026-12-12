@@ -75,6 +75,24 @@ export class CombatConditionApplicator {
   }
 
   /**
+   * One source of a condition ends (an item status's timer): drop that source; if nothing else
+   * keeps the condition on, it's removed and CONDITION_REMOVED fires (ADR-021).
+   * @returns {Promise<{removed: boolean, conditionId: string, actorId: string}>}
+   */
+  static async dropSource(actor, conditionId, sourceId) {
+    if (!actor || !conditionId || !sourceId) return { removed: false, conditionId, actorId: actor?.id };
+    const manager = CombatConditionApplicator.#getManager();
+    if (!manager) return { removed: false, conditionId, actorId: actor.id };
+    const wasOn = manager.isCoreEffectEnabled?.(actor, conditionId) ?? false;
+    await manager.dropCoreEffectSource?.(actor, conditionId, sourceId);
+    await manager.checkAndApplyCoreEffects?.(actor);
+    const removed = wasOn && !(manager.isCoreEffectEnabled?.(actor, conditionId) ?? false);
+    const result = { removed, conditionId, actorId: actor.id };
+    if (removed) await WodHooks.callSequential(WOD_HOOKS.CONDITION_REMOVED, result);
+    return result;
+  }
+
+  /**
    * Auto-apply conditions based on DamageApplicator result flags.
    * Called by CombatResolver after step 7 (damage application).
    *

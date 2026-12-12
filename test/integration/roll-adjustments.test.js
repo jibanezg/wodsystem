@@ -170,7 +170,7 @@ describe("Roll adjustments: player requests need GM approval", () => {
     const { roll } = await exchange({
       defense: [{ roll: "soak", side: "self", dice: 2 }, { roll: "attack", side: "target", difficulty: 1 }],
       review: (decl, cV) => {
-        stored = cV.actor.getFlag("wodsystem", "defenseIntent").rollAdjustments;
+        stored = WodCombatManager.actorDefenses(cV.actor)[0].rollAdjustments;
         return new Map([[`defense:${cV.id}`, stored.map(e => ({ ...e, status: "approved" }))]]);
       },
     });

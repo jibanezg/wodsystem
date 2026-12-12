@@ -1,5 +1,6 @@
-import { equippedRangedWeapon, reload } from "../domain/ranged-weapon.js";
+import { equippedRangedWeapon } from "../domain/ranged-weapon.js";
 import { weaponOptions } from "../domain/weapon-profiles.js";
+import { canReloadNow } from "../../items/ammunition.js";
 
 /**
  * Reload — M20: a clip (or a primed speed-loader) goes in as one action. Refills the
@@ -15,7 +16,7 @@ export const ReloadAction = {
 
   /** Valid when some equipped ranged weapon / profile uses a clip, isn't full, and has a spare. */
   canReload(snapshot) {
-    return weaponOptions(snapshot?.items ?? [], "ranged").some(o => !("error" in reload(o.system)));
+    return weaponOptions(snapshot?.items ?? [], "ranged").some(o => canReloadNow(o.system, snapshot?.items ?? []));
   },
 
   /** Reloads the weapon / profile chosen on the palette (context.weaponKey). */

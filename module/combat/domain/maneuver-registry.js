@@ -8,6 +8,7 @@
 import { CombatMemory } from "./combat-memory.js";
 import { AttackRangedAction } from "../actions/attack-ranged-action.js";
 import { AttackMeleeAction } from "../actions/attack-melee-action.js";
+import { weaponOptions } from "./weapon-profiles.js";
 import {
   composeGates,
   anyOfGates,
@@ -190,6 +191,7 @@ export class ManeuverRegistry {
       cooldownTurns: def.cooldownTurns ?? null,
       cooldownKey: def.cooldownKey ?? null,
       isPreparation: def.isPreparation ?? false,
+      fullTurn: def.fullTurn ?? false,
       isStandardAttack: def.isStandardAttack ?? false,
       fireMode: def.fireMode ?? null,
       unavailable: def.unavailable?.(snapshot, context) ?? null,
@@ -1205,7 +1207,7 @@ export function registerManeuvers(registry) {
     gate: (snap) => {
       // Requires melee weapon — check items for equipped melee weapon
       const items = snap.items ?? [];
-      return items.some(i => i.type === "weapon" && (i.system?.weapon_category?.startsWith("melee-") ?? false) && i.system?.equipped);
+      return weaponOptions(items, "melee").length > 0; // a melee weapon, profile or mode (STORY-13.6)
     },
   });
 
@@ -1439,7 +1441,7 @@ export function registerManeuvers(registry) {
 
   registry.register("aim", {
     label: "Aim",
-    description: "Aim at target. +1 die per turn (max Perception). Bonus consumed on next ranged attack. (R16)",
+    description: "Aim at target: the whole turn — no other action or defense. +1 die per turn (max Perception). Bonus consumed on next ranged attack. (R16)",
     group: "general-h2h",
     actionIds: ["attack-ranged"],
     pool: () => 0,
@@ -1449,6 +1451,7 @@ export function registerManeuvers(registry) {
     damageType: "B",
     appliesEffectToSelf: "aiming",
     isPreparation: true, // No roll — auto-succeeds, bypasses CombatResolver
+    fullTurn: true,      // M20: the aiming character stays still — the whole turn, nothing else
   });
 
   registry.register("reading-opponent", {

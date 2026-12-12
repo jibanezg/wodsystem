@@ -275,7 +275,7 @@ describe('STORY-060 — Action Queue', () => {
       expect(decl.pool).toBe(6); // Dex 3 + max(Athletics 2, Brawl 3) = 6
     });
 
-    it('replaces existing intent for same combatant', async () => {
+    it('a second defense is added, not replaced (M20: one defense per attack)', async () => {
       const actor = makeActor({ id: "def", dexterity: 3, athletics: 2, brawl: 2 });
       const combatant = makeCombatant(actor);
       const combat = makeCombat([combatant]);
@@ -284,14 +284,23 @@ describe('STORY-060 — Action Queue', () => {
       await WodCombatManager.queueDefense(combatant, "dodge");
       await WodCombatManager.queueDefense(combatant, "block");
 
-      // Actor flag is overwritten (single intent per actor)
-      const intent = actor.getFlag("wodsystem", "defenseIntent");
-      expect(intent.defenseActionId).toBe("block");
-
-      // getDefenseIntents reads from all combatants
       const intents = WodCombatManager.getDefenseIntents(combat);
-      expect(intents).toHaveLength(1);
-      expect(intents[0].defenseActionId).toBe("block");
+      expect(intents.map(i => i.defenseActionId)).toEqual(["dodge", "block"]);
+      // Two defenses = two actions: the pool is split between them
+      expect(intents.every(i => typeof i.allocatedPool === "number")).toBe(true);
+    });
+
+    it('Desperate Defense replaces other defenses, and nothing can be added after it', async () => {
+      const actor = makeActor({ id: "def", dexterity: 3, athletics: 2, brawl: 2 });
+      const combatant = makeCombatant(actor);
+      const combat = makeCombat([combatant]);
+      game.combat = combat;
+
+      await WodCombatManager.queueDefense(combatant, "dodge");
+      await WodCombatManager.queueDefense(combatant, "desperate-defense");
+      expect(WodCombatManager.getDefenseIntents(combat).map(i => i.defenseActionId)).toEqual(["desperate-defense"]);
+      const again = await WodCombatManager.queueDefense(combatant, "dodge");
+      expect(again.error).toMatch(/whole turn/);
     });
 
     it('rejects invalid defense actions', async () => {

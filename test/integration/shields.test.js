@@ -300,10 +300,13 @@ describe("Shield helpers", () => {
   });
 
   it("weapon rows show the boxes their TYPE needs", () => {
-    expect(weaponSheetFields("melee-blade")).toEqual({ range: false, rate: false, clip: false, revolver: false, auto: false, twoHanded: true, grip: true });
+    expect(weaponSheetFields("melee-blade")).toEqual({ range: false, rate: false, clip: false, revolver: false, spentClips: false, crossbow: false, auto: false, twoHanded: true, grip: true });
+    expect(weaponSheetFields("ranged-bow")).toMatchObject({ crossbow: true, spentClips: false });
+    expect(weaponSheetFields("ranged-gun")).toMatchObject({ crossbow: false, spentClips: true });
     expect(weaponSheetFields("ranged-thrown")).toMatchObject({ range: true, clip: false, twoHanded: false });
     expect(weaponSheetFields("ranged-bow")).toMatchObject({ range: true, rate: true, clip: true, auto: false, twoHanded: true });
     expect(weaponSheetFields("ranged-gun")).toMatchObject({ range: true, rate: true, clip: true, revolver: true, auto: true });
-    expect(weaponSheetFields("")).toMatchObject({ range: false, clip: false, twoHanded: false });
+    // No type yet (older weapons, Earthbound ones especially): every box, as before (review 2026-12-12)
+    expect(weaponSheetFields("")).toMatchObject({ range: true, rate: true, clip: true, revolver: true });
   });
 });

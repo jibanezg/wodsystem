@@ -203,8 +203,161 @@ describe("Revolvers", () => {
   });
 
   it("a speed-loader makes it one action and is used up", () => {
-    expect(reload({ clip: "6", ammo: 0, revolver: true, spare_clips: "2" })).toEqual({ ammo: 6, spare_clips: 1, speedLoader: true });
+    expect(reload({ clip: "6", ammo: 0, revolver: true, spare_clips: "2" })).toEqual({ ammo: 6, spare_clips: 1, speedLoader: true, spent_clips: 1 });
     expect(reload({ clip: "6", ammo: 0, revolver: true, spare_clips: "0" })).toEqual({ ammo: 6, fullTurn: true });
+  });
+});
+
+describe("Aiming and reloading (M20)", () => {
+  const pistol = (sys) => ({ id: "gun", name: "Pistol", type: "weapon",
+    system: { equipped: true, weapon_category: "ranged-gun", damage: "4/L", difficulty: 6, range: "20", rate: 3, clip: "12", ammo: 4, spare_clips: "2", ...sys } });
+  function setup() {
+    const shooter = makeActor({ id: "s" });
+    withItems(shooter, [pistol()]);
+    const target = makeActor({ id: "t" });
+    const cS = makeCombatant(shooter, 9);
+    const cT = makeCombatant(target, 2);
+    const combat = makeCombat([cS, cT]);
+    game.combat = combat;
+    return { shooter, target, cS, cT, combat };
+  }
+  const aim = (cS, target) => WodCombatManager.queueAction(cS, {
+    actionId: "attack-ranged", target, maneuverId: "aim", maneuverLabel: "Aim", isPreparation: true, fullTurn: true, pool: 0,
+  });
+
+  it("aiming is the whole turn: nothing can be declared after it, not even a defense", async () => {
+    const { cS, target } = setup();
+    const decl = await aim(cS, target);
+    expect(decl.fullTurn).toBe(true);
+    expect((await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target })).error).toMatch(/whole turn/);
+    expect((await WodCombatManager.queueDefense(cS, "dodge")).error).toMatch(/whole turn/);
+  });
+
+  it("aiming can't be added to actions already declared", async () => {
+    const { cS, target } = setup();
+    await WodCombatManager.queueDefense(cS, "dodge");
+    expect((await aim(cS, target)).error).toMatch(/whole turn/);
+  });
+
+  it("a clip goes in as one action; the gun still fires that turn at −2 dice", async () => {
+    const { cS, cT, target, combat } = setup();
+    await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target });
+    await WodCombatManager.queueAction(cT, { actionId: "pass" });
+    await WodCombatManager.resolveRound(combat);
+    const fullPool = rollCalls.find(r => r.rollType === "attack").pool;
+
+    rollCalls.length = 0;
+    await WodCombatManager.clearRoundQueue(combat);
+    const r = await WodCombatManager.queueAction(cS, { actionId: "reload" });
+    expect(r.quickReload).toBe(true);
+    await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target });
+    await WodCombatManager.queueAction(cT, { actionId: "pass" });
+    await WodCombatManager.resolveRound(combat);
+    expect(rollCalls.find(r => r.rollType === "attack").pool).toBe(fullPool - 2);
+  });
+
+  it("the −2 applies only to a shot after the reload, with the same gun", () => {
+    const reloadDecl = { id: "r", actionId: "reload", quickReload: true, weaponKey: "gun" };
+    const shot = { id: "s", actionId: "attack-ranged", weaponKey: "gun" };
+    const other = { id: "o", actionId: "attack-ranged", weaponKey: "other" };
+    expect(WodCombatManager.reloadDicePenalty(shot, [reloadDecl, shot])).toBe(2);
+    expect(WodCombatManager.reloadDicePenalty(shot, [shot, reloadDecl])).toBe(0);
+    expect(WodCombatManager.reloadDicePenalty(other, [reloadDecl, other])).toBe(0);
+  });
+});
+
+describe("Bows, crossbows and refilling clips (M20)", () => {
+  const bow = (sys) => ({ id: "bow", name: "Long Bow", type: "weapon",
+    system: { equipped: true, weapon_category: "ranged-bow", damage: "5/L", difficulty: 6, range: "120", rate: 1, clip: "1", ammo: 0, spare_clips: "10", two_handed: true, ...sys } });
+  const gun = (sys) => ({ id: "gun", name: "Pistol", type: "weapon",
+    system: { equipped: true, weapon_category: "ranged-gun", damage: "4/L", difficulty: 6, range: "20", rate: 3, clip: "12", ammo: 12, spare_clips: "1", spent_clips: 1, ...sys } });
+  function setup(item, abilities = {}) {
+    const shooter = makeActor({ id: "s" });
+    Object.assign(shooter.system.abilities, abilities);
+    const items = withItems(shooter, [item]);
+    const target = makeActor({ id: "t" });
+    const cS = makeCombatant(shooter, 9);
+    const cT = makeCombatant(target, 2);
+    const combat = makeCombat([cS, cT]);
+    game.combat = combat;
+    return { shooter, target, cS, cT, combat, weapon: items[0] };
+  }
+
+  it("bows roll Dexterity + Archery; without Archery, +2 difficulty", async () => {
+    const { cS, cT, target, combat } = setup(bow({ ammo: 1 }), { archery: 2 });
+    await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target });
+    await WodCombatManager.queueAction(cT, { actionId: "pass" });
+    await WodCombatManager.resolveRound(combat);
+    expect(rollCalls.find(r => r.rollType === "attack").pool).toBe(5); // Dex 3 + Archery 2
+
+    rollCalls.length = 0;
+    const u = setup(bow({ ammo: 1 }), { archery: 0 });
+    await WodCombatManager.queueAction(u.cS, { actionId: "attack-ranged", target: u.target });
+    await WodCombatManager.queueAction(u.cT, { actionId: "pass" });
+    await WodCombatManager.resolveRound(u.combat);
+    expect(rollCalls.find(r => r.rollType === "attack").difficulty).toBe(8);
+  });
+
+  it("Archery under 3: nock and draw is one action, no dice lost; the shot follows in the same turn", async () => {
+    const { cS, cT, target, combat, weapon } = setup(bow(), { archery: 2 });
+    const nock = await WodCombatManager.queueAction(cS, { actionId: "reload" });
+    expect(nock.nock).toBe(true);
+    expect(nock.quickReload).toBeUndefined();
+    await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target });
+    await WodCombatManager.queueAction(cT, { actionId: "pass" });
+    await WodCombatManager.resolveRound(combat);
+    expect(rollCalls.find(r => r.rollType === "attack").pool).toBe(5);
+    expect(weapon.system.spare_clips).toBe(9);
+    expect(weapon.system.ammo).toBe(0);
+  });
+
+  it("Archery 3+: an un-nocked bow nocks, draws and looses as one action (an arrow from the quiver)", async () => {
+    const { cS, cT, target, combat, weapon } = setup(bow(), { archery: 3 });
+    const shot = await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target });
+    expect(shot.error).toBeUndefined();
+    await WodCombatManager.queueAction(cT, { actionId: "pass" });
+    await WodCombatManager.resolveRound(combat);
+    expect(rollCalls.some(r => r.rollType === "attack")).toBe(true);
+    expect(weapon.system.spare_clips).toBe(9);
+  });
+
+  it("a crossbow takes the whole turn to ready, whatever the skill — unless Time 3", async () => {
+    const { shooter, cS, target } = setup(bow({ name: "Crossbow", crossbow: true }), { archery: 5 });
+    const ready = await WodCombatManager.queueAction(cS, { actionId: "reload" });
+    expect(ready.fullTurn).toBe(true);
+    expect((await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target })).error).toMatch(/whole turn/);
+
+    const t = setup(bow({ crossbow: true }), { archery: 0 });
+    await t.shooter.setFlag("wodsystem", "fullPoolMultipleActions", true);
+    const quick = await WodCombatManager.queueAction(t.cS, { actionId: "reload" });
+    expect(quick.fullTurn).toBeUndefined();
+    void shooter;
+  });
+
+  it("a reload with a tracked spare leaves an empty clip", () => {
+    expect(reload({ clip: "12", ammo: 0, spare_clips: "2", weapon_category: "ranged-gun" })).toEqual({ ammo: 12, spare_clips: 1, spent_clips: 1 });
+  });
+
+  it("refilling a spent clip: Dex + Firearms, difficulty 6, the whole turn; a success makes it a spare again", async () => {
+    const { cS, cT, target, combat, weapon } = setup(gun());
+    const refill = await WodCombatManager.queueAction(cS, { actionId: "refill-clip" });
+    expect(refill.error).toBeUndefined();
+    expect(refill.fullTurn).toBe(true);
+    expect((await WodCombatManager.queueAction(cS, { actionId: "attack-ranged", target })).error).toMatch(/whole turn/);
+    await WodCombatManager.queueAction(cT, { actionId: "pass" });
+    await WodCombatManager.resolveRound(combat);
+    const roll = rollCalls.find(r => r.rollType === "refill-clip");
+    expect(roll.pool).toBe(5);       // Dex 3 + Firearms 2
+    expect(roll.difficulty).toBe(6);
+    expect(weapon.system.spare_clips).toBe(2);
+    expect(weapon.system.spent_clips).toBe(0);
+  });
+
+  it("nothing to refill: refused", async () => {
+    const { cS } = setup(gun({ spent_clips: 0 }));
+    expect((await WodCombatManager.queueAction(cS, { actionId: "refill-clip" })).error).toBeTruthy();
+    const u = setup(gun({ spare_clips: "" }));
+    expect((await WodCombatManager.queueAction(u.cS, { actionId: "refill-clip" })).error).toBeTruthy();
   });
 });
 

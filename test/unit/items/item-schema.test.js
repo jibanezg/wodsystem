@@ -84,8 +84,8 @@ describe('Item Schema', () => {
       expect(ARMOR_TYPES).toContain("shield");
     });
 
-    it('GEAR_SUBTYPES has 4 entries', () => {
-      expect(GEAR_SUBTYPES).toEqual(["gear", "explosive", "toxin", "vehicle"]);
+    it('GEAR_SUBTYPES has 6 entries (ammo, sight: STORY-13.2)', () => {
+      expect(GEAR_SUBTYPES).toEqual(["gear", "ammo", "sight", "explosive", "toxin", "vehicle"]);
     });
 
     it('CONCEALMENT_LEVELS has 4 entries', () => {

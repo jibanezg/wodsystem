@@ -507,7 +507,7 @@ describe("R09 Multiple actions — split pool", () => {
     let split = await WodCombatManager.setSplitAllocation(combat, a, [3, 1]);
     expect(split.customValid).toBe(true);
     expect(a.getFlag("wodsystem", "combatDeclarations")[0].allocatedPool).toBe(3);
-    expect(a.getFlag("wodsystem", "defenseIntent").allocatedPool).toBe(1);
+    expect(WodCombatManager.actorDefenses(a)[0].allocatedPool).toBe(1);
 
     split = await WodCombatManager.setSplitAllocation(combat, a, [3, 3]);
     expect(split.customValid).toBe(false);
@@ -595,5 +595,150 @@ describe("Point-blank is within 2 metres (table ruling)", () => {
     expect(rangeBand(metersToYards(2), 20)).toBe("point-blank");
     expect(rangeBand(metersToYards(1.5), 20)).toBe("point-blank");
     expect(rangeBand(metersToYards(2.1), 20)).toBe("normal");
+  });
+});
+
+describe("M20: each dodge / block / parry defends ONE attack", () => {
+  let promptSpy;
+  beforeEach(async () => {
+    const { WodDefenseTargetDialog } = await import('../../module/combat/ui/wod-defense-target-dialog.js');
+    promptSpy = vi.spyOn(WodDefenseTargetDialog, "prompt").mockResolvedValue({ defend: true });
+  });
+  afterEach(() => promptSpy.mockRestore());
+
+  // A (Dex 3 + Athletics 1 = 4 to dodge) is punched by B and by C
+  async function setup() {
+    const a = makeActor({ id: "a", name: "A" });
+    const b = makeActor({ id: "b", name: "B" });
+    const c = makeActor({ id: "c", name: "C" });
+    const cA = makeCombatant(a, 1);
+    const cB = makeCombatant(b, 9);
+    const cC = makeCombatant(c, 8);
+    const combat = makeCombat([cA, cB, cC]);
+    game.combat = combat;
+    await WodCombatManager.queueAction(cB, { actionId: "attack-cqc", target: a });
+    await WodCombatManager.queueAction(cC, { actionId: "attack-cqc", target: a });
+    return { a, b, c, cA, cB, cC, combat };
+  }
+  const defenseRolls = () => rollCalls.filter(r => r.rollType === "defense");
+
+  it("one dodge declared: it defends the first attack only (full pool); the second is undefended", async () => {
+    const { cA, combat } = await setup();
+    await WodCombatManager.queueDefense(cA, "dodge");
+    await WodCombatManager.resolveRound(combat);
+    expect(defenseRolls().map(r => r.pool)).toEqual([4]);
+  });
+
+  it("two dodges (multiple actions): one per attack, each with its share of the pool", async () => {
+    const { a, cA, combat } = await setup();
+    await WodCombatManager.queueDefense(cA, "dodge");
+    await WodCombatManager.queueDefense(cA, "dodge");
+    expect(WodCombatManager.computeSplit(combat, a).allocation).toEqual([2, 2]);
+    await WodCombatManager.resolveRound(combat);
+    expect(defenseRolls().map(r => r.pool)).toEqual([2, 2]);
+  });
+
+  it("the player's own division applies to each dodge", async () => {
+    const { a, cA, combat } = await setup();
+    await WodCombatManager.queueDefense(cA, "dodge");
+    await WodCombatManager.queueDefense(cA, "dodge");
+    await WodCombatManager.setSplitAllocation(combat, a, [3, 1]);
+    await WodCombatManager.resolveRound(combat);
+    expect(defenseRolls().map(r => r.pool)).toEqual([3, 1]);
+  });
+
+  it("a dodge the defender doesn't use on the first attack is kept for the next one", async () => {
+    const { cA, combat } = await setup();
+    await WodCombatManager.queueDefense(cA, "dodge");
+    promptSpy.mockResolvedValueOnce({ defend: false });
+    await WodCombatManager.resolveRound(combat);
+    expect(promptSpy).toHaveBeenCalledTimes(2);
+    expect(defenseRolls().map(r => r.pool)).toEqual([4]);
+  });
+
+  it("Desperate Defense: full pool against every attack, −1 die per attack after the first", async () => {
+    const { cA, combat } = await setup();
+    const decl = await WodCombatManager.queueDefense(cA, "desperate-defense");
+    expect(decl.error).toBeUndefined();
+    await WodCombatManager.resolveRound(combat);
+    const pools = defenseRolls().map(r => r.pool);
+    expect(pools).toHaveLength(2);
+    expect(pools[1]).toBe(pools[0] - 1);
+  });
+});
+
+describe("R09 validation: the lowest pool must cover 1 die per action", () => {
+  // A: Dex 3 + Brawl 2 = 5 to punch, Dex 3 + Athletics 1 = 4 to dodge
+  async function setup() {
+    const a = makeActor({ id: "a", name: "A" });
+    const b = makeActor({ id: "b", name: "B" });
+    const cA = makeCombatant(a, 9);
+    const cB = makeCombatant(b, 3);
+    const combat = makeCombat([cA, cB]);
+    game.combat = combat;
+    return { a, b, cA, cB, combat };
+  }
+
+  it("4 actions fit a lowest pool of 4; a 5th is refused", async () => {
+    const { a, b, cA, combat } = await setup();
+    for (let i = 0; i < 4; i++) {
+      const r = i % 2 ? await WodCombatManager.queueDefense(cA, "dodge") : await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: b });
+      expect(r.error).toBeUndefined();
+    }
+    expect(WodCombatManager.computeSplit(combat, a).allocation).toEqual([1, 1, 1, 1]);
+    const fifth = await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: b });
+    expect(fifth.error).toMatch(/lowest pool is 4/);
+    expect(WodCombatManager.validateDeclaredActions(combat, a, 4)).toBeNull();
+  });
+
+  it("Time 3 (full pool) is not limited", async () => {
+    const { a, b, cA } = await setup();
+    await a.setFlag("wodsystem", "fullPoolMultipleActions", true);
+    for (let i = 0; i < 5; i++) {
+      const r = await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: b });
+      expect(r.error).toBeUndefined();
+    }
+  });
+
+  it("end of declaration: the actions declared must match the number chosen", async () => {
+    const { a, b, cA, combat } = await setup();
+    await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: b });
+    expect(WodCombatManager.validateDeclaredActions(combat, a, 3)).toMatch(/chose 3 actions but declared 1/);
+    await WodCombatManager.queueDefense(cA, "dodge");
+    expect(WodCombatManager.validateDeclaredActions(combat, a, 3)).toMatch(/declared 2/);
+    await WodCombatManager.queueDefense(cA, "dodge");
+    expect(WodCombatManager.validateDeclaredActions(combat, a, 3)).toBeNull();
+    expect(WodCombatManager.validateDeclaredActions(combat, a, 2)).toMatch(/1 fewer/);
+  });
+
+  it("the chosen division is what's rolled", async () => {
+    const { a, b, cA, cB, combat } = await setup();
+    await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: b });
+    await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: b });
+    await WodCombatManager.setSplitAllocation(combat, a, [3, 2]);
+    await WodCombatManager.queueAction(cB, { actionId: "pass" });
+    await WodCombatManager.resolveRound(combat);
+    expect(rollCalls.filter(c => c.rollType === "attack").map(c => c.pool)).toEqual([3, 2]);
+  });
+});
+
+describe("Round chain: a character who only defends has declared", () => {
+  it("declarationStatus counts defenses; the review opens once everyone has declared", async () => {
+    const a = makeActor({ id: "a", name: "A" });
+    const b = makeActor({ id: "b", name: "B" });
+    const cA = makeCombatant(a, 9);
+    const cB = makeCombatant(b, 3);
+    const combat = makeCombat([cA, cB]);
+    game.combat = combat;
+
+    await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: b });
+    expect(WodCombatManager.declarationStatus(combat)).toMatchObject({ declared: 1, active: 2, allDeclared: false });
+    await WodCombatManager.queueDefense(cB, "dodge");
+    expect(WodCombatManager.declarationStatus(combat)).toMatchObject({ declared: 2, allDeclared: true });
+
+    // End Turn's auto-pass for a defense-only character doesn't cost them an action slot
+    const pass = await WodCombatManager.queueAction(cB, { actionId: "pass" });
+    expect(pass.error).toBeUndefined();
+    expect(WodCombatManager.validateDeclaredActions(combat, b, 1)).toBeNull();
   });
 });

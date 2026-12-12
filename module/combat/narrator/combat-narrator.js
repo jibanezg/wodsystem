@@ -194,8 +194,11 @@ export class CombatNarrator {
       CombatNarrator.#buildRoundEntry(res, combat)
     );
 
+    // End-of-round damage (STORY-13.9) closes the GM's summary
+    const ticks = CombatNarrator.#tickEntry(roundResult.tickResults);
+
     // GM message: full summary, no whisper
-    const gmHtml = CombatNarrator.#wrapRoundSummary(roundResult.round, allEntries);
+    const gmHtml = CombatNarrator.#wrapRoundSummary(roundResult.round, ticks ? [...allEntries, ticks] : allEntries);
     const gmMessage = await ChatMessage.create({
       content: gmHtml,
       whisper: CombatNarrator.#getGMUserIds(),
@@ -213,7 +216,9 @@ export class CombatNarrator {
         // Find actor IDs for attacker and target combatants
         const attackerActorId = combat.combatants?.get(res.combatantId)?.actor?.id;
         const targetActorId = combat.combatants?.get(res.targetCombatantId)?.actor?.id;
-        const isInvolved = actorIds.has(attackerActorId) || actorIds.has(targetActorId);
+        // Caught in a blast counts as involved too
+        const caught = (res.areaVictims ?? []).some(v => actorIds.has(combat.combatants?.get(v.combatantId)?.actor?.id));
+        const isInvolved = actorIds.has(attackerActorId) || actorIds.has(targetActorId) || caught;
         // Pass and move are always relevant to the actor's owner
         const isOwnAction = res.actionId === "pass" || res.actionId === "move"
           ? actorIds.has(attackerActorId) : false;
@@ -221,6 +226,10 @@ export class CombatNarrator {
           relevantEntries.push(allEntries[i]);
         }
       }
+
+      // End-of-round damage to the player's own characters (burning, bleeding, lingering)
+      const myTicks = CombatNarrator.#tickEntry((roundResult.tickResults ?? []).filter(t => actorIds.has(t.actorId)));
+      if (myTicks) relevantEntries.push(myTicks);
 
       if (relevantEntries.length > 0) {
         const playerHtml = CombatNarrator.#wrapRoundSummary(roundResult.round, relevantEntries);
@@ -265,6 +274,12 @@ export class CombatNarrator {
     const flavor = CombatNarrator.#getFlavor(res.maneuverId, attackerName, targetName, res);
     entryParts.push(`<div class="wod-rs-flavor">${flavor}</div>`);
 
+    // STORY-13.8: a reload with special rounds
+    if (res.actionId === "reload" && res.ammoName) {
+      const esc = (v) => foundry.utils?.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/</g, "&lt;");
+      entryParts.push(`<div class="wod-rs-line wod-rs-note">Loads ${esc(res.ammoName)}</div>`);
+    }
+
     // Contested result (counter-grapple)
     if (res.contested) {
       const outcome = res.contestedWon ? "Reversal!" : "Held firm.";
@@ -307,6 +322,31 @@ export class CombatNarrator {
       entryParts.push(`<div class="wod-rs-line wod-rs-net">${res.netSuccesses ?? 0} net success${(res.netSuccesses ?? 0) !== 1 ? "es" : ""}</div>`);
     }
 
+    // STORY-13.7: area attack — where it went off, the blast roll, everyone it caught
+    if (res.area) {
+      const esc = (v) => foundry.utils?.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/</g, "&lt;");
+      if (res.stray) {
+        entryParts.push(`<div class="wod-rs-line wod-rs-note">Missed — ${res.blastCenter ? `the GM puts the blast next to ${esc(res.blastCenter)}` : "it goes off away from everyone"}</div>`);
+      }
+      if (res.blastRoll) entryParts.push(CombatNarrator.#roundRoll("Blast", res.blastRoll));
+      else if (res.blastCenter) entryParts.push(`<div class="wod-rs-line wod-rs-note">Goes off next to ${esc(res.blastCenter)} — no blast damage</div>`);
+      const typeL = { B: "Bashing", L: "Lethal", A: "Aggravated" }[res.damageType] ?? res.damageType ?? "";
+      for (const v of res.areaVictims ?? []) {
+        const where = v.distance > 0 ? ` · ${Math.round(v.distance)} yd` : "";
+        if (v.caught) { // no blast dice (gas): inside the area, nothing more
+          entryParts.push(`<div class="wod-rs-line wod-rs-area">☁ ${esc(v.name)}: caught${where}</div>`);
+          continue;
+        }
+        const soak = v.soaked > 0 ? ` (soaked ${v.soaked})` : "";
+        entryParts.push(`<div class="wod-rs-line wod-rs-area">💥 ${esc(v.name)}: <strong>${v.netDamage} ${typeL}</strong>${soak}${where}</div>`);
+        if (v.healthUpdate?.wasStunned) entryParts.push(`<div class="wod-rs-condition">${esc(v.name)}: Stunned!</div>`);
+        if (v.healthUpdate?.wasIncapacitated) entryParts.push(`<div class="wod-rs-condition">${esc(v.name)}: Incapacitated!</div>`);
+      }
+      if (res.blastRoll && !(res.areaVictims ?? []).length) entryParts.push(`<div class="wod-rs-line wod-rs-note">The blast catches no one.</div>`);
+      entryParts.push(...CombatNarrator.#itemEffectLines(res.itemEffects));
+      return `<div class="wod-rs-entry">${entryParts.join("")}</div>`;
+    }
+
     // Damage roll
     if (res.damageRoll) {
       entryParts.push(CombatNarrator.#roundRoll("Damage", res.damageRoll));
@@ -334,12 +374,40 @@ export class CombatNarrator {
       entryParts.push(`<div class="wod-rs-result wod-rs-miss">No damage</div>`);
     }
 
+    // STORY-13.9: statuses the weapon put on, lingering damage from the round
+    entryParts.push(...CombatNarrator.#itemEffectLines(res.itemEffects));
+
     // Conditions
     if (res.healthUpdate?.wasStunned) entryParts.push(`<div class="wod-rs-condition">Stunned!</div>`);
     if (res.healthUpdate?.wasIncapacitated) entryParts.push(`<div class="wod-rs-condition">Incapacitated!</div>`);
     if (res.healthUpdate?.isDead) entryParts.push(`<div class="wod-rs-condition wod-rs-dead">Dead!</div>`);
 
     return `<div class="wod-rs-entry">${entryParts.join("")}</div>`;
+  }
+
+  /** STORY-13.9: "Target: Immobilized (2 turns)", "Target resists Stunned", "Target: Incendiary 2 dice A for 1 turn". */
+  static #itemEffectLines(effects) {
+    if (!effects?.length) return [];
+    const esc = (v) => foundry.utils?.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/</g, "&lt;");
+    return effects.map(e => {
+      if (e.lingering) {
+        const l = e.lingering;
+        const amount = l.levels ? `${l.levels} levels` : `${l.dice} dice`;
+        return `<div class="wod-rs-condition">${esc(e.name)}: ${esc(l.name)} — ${amount} ${esc(l.type)} for ${l.turns} turn${l.turns > 1 ? "s" : ""}</div>`;
+      }
+      if (e.resisted) return `<div class="wod-rs-line wod-rs-note">${esc(e.name)} resists ${esc(e.status)}</div>`;
+      if (e.already) return `<div class="wod-rs-line wod-rs-note">${esc(e.name)} is already ${esc(e.status)}</div>`;
+      const time = e.turns > 0 ? ` (${e.turns} turn${e.turns > 1 ? "s" : ""})` : "";
+      return `<div class="wod-rs-condition">${esc(e.name)}: ${esc(e.status)}${time}</div>`;
+    });
+  }
+
+  /** STORY-13.9: end-of-round damage (burning, bleeding, lingering rounds). */
+  static #tickEntry(ticks) {
+    if (!ticks?.length) return null;
+    const esc = (v) => foundry.utils?.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/</g, "&lt;");
+    const lines = ticks.map(t => `<div class="wod-rs-line">${esc(t.actorName)} — ${esc(t.effectName)}: <strong>${t.damage} ${esc(t.damageType)}</strong></div>`);
+    return `<div class="wod-rs-entry wod-rs-ticks"><div class="wod-rs-who"><strong>End of round</strong></div>${lines.join("")}</div>`;
   }
 
   static #wrapRoundSummary(round, entries) {
