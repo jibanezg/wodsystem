@@ -1648,6 +1648,26 @@
         "Hint": "Enable if a recent system update broke the visual appearance of character sheets. Loads the pre-cleanup CSS bundle on top of the live one. Refresh required after toggling."
       }
     },
+    "Disguise": {
+      "SetupTitle": "Disguise",
+      "SetupFor": "Monster look for",
+      "DropHint": "Drop an NPC here to copy its picture and name",
+      "PickImage": "Pick a picture",
+      "Name": "Name others see",
+      "NamePlaceholder": "e.g. Rotting Ghoul",
+      "SetupNote": "Other players see this when you switch the disguise on (token HUD mask). The owner and the GM see the real character.",
+      "Save": "Save",
+      "Clear": "Clear look",
+      "HudTooltip": "Disguise on / off (right-click: change the look)",
+      "HudTooltipNoLook": "Disguise: set a monster look first",
+      "DropAll": "Drop all disguises in this scene",
+      "Dropped": "{count} disguise(s) dropped.",
+      "UnknownCreature": "Unknown creature",
+      "GmOnly": "Only the GM can do that.",
+      "NoActor": "This token has no character.",
+      "NoToken": "No token.",
+      "NoLook": "Set a monster look first."
+    },
     "ModesEditor": {
       "Toggle": "Modes & features",
       "Title": "Modes & features",

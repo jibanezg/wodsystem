@@ -28,6 +28,21 @@ export class WodActorSheet extends ActorSheet {
         });
     }
 
+    /**
+     * STORY-14.3 (GM Disguise): a player opening a disguised ally's sheet (token double-click,
+     * a link) gets only the monster's picture and name.
+     * @override
+     */
+    render(force, options) {
+        const disguise = game.wod?.disguise;
+        if (disguise?.blocksSheet?.(this.actor)) {
+            if (force) disguise.showMonster(this.actor);
+            if (this.rendered) this.close();
+            return this;
+        }
+        return super.render(force, options);
+    }
+
     /** @override */
     async close(options) {
         // Clean up trigger button when sheet is closed (with fade out)

@@ -54,6 +54,7 @@ import { WodItem, WodWeapon, WodArmor, WodGear } from "./module/items/wod-item.j
 import { EquipmentLibrary } from "./module/items/equipment-library-service.js"; // STORY-13.1
 import { WodEquipmentLibraryApp } from "./module/apps/wod-equipment-library-app.js"; // STORY-13.3
 import { EquipmentProposals } from "./module/items/equipment-proposals-service.js"; // STORY-13.4
+import { Disguise } from "./module/disguise/disguise.js"; // STORY-14.1: GM Disguise
 
 // Import Specialty Migration (STORY-10.1)
 import { runPlayerMigration, runGmValidationPass } from "./module/migration/specialty-migration.js";
@@ -146,6 +147,8 @@ Hooks.once("init", async function() {
     WodEquipmentLibraryApp.registerAccessPoints(); // Token controls + Items sidebar (STORY-13.3)
     game.wod.equipmentProposals = EquipmentProposals;
     EquipmentProposals.registerHooks(); // STORY-13.4: proposal notifications
+    game.wod.disguise = Disguise; // STORY-14.1: players see disguised allies as monsters (PROP-011)
+    Disguise.registerHooks(); // token HUD mask + "Drop all disguises" (GM)
     registerSpatialEvaluators(); // ADR-022: flanked, rearExposed, highGround
     game.wod.effects.register(new WoundPenaltyProvider());
     game.wod.effects.register(new MovementPenaltyProvider()); // M20: moved past half run → −1 die/yard

@@ -554,9 +554,13 @@ export class MinimapHUD {
             // Determine color based on NPC disposition or ownership
             let tokenColor, borderColor, shadowColor, tokenClass;
             
+            // STORY-14.2 (GM Disguise): an ally disguised to this viewer shows as a hostile NPC
+            const disguise = game.wod?.disguise?.viewOf?.(tokenDoc);
+            const isDisguised = disguise?.disguised === true;
+
             // Check if actor is NPC
-            const isNPC = actor?.system?.miscellaneous?.isNPC === true;
-            const disposition = actor?.system?.miscellaneous?.disposition || "neutral";
+            const isNPC = isDisguised || actor?.system?.miscellaneous?.isNPC === true;
+            const disposition = isDisguised ? "aggressive" : (actor?.system?.miscellaneous?.disposition || "neutral");
             
             if (isNPC) {
                 // NPC tokens: color by disposition
@@ -597,7 +601,9 @@ export class MinimapHUD {
             `);
 
             // Add tooltip with token name
-            if (actor) {
+            if (isDisguised) {
+                tokenIndicator.attr("title", disguise.name);
+            } else if (actor) {
                 tokenIndicator.attr("title", actor.name || "Token");
             }
 

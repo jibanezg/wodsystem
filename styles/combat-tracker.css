@@ -1571,3 +1571,15 @@
 .wod.sheet.actor .toggle-item-modes .modes-count { position: absolute; top: -4px; right: -4px; font-size: 0.65em; line-height: 1; padding: 1px 3px; border-radius: 6px; background: var(--wod-c-accent, #888); color: #000; }
 #wod-equipment-library .wod-lib-modes { width: 100%; margin: 6px 0; }
 #wod-equipment-library .wod-lib-modes h3 { margin: 0 0 2px; font-size: 1em; border: none; }
+
+/* ── STORY-14.1 — GM Disguise ── */
+.wod-disguise-setup .wod-disguise-body { display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+.wod-disguise-setup .wod-disguise-drop { display: flex; align-items: center; gap: 8px; padding: 6px; border: 1px dashed var(--wod-c-border, #666); border-radius: var(--wod-c-radius, 3px); }
+.wod-disguise-setup .wod-disguise-drop.over { border-color: var(--wod-c-accent, #8b6d3f); background: rgba(255,255,255,0.05); }
+.wod-disguise-setup .wod-disguise-drop img { width: 72px; height: 72px; object-fit: contain; border: none; }
+.wod-disguise-setup .wod-disguise-hint, .wod-disguise-setup .wod-disguise-note { opacity: 0.75; font-size: 0.9em; }
+.wod-disguise-setup .wod-disguise-row { display: flex; align-items: center; gap: 6px; }
+.wod-disguise-setup .wod-disguise-row input { flex: 1; }
+.wod-disguise-setup .wod-disguise-footer { display: flex; justify-content: flex-end; gap: 6px; }
+.wod-disguise-setup .wod-disguise-footer button { flex: 0 0 auto; width: auto; }
+#token-hud .wod-hud-disguise.active { border-color: var(--wod-c-accent, #ff6400); box-shadow: 0 0 6px var(--wod-c-accent, #ff6400); }

@@ -1,0 +1,20 @@
+{{!-- STORY-14.1 — GM Disguise setup: a character's monster look. --}}
+<div class="wod-disguise-body">
+  <p class="wod-disguise-for">{{localize 'WODSYSTEM.Disguise.SetupFor'}} <strong>{{actorName}}</strong></p>
+  <div class="wod-disguise-drop" title="{{localize 'WODSYSTEM.Disguise.DropHint'}}">
+    <img src="{{preview}}" alt="">
+    <span class="wod-disguise-hint">{{localize 'WODSYSTEM.Disguise.DropHint'}}</span>
+  </div>
+  <div class="wod-disguise-row">
+    <button type="button" data-action="pickImage"><i class="fa-solid fa-image"></i> {{localize 'WODSYSTEM.Disguise.PickImage'}}</button>
+  </div>
+  <label class="wod-disguise-row">
+    <span>{{localize 'WODSYSTEM.Disguise.Name'}}</span>
+    <input type="text" name="disguiseName" value="{{name}}" placeholder="{{localize 'WODSYSTEM.Disguise.NamePlaceholder'}}">
+  </label>
+  <p class="wod-disguise-note">{{localize 'WODSYSTEM.Disguise.SetupNote'}}</p>
+  <footer class="wod-disguise-footer">
+    {{#if hasLook}}<button type="button" data-action="clear"><i class="fa-solid fa-eraser"></i> {{localize 'WODSYSTEM.Disguise.Clear'}}</button>{{/if}}
+    <button type="button" data-action="save"><i class="fa-solid fa-check"></i> {{localize 'WODSYSTEM.Disguise.Save'}}</button>
+  </footer>
+</div>

@@ -7,6 +7,24 @@ import { WodCombatManager } from "./wod-combat-manager.js";
  */
 export class WodCombatTracker extends CombatTracker {
 
+  /**
+   * STORY-14.2 (GM Disguise): a disguised ally is listed with the monster's name and picture, and
+   * without their resource, for players who see the disguise.
+   * @inheritDoc
+   */
+  async _prepareTurnContext(combat, combatant, index) {
+    const turn = await super._prepareTurnContext(combat, combatant, index);
+    return WodCombatTracker.disguiseTurn(turn, combatant);
+  }
+
+  /** The tracker row as the current user sees it (pure on its inputs, for tests). */
+  static disguiseTurn(turn, combatant, view = game.wod?.disguise?.viewOf) {
+    const token = combatant?.token;
+    const v = token && view ? view(token) : null;
+    if (!v?.disguised) return turn;
+    return { ...turn, name: v.name, img: v.img, resource: null, isOwner: false };
+  }
+
   /** @inheritDoc */
   async _onRender(context, options) {
     await super._onRender(context, options);
