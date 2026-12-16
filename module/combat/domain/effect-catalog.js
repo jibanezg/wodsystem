@@ -309,7 +309,9 @@ export function castFromEffect(entry, ratings, { onSelf = true, area = false, du
   if (entry.mechanic === "modifier") {
     const kinds = p.kinds ?? [p.kind ?? "help"];
     const ons = Array.isArray(p.on) ? p.on : [p.on ?? "difficulty"];
-    result = { kind: kinds.includes(kind) ? kind : kinds[0], on: ons.includes(on) ? on : ons[0], ...(p.max ? { max: p.max } : {}) };
+    result = { kind: kinds.includes(kind) ? kind : kinds[0], on: ons.includes(on) ? on : ons[0], ...(p.max ? { max: p.max } : {}),
+      // Magick Enhances Violence: the bonus is for the one attack it was cast for (C 2194–2196)
+      ...(p.uses === "attack" ? { uses: "attack" } : {}) };
   } else if (entry.mechanic === "condition") {
     result = { kind: "condition", on: "difficulty", condition: p.condition };
   } else {

@@ -6,6 +6,8 @@
  * Built on DialogV2 (ApplicationV2, PROP-001).
  */
 import { CombatSnapshot } from "../combat-snapshot.js";
+import { findCombatantForActor } from "../combatant-lookup.js";
+import { Disguise } from "../../disguise/disguise.js";
 import { sphereRatings, sphereName, quintessenceOf, willpowerOf } from "../domain/mage-traits.js";
 import { difficultyRange, describeResult } from "../domain/cast-effect.js";
 import { castDifficultyArgs, castInstruments } from "../actions/cast-effect-action.js";
@@ -86,16 +88,38 @@ export class WodCastDialog {
   /**
    * Open the window.
    * @param {Actor} actor — the caster
-   * @param {Object} [opts] — { targetNames: string[] }
-   * @returns {Promise<{ cast, save, saveName }|null>} null = closed
+   * @param {Object} [opts] — { combat, casterCombatantId, targets: Actor[] (the canvas targets, picked to start) }
+   * @returns {Promise<{ cast, save, saveName, targets: Actor[] }|null>} null = closed; targets [] = herself
    */
-  static async prompt(actor, { targetNames = [], targetIds = [] } = {}) {
+  static async prompt(actor, { combat = globalThis.game?.combat ?? null, casterCombatantId = null, targets: startTargets = [] } = {}) {
     const DialogV2 = foundry.applications?.api?.DialogV2;
     if (!DialogV2) return null;
     ensureCastStyles();
     await loadEffectCatalog();
-    const onSelf = !targetIds.length || (targetIds.length === 1 && targetIds[0] === actor.id);
     const snapshot = CombatSnapshot.from(actor);
+    // Who she can aim it at: everyone in this combat the user may see (disguised names for players)
+    const isGM = !!globalThis.game?.user?.isGM;
+    const roster = [...(combat?.turns ?? combat?.combatants?.contents ?? [...(combat?.combatants ?? [])])]
+      .filter((c) => c?.actor && (isGM || !c.hidden))
+      .map((c) => {
+        const self = casterCombatantId ? c.id === casterCombatantId : c.actor === actor;
+        let name = c.name ?? c.actor.name;
+        try { name = Disguise.viewOf(c.token ?? null)?.name ?? name; } catch { /* no disguise data */ }
+        return { id: c.id, actor: c.actor, self, name: self ? t("SelfTag", { name }) : name };
+      })
+      .sort((a, b) => Number(b.self) - Number(a.self));
+    const outside = [];
+    const startIds = new Set();
+    for (const a of startTargets ?? []) {
+      const c = combat ? findCombatantForActor(combat, a) : null;
+      if (c && roster.some((r) => r.id === c.id)) startIds.add(c.id);
+      else if (a) outside.push(a.name ?? "?");
+    }
+    const tgtChosen = (form) => [...form.querySelectorAll('input[name="tgt"]')].map((i) => roster.find((r) => r.id === i.value)).filter(Boolean);
+    const onSelfOf = (form) => { const tg = tgtChosen(form); return !tg.length || (tg.length === 1 && tg[0].self); };
+    const tgtTag = (r) => `<span class="wod-cast-tag" data-tgt="${esc(r.id)}">${esc(r.name)}<input type="hidden" name="tgt" value="${esc(r.id)}"><a class="wod-cast-tag-x" title="${esc(t("RemoveTarget"))}">×</a></span>`;
+    const tgtOptions = (chosen) => `<option value="">${esc(t("AddTarget"))}</option>`
+      + roster.filter((r) => !chosen.has(r.id)).map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join("");
     const technocrat = !!snapshot.capabilities?.requiresInstrumentsToCast;
     const ratings = sphereRatings(actor.system);
     const last = WodCastDialog.lastCast(actor) ?? {};
@@ -125,7 +149,7 @@ export class WodCastDialog {
     const instOptions = (chosen) => `<option value="">${esc(t("AddInstrument"))}</option>`
       + instruments.filter((i) => !chosen.has(i.id)).map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
     const instRows = instruments.length
-      ? `<span class="wod-cast-tags">${instruments.filter((i) => picked.has(i.id)).map(instTag).join("")}</span>`
+      ? `<span class="wod-cast-tags wod-cast-inst-tags">${instruments.filter((i) => picked.has(i.id)).map(instTag).join("")}</span>`
         + `<select class="wod-cast-inst-add" ${picked.size >= instruments.length ? "hidden" : ""}>${instOptions(picked)}</select>`
       : `<span class="hint">${t(technocrat ? "NoInstrumentsTechnocrat" : "NoInstruments")}</span>`;
 
@@ -153,8 +177,15 @@ export class WodCastDialog {
       : "";
     const content = `
       <div class="wod-cast-form">
-        <div class="wod-cast-line"><strong>${t("Target")}</strong> ${esc(targetNames.length ? targetNames.join(", ") : t("Self"))}
-          ${targetNames.length > 1 ? `<span class="hint">${t("ExtraTargets", { n: targetNames.length - 1 })}</span>` : ""}</div>
+        <div class="wod-cast-line wod-cast-target"><strong>${t("Target")}</strong>
+          <span class="wod-cast-tgt-pick">
+            <span class="wod-cast-tags wod-cast-tgt-tags">${roster.filter((r) => startIds.has(r.id)).map(tgtTag).join("")}</span>
+            <span class="hint wod-cast-tgt-self" ${startIds.size ? "hidden" : ""}>${esc(t("Self"))}</span>
+            ${roster.length ? `<select class="wod-cast-tgt-add">${tgtOptions(startIds)}</select>` : ""}
+            <span class="hint wod-cast-tgt-extra"></span>
+          </span>
+          <span class="hint wod-cast-tgt-selfonly" hidden>${esc(t("SelfOnly"))}</span>
+          ${outside.length ? `<div class="hint wod-cast-tgt-outside">${esc(t("TargetsOutside", { names: outside.join(", ") }))}</div>` : ""}</div>
         ${effectRow}
         <div class="wod-cast-line wod-cast-spheres wod-cast-free"><strong>${t("Spheres")}</strong> ${sphereRows}</div>
         <div class="wod-cast-line wod-cast-free"><strong>${t("Result")}</strong> ${["hinder", "help", "condition", "other"].map(kindBtn).join("")}</div>
@@ -190,7 +221,7 @@ export class WodCastDialog {
       if (entry) {
         const choices = effectChoices(form, entry);
         return {
-          ...castFromEffect(entry, ratings, { onSelf, ...choices }),
+          ...castFromEffect(entry, ratings, { onSelf: onSelfOf(form), ...choices }),
           effectChoices: choices,
           instrumentIds: [...form.querySelectorAll('input[name="inst"]')].map((i) => i.value),
           quintessence: state.q,
@@ -241,6 +272,13 @@ export class WodCastDialog {
         shownEffect = entry.id;
       }
       const who = entry.who ?? [];
+      const onSelf = onSelfOf(form);
+      // an Effect only for the caster: no targets to pick
+      const selfOnly = !who.includes("targets") && !who.includes("area");
+      const pick = form.querySelector(".wod-cast-tgt-pick");
+      if (pick) pick.hidden = selfOnly;
+      const only = form.querySelector(".wod-cast-tgt-selfonly");
+      if (only) only.hidden = !selfOnly;
       show("subject", (!onSelf || entry.subjectAlways) && subjectsFor(entry).length > 0);
       show("delay", true);
       show("area", who.includes("area") && who.includes("targets"));
@@ -256,13 +294,23 @@ export class WodCastDialog {
       if (isProposed(entry)) lines.push(t("BaseProposed"));
       if (!MECHANICS_BUILT.has(entry.mechanic)) lines.push(t("MechanicPending"));
       if (info) info.innerHTML = lines.map(esc).join("<br>");
-      const needs = effectNeeds(entry, { onSelf, targetCount: Math.max(1, targetIds.length), ...choices });
+      const needs = effectNeeds(entry, { onSelf, targetCount: selfOnly ? 1 : Math.max(1, tgtChosen(form).length), ...choices });
       const gmPicks = entry.base?.chart && entry.base?.by === "gm";
       if (needsEl) needsEl.textContent = gmPicks ? t("NeedsGmChart") : t("Needs", { n: needs.total, steps: needs.steps.map((s) => `${s.label} ${s.value}`).join(" + ") });
       return entry;
     };
     const refresh = (form) => {
+      // targets: "yourself" when none; the extra-target cost when more than one
+      const tg = tgtChosen(form);
+      const selfHint = form.querySelector(".wod-cast-tgt-self");
+      if (selfHint) selfHint.hidden = tg.length > 0;
+      const extra = form.querySelector(".wod-cast-tgt-extra");
+      if (extra) extra.textContent = tg.length > 1 ? t("ExtraTargets", { n: tg.length - 1 }) : "";
       const entry = refreshEffect(form, findEffect(field(form, "effect")?.value ?? ""));
+      if (!entry) {
+        const pick = form.querySelector(".wod-cast-tgt-pick"); if (pick) pick.hidden = false;
+        const only = form.querySelector(".wod-cast-tgt-selfonly"); if (only) only.hidden = true;
+      }
       if (entry) {
         const q = form.querySelector(".wod-cast-q"); if (q) q.textContent = state.q;
         const out = form.querySelector(".wod-cast-diff");
@@ -289,6 +337,7 @@ export class WodCastDialog {
 
     let save = false;
     let saveName = "";
+    let pickedTargets = [];
     const cast = await DialogV2.wait({
       window: { title: t("Title", { name: actor.name }), icon: "fas fa-hat-wizard" },
       classes: ["wod", "wod-cast-dialog"],
@@ -300,6 +349,10 @@ export class WodCastDialog {
           const form = button.form?.querySelector(".wod-cast-form") ?? button.form;
           save = !!field(form, "save")?.checked;
           saveName = field(form, "saveName")?.value?.trim() ?? "";
+          // a self-only Effect ignores picks; none picked = herself
+          const entry = findEffect(field(form, "effect")?.value ?? "");
+          const selfOnly = entry && !(entry.who ?? []).includes("targets") && !(entry.who ?? []).includes("area");
+          pickedTargets = selfOnly ? [] : tgtChosen(form).map((r) => r.actor);
           return read(form);
         },
       }],
@@ -308,6 +361,20 @@ export class WodCastDialog {
         const form = (dialog.element ?? dialog)?.querySelector?.(".wod-cast-form");
         if (!form) return;
         // instruments: pick from the dropdown → a tag; × on a tag → back in the dropdown
+        // targets: same pattern — pick from the dropdown → a tag; × → back in the dropdown
+        const tgtSelect = form.querySelector(".wod-cast-tgt-add");
+        const tgtSync = () => {
+          if (!tgtSelect) return;
+          const chosen = new Set(tgtChosen(form).map((r) => r.id));
+          tgtSelect.innerHTML = tgtOptions(chosen);
+          tgtSelect.hidden = chosen.size >= roster.length;
+        };
+        tgtSelect?.addEventListener("change", () => {
+          const r = roster.find((x) => x.id === tgtSelect.value);
+          if (r && !tgtChosen(form).some((x) => x.id === r.id)) form.querySelector(".wod-cast-tgt-tags")?.insertAdjacentHTML("beforeend", tgtTag(r));
+          tgtSync();
+        });
+        tgtSync();
         const instSelect = form.querySelector(".wod-cast-inst-add");
         const instChosen = () => new Set([...form.querySelectorAll('input[name="inst"]')].map((i) => i.value));
         const instSync = () => {
@@ -318,7 +385,7 @@ export class WodCastDialog {
         };
         instSelect?.addEventListener("change", () => {
           const inst = instruments.find((i) => i.id === instSelect.value);
-          if (inst && !instChosen().has(inst.id)) form.querySelector(".wod-cast-tags")?.insertAdjacentHTML("beforeend", instTag(inst));
+          if (inst && !instChosen().has(inst.id)) form.querySelector(".wod-cast-inst-tags")?.insertAdjacentHTML("beforeend", instTag(inst));
           instSync();
         });
         form.addEventListener("click", (ev) => {
@@ -326,6 +393,7 @@ export class WodCastDialog {
           if (x) {
             x.closest(".wod-cast-tag")?.remove();
             instSync();
+            tgtSync();
             refresh(form);
             return;
           }
@@ -366,6 +434,6 @@ export class WodCastDialog {
       },
     }).catch(() => null);
     if (!cast) return null;
-    return { cast, save, saveName };
+    return { cast, save, saveName, targets: pickedTargets };
   }
 }

@@ -19,7 +19,7 @@
  * Dividing Successes spend, 1 die or 1 difficulty each, no cap (no rule gives one). The GM can
  * change it in the Round Review.
  */
-import { newSteps, stepBase, stepAdd, stepSet, stepClamp, replay } from "../../record/roll-steps.js";
+import { newSteps, stepBase, stepAdd, stepSet, stepClamp, stepNote, replay } from "../../record/roll-steps.js";
 import { castText as tx } from "./cast-text.js";
 
 export const CLASSIFICATION_BONUS = { coincidental: 3, vulgar: 4, "vulgar-witnessed": 5 };
@@ -87,6 +87,7 @@ export function castDifficulty({ spheres = {}, vulgarity = null, modifiers = [],
   let net = 0;
   for (const m of modifiers) {
     const v = Number(m.value) || 0;
+    if (m.note) { stepNote(steps, "difficulty", m.label); continue; }
     if (!v) continue;
     stepAdd(steps, "difficulty", m.label, v);
     net += v;
@@ -137,7 +138,7 @@ export function runningPenalty(running = 0) {
   return Math.floor(Math.max(0, Number(running) || 0) / 2);
 }
 
-export function castModifiers({ instruments = [], sphereKeys = [], quintessence = 0, fastCast = true, weaponInstrument = false, running = 0, extra = [] } = {}) {
+export function castModifiers({ instruments = [], sphereKeys = [], quintessence = 0, fastCast = true, weaponInstrument = false, fastCastReason = null, running = 0, extra = [] } = {}) {
   const out = [];
   const held = runningPenalty(running);
   if (held) out.push({ label: `${running} Effects kept running`, value: held });
@@ -149,6 +150,8 @@ export function castModifiers({ instruments = [], sphereKeys = [], quintessence 
   if (q) out.push({ label: `Quintessence ${q}`, value: -q, quintessence: q });
   // not for martial-arts / Do practitioners or weapon-instrument users (C 2214–2216)
   if (fastCast && !weaponInstrument) out.push({ label: "fast-casting (combat)", value: 1 });
+  // …and when it's left out, the record says why (a note: changes nothing)
+  else if (fastCast && weaponInstrument) out.push({ label: `no fast-casting +1: ${fastCastReason ?? "exempt"}`, value: 0, note: true });
   for (const e of extra) if (Number(e?.value)) out.push({ label: e.label ?? "modifier", value: Number(e.value) });
   return out;
 }
@@ -279,6 +282,7 @@ export function describeResult(result = {}, division = null) {
     const DUR = { turn: "until next turn", scene: "the scene", day: "1 day", story: "1 story", sixMonths: "6 months", storyteller: "Storyteller's option", permanent: "permanent", running: "while concentrating" };
     if (DUR[division.duration]) parts.push(tx(`Duration.${division.duration}`, DUR[division.duration]));
   }
+  if (result.uses === "attack" && (kind === "help" || kind === "hinder")) parts.push(tx("ForNextAttack", "on the next attack only"));
   return parts.join(", ");
 }
 

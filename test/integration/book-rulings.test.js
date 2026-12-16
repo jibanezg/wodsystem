@@ -435,7 +435,18 @@ describe("Fast-casting exemption (core C 2214–2216; HDYDT p.58)", () => {
   it("a weapon picked as an instrument for this cast: no +1 (other instrument rules still apply)", async () => {
     const sword = { _id: "sw", name: "Katana", type: "weapon", system: { weapon_category: "melee-blade", instrument: { isInstrument: true } } };
     await castEffect("sense", { onTarget: false, anaOpts: { items: [sword] }, castExtra: { instrumentIds: ["sw"] } });
-    expect(areteRoll().steps.some((st) => /fast.casting/i.test(st.label))).toBe(false);
+    // no +1 — the record notes why instead (2026-12-16)
+    expect(areteRoll().steps.some((st) => /fast.casting/i.test(st.label) && st.op !== "note")).toBe(false);
+    expect(areteRoll().steps.find((st) => st.op === "note")?.label).toMatch(/no fast-casting \+1: weapon instrument \(Katana\)/);
+  });
+
+  it("the record says why fast-casting was left out: the practice, or the GM's call", async () => {
+    await castEffect("sense", { onTarget: false, anaOpts: { practices: "Martial Arts" } });
+    expect(areteRoll().steps.find((st) => st.op === "note")?.label).toMatch(/martial-arts practice/);
+    expect(areteRoll().difficulty).toBe(4); // the note changes nothing
+    rollCalls.length = 0;
+    await castEffect("sense", { onTarget: false, decision: { noFastCast: true } });
+    expect(areteRoll().steps.find((st) => st.op === "note")?.label).toMatch(/GM's call/);
   });
 
   it("the GM overrides both ways", async () => {

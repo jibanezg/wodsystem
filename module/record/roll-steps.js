@@ -39,6 +39,16 @@ export function stepSet(steps, on, label, value) {
   return steps;
 }
 
+/**
+ * A rule that was checked and did NOT change the number, so the record says why it isn't there
+ * ("no fast-casting +1: martial-arts practice"). Changes nothing on replay.
+ */
+export function stepNote(steps, on, label) {
+  if (!Array.isArray(steps) || !label) return steps;
+  steps.push({ on, op: "note", label: String(label), value: 0 });
+  return steps;
+}
+
 /** Record a clamp only when it changed the number. */
 export function stepClamp(steps, on, before, after, label = null) {
   const b = num(before);
@@ -53,6 +63,7 @@ export function replay(steps, on) {
   let value = null;
   for (const s of steps ?? []) {
     if (s.on !== on) continue;
+    if (s.op === "note") continue; // checked, changed nothing
     if (s.op === "add") value = (value ?? 0) + s.value;
     else value = s.value; // base / set / clamp
   }
@@ -79,6 +90,7 @@ export function stepsLine(steps, on) {
     if (s.on !== on) continue;
     if (s.op === "add") parts.push(`${s.label} ${s.value > 0 ? "+" : "−"}${Math.abs(s.value)}`);
     else if (s.op === "base") parts.push(`${s.label} ${s.value}`);
+    else if (s.op === "note") parts.push(`(${s.label})`);
     else parts.push(`${s.label} → ${s.value}`);
   }
   const r = replay(steps, on);

@@ -67,3 +67,13 @@ describe("sanitizeEffectChoices", () => {
     expect(sanitizeEffectChoices({ durationLevel: 100, delayLevel: 100 })).toMatchObject({ durationLevel: 6, delayLevel: 5 });
   });
 });
+
+describe("castFromEffect — a bonus for one attack (2026-12-16)", () => {
+  const spot = { id: "spot", name: "Spot Weakness", spheres: { entropy: 1 }, who: ["self"], base: { self: 1 }, mechanic: "modifier",
+    params: { kind: "help", on: "difficulty", max: 3, uses: "attack" } };
+  const plain = { ...spot, id: "plain", params: { kind: "help", on: "difficulty", max: 3 } };
+  it("carries `uses: attack` from the catalog to the cast's result", () => {
+    expect(castFromEffect(spot, { entropy: 1 }).result).toMatchObject({ kind: "help", max: 3, uses: "attack" });
+    expect(castFromEffect(plain, { entropy: 1 }).result.uses).toBeUndefined();
+  });
+});

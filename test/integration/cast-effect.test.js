@@ -172,6 +172,42 @@ describe("Cast Effect — difficulty (R02–R04)", () => {
   });
 });
 
+describe("Cast Effect — a bonus for one attack (Magick Enhances Violence, 2026-12-16)", () => {
+  const attack = async (combat, cA, thug) => {
+    rollCalls.length = 0;
+    await WodCombatManager.queueAction(cA, { actionId: "attack-cqc", target: thug });
+    await WodCombatManager.resolveRound(combat, {});
+    return rollCalls.find((r) => r.rollType === "attack") ?? rollCalls[0];
+  };
+
+  it("Spot Weakness: −1 per success on the next attack only, then gone; other rolls untouched", async () => {
+    outcomes = [{ successes: 3 }];
+    const { ana, thug, combat, res } = await cast({ result: { kind: "help", on: "difficulty", max: 3, uses: "attack" }, spheres: { forces: 1 }, targets: ({ ana }) => [ana] });
+    expect(res).toBeTruthy();
+    const marker = ana.effects.find((e) => e.flags?.wodsystem?.castEffect?.nextAttack);
+    expect(marker).toBeTruthy();
+    expect(marker.changes).toEqual([]); // changes no roll by itself
+    expect(marker.name).toMatch(/next attack only/);
+
+    const cA = combat.combatants.get("cbt-ana");
+    const first = await attack(combat, cA, thug);
+    expect(first.steps?.some((st) => /magick on this attack \(Ana\)/.test(st.label) && st.value === -3)).toBe(true);
+    expect(ana.effects.some((e) => e.flags?.wodsystem?.castEffect?.nextAttack)).toBe(false);
+    expect((ana.getFlag("wodsystem", "castTimers") ?? []).length).toBe(0);
+
+    const second = await attack(combat, cA, thug);
+    expect(second.steps?.some((st) => /magick on this attack/.test(st.label))).toBe(false);
+    expect(second.difficulty).toBe(first.difficulty + 3);
+  });
+
+  it("an ordinary help still lasts the turn on every roll", async () => {
+    const { ana } = await cast({ result: { kind: "help", on: "difficulty" }, spheres: { forces: 1 }, targets: ({ ana }) => [ana] });
+    const fx = ana.effects.find((e) => e.flags?.wodsystem?.createdBy === "cast");
+    expect(fx.changes[0]).toMatchObject({ key: "system.modifiers.difficulty" });
+    expect(fx.flags.wodsystem.castEffect.nextAttack).toBeUndefined();
+  });
+});
+
 describe("Cast Effect — instruments from the sheet's Focus list (2026-12-16)", () => {
   it("an instrument written on the sheet counts for the Enlightened Scientist; several can be used at once", async () => {
     const device = { id: "dev", name: "Device", type: "gear", system: { instrument: { isInstrument: true, isPersonalized: true } } };

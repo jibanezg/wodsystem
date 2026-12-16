@@ -42,9 +42,16 @@ export function castInstruments(snapshot) {
  * Detected from capabilities and the instruments picked for this cast; the GM can override.
  */
 export function fastCastExempt(snapshot, cast = {}) {
-  if (snapshot?.capabilities?.martialPractice || snapshot?.capabilities?.isWeaponAnInstrument) return true;
+  return fastCastExemptReason(snapshot, cast) != null;
+}
+
+/** Why the caster is exempt from fast-casting (detected), or null. */
+export function fastCastExemptReason(snapshot, cast = {}) {
+  if (snapshot?.capabilities?.martialPractice) return "martial-arts practice";
+  if (snapshot?.capabilities?.isWeaponAnInstrument) return "weapon instrument (equipped)";
   const chosen = new Set(cast.instrumentIds ?? []);
-  return castInstruments(snapshot).some((i) => i.isWeapon && chosen.has(i.id));
+  const weapon = castInstruments(snapshot).find((i) => i.isWeapon && chosen.has(i.id));
+  return weapon ? `weapon instrument (${weapon.name})` : null;
 }
 
 /** The cast's difficulty pieces, before the GM's classification. */
@@ -59,6 +66,9 @@ export function castDifficultyArgs(snapshot, cast = {}) {
     fastCast: cast.fastCast !== false,
     // exempt from fast-casting: the GM's call (cast.weaponInstrument), else detected
     weaponInstrument: cast.weaponInstrument ?? fastCastExempt(snapshot, cast),
+    fastCastReason: cast.weaponInstrument != null
+      ? (fastCastExemptReason(snapshot, cast) ? `${fastCastExemptReason(snapshot, cast)}, GM confirmed` : "GM's call")
+      : fastCastExemptReason(snapshot, cast),
     running: snapshot?.runningEffects ?? 0,
     extra: cast.extraModifiers ?? [],
   });

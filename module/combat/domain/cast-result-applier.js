@@ -80,12 +80,17 @@ export class CastResultApplier {
           const mod = resultModifier(result.kind, result.on, division.strength);
           if (!mod) { out.push({ name: target.name, applied: false }); continue; }
           const label = describeResult(result, division);
+          // For one attack (Magick Enhances Violence): a marker that changes no roll until the attack
+          // takes it (takeNextAttack); otherwise a modifier on every roll for as long as it lasts
+          const nextAttack = result.uses === "attack"
+            ? { on: mod.key.endsWith("pool") ? "dice" : "difficulty", value: mod.value }
+            : null;
           const [effect] = await target.createEmbeddedDocuments("ActiveEffect", [{
             name: `${label} — ${caster?.name ?? "magick"}`,
             img: result.kind === "help" ? "icons/svg/upgrade.svg" : "icons/svg/downgrade.svg",
             description: tx("CastBy", "Cast by {name}.", { name: caster?.name ?? "?" }),
-            changes: [{ key: mod.key, mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2, value: String(mod.value) }],
-            flags: { wodsystem: { createdBy: "cast", castEffect: { ...timerBase, kind: result.kind } } },
+            changes: nextAttack ? [] : [{ key: mod.key, mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2, value: String(mod.value) }],
+            flags: { wodsystem: { createdBy: "cast", castEffect: { ...timerBase, kind: result.kind, ...(nextAttack ? { nextAttack, max: result.max ?? null } : {}) } } },
           }]) ?? [];
           await CastResultApplier.#addTimer(target, { ...timerBase, kind: "effect", effectId: effect?.id ?? null });
           out.push({ name: target.name, applied: true, note: label });
@@ -100,6 +105,36 @@ export class CastResultApplier {
         out.push({ name: target?.name, applied: false, error: err.message });
       }
     }
+    return out;
+  }
+
+  /**
+   * The actor attacks: the one-attack cast bonuses it holds are spent (removed with their timers).
+   * Several at once are limited to the largest Effect maximum (Magick Enhances Violence: "up to a
+   * maximum modifier of −3", C 2194–2196).
+   * @returns {Promise<Array<{ on: "difficulty"|"dice", value: number, label: string }>>}
+   */
+  static async takeNextAttack(actor) {
+    const held = [...(actor?.effects ?? [])].filter((e) => e?.flags?.wodsystem?.castEffect?.nextAttack);
+    if (!held.length) return [];
+    const out = [];
+    for (const on of ["difficulty", "dice"]) {
+      const mine = held.filter((e) => e.flags.wodsystem.castEffect.nextAttack.on === on);
+      if (!mine.length) continue;
+      const sum = mine.reduce((n, e) => n + (Number(e.flags.wodsystem.castEffect.nextAttack.value) || 0), 0);
+      const max = Math.max(0, ...mine.map((e) => Number(e.flags.wodsystem.castEffect.max) || 0));
+      const value = max ? Math.max(-max, Math.min(max, sum)) : sum;
+      const casters = [...new Set(mine.map((e) => e.flags.wodsystem.castEffect.casterName).filter(Boolean))].join(", ");
+      if (value) out.push({ on, value, label: tx("NextAttack", "magick on this attack ({names})", { names: casters || "?" }) });
+    }
+    const ids = held.map((e) => e.id).filter(Boolean);
+    try {
+      const live = ids.filter((id) => actor.effects?.get?.(id) ?? [...(actor.effects ?? [])].some((e) => e.id === id));
+      if (live.length) await actor.deleteEmbeddedDocuments("ActiveEffect", live);
+      const timers = actor.getFlag?.("wodsystem", TIMERS) ?? [];
+      const left = timers.filter((t) => !(t.kind === "effect" && ids.includes(t.effectId)));
+      if (left.length !== timers.length) await actor.setFlag("wodsystem", TIMERS, left);
+    } catch (err) { console.error("CastResultApplier.takeNextAttack", err); }
     return out;
   }
 

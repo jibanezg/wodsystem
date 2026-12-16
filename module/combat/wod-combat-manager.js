@@ -40,6 +40,8 @@ import { soakAndApply } from "./domain/area-attack.js";
 import { castDifficulty, defaultNeeded, RESULT_KINDS, describeResult, highestSphere, quintessenceThatCounts, partialSuccess, RETRY_LIMIT, mindDifficulty, withBitOfSpirit, BELIEVABILITY, disbeliefMethods, disbeliefPool } from "./domain/cast-effect.js"; // PROP-009
 import { castDifficultyArgs, castInstruments } from "./actions/cast-effect-action.js";
 const CAST_ATTEMPT_FLAG = "castAttempt";
+// the actions a cast's one-attack bonus is spent on (Magick Enhances Violence)
+const ATTACK_ACTIONS = new Set(["attack-melee", "attack-cqc", "attack-ranged"]);
 import { CastResultApplier, CAST_CONDITIONS } from "./domain/cast-result-applier.js";
 import { castText as tx } from "./domain/cast-text.js";
 import { quintessenceOf, quintessencePath, sphereRatings, sphereName, willpowerOf } from "./domain/mage-traits.js";
@@ -2660,7 +2662,8 @@ export class WodCombatManager {
       name: String(cast.name ?? "").slice(0, 80) || null,
       spheres,
       result: { kind, on: cast.result?.on === "dice" ? "dice" : "difficulty", condition,
-        ...(Number(cast.result?.max) > 0 ? { max: Math.trunc(Number(cast.result.max)) } : {}) }, // an Effect's limit (Spot Weakness: −3)
+        ...(Number(cast.result?.max) > 0 ? { max: Math.trunc(Number(cast.result.max)) } : {}), // an Effect's limit (Spot Weakness: −3)
+        ...((kind === "help" || kind === "hinder") && cast.result?.uses === "attack" ? { uses: "attack" } : {}) }, // spent on the next attack
       instrumentIds,
       quintessence,
       willpower,
@@ -3161,6 +3164,17 @@ export class WodCombatManager {
       // Remove the ActiveEffect
       if (game.wod?.coreEffectsManager) {
         await game.wod.coreEffectsManager.disableCoreEffect(actor, "aiming", "combat");
+      }
+    }
+
+    // PROP-009: a cast bonus for one attack (Spot Weakness, Velocity Boost…) — spent on this one
+    if (ATTACK_ACTIONS.has(actionId)) {
+      for (const m of await CastResultApplier.takeNextAttack(actor)) {
+        if (m.on === "dice") context.pool = (context.pool ?? 0) + m.value;
+        else context.difficulty = (context.difficulty ?? 6) + m.value;
+        if (Array.isArray(context.steps)) stepAdd(context.steps, m.on === "dice" ? "pool" : "difficulty", m.label, m.value);
+        context._consumedEffects = context._consumedEffects ?? [];
+        context._consumedEffects.push({ effectId: "cast-next-attack", bonus: m.value, label: m.label });
       }
     }
 

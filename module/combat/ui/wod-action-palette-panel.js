@@ -935,16 +935,18 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
   /** PROP-009: declare a cast at the canvas targets (or self). */
   async #declareCast(combatant, quickCastId, actionIndex) {
     const actor = combatant.actor;
-    const targets = [...(game.user?.targets ?? [])].map(t => t.actor).filter(Boolean);
+    let targets = [...(game.user?.targets ?? [])].map(t => t.actor).filter(Boolean);
     let cast;
     let picked = null;
     if (quickCastId === "retry") cast = { continueAttempt: true };
     else if (quickCastId === "last") cast = WodCastDialog.lastCast(actor);
     else if (quickCastId) cast = WodCastDialog.savedCasts(actor).find(c => c.id === quickCastId)?.cast ?? null;
     if (!cast) {
-      picked = await WodCastDialog.prompt(actor, { targetNames: targets.map(t => t.name), targetIds: targets.map(t => t.id) });
+      // the canvas targets start picked; the window can add or remove anyone in the combat
+      picked = await WodCastDialog.prompt(actor, { combat: combatant.combat ?? combatant.parent ?? game.combat, casterCombatantId: combatant.id, targets });
       if (!picked) return; // closed: nothing declared
       cast = picked.cast;
+      targets = picked.targets ?? [];
     }
     // PROP-014: a remembered catalog Effect is rebuilt for these targets
     if (!picked && !cast.continueAttempt) cast = await WodCastDialog.rebuild(actor, cast, targets.map(t => t.id));
