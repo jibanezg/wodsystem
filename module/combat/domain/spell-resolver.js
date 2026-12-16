@@ -1,5 +1,6 @@
 import { CombatSnapshot } from "../combat-snapshot.js";
 import { ParadoxTracker } from "./paradox-tracker.js";
+import { newSteps, stepBase, stepAdd, stepClamp, replay } from "../../record/roll-steps.js";
 
 /**
  * SpellResolver — Handles Mage/Technocrat cast-effect modes.
@@ -10,6 +11,19 @@ import { ParadoxTracker } from "./paradox-tracker.js";
  * R09: Successful vulgar = +1 Paradox regardless of witnesses. Witnesses only affect botch amounts.
  */
 export class SpellResolver {
+
+  /** PROP-013: how an Arete roll's pool and difficulty are built (mirrors the code below). */
+  static areteSteps(aretePool, config = {}, diffReduction = 0) {
+    const steps = newSteps();
+    stepBase(steps, "pool", "Arete / Enlightenment", aretePool);
+    if (config.isRote) stepAdd(steps, "pool", "rote", 1);
+    stepBase(steps, "difficulty", config.difficultyLabel ?? "cast difficulty (cast window / GM)", config.difficulty ?? 6);
+    stepAdd(steps, "difficulty", "violence enhances magick", -diffReduction);
+    if (config.isFastCast && !config.isWeaponInstrument) stepAdd(steps, "difficulty", "fast casting", 1);
+    const before = replay(steps, "difficulty");
+    stepClamp(steps, "difficulty", before, Math.max(3, Math.min(10, before)));
+    return steps;
+  }
 
   /**
    * Resolve a non-combat / utility Effect (Arete roll only, no target).
@@ -29,6 +43,8 @@ export class SpellResolver {
 
     const areteRoll = await WodDicePool.roll({
       rollType: "arete",
+      label: `Arete — ${config.effectName ?? config.name ?? "magick"}`,
+      steps: SpellResolver.areteSteps(aretePool, config, 0),
       actor: caster,
       pool,
       difficulty,
@@ -71,6 +87,8 @@ export class SpellResolver {
 
     const areteRoll = await WodDicePool.roll({
       rollType: "arete",
+      label: `Arete — ${config.effectName ?? config.name ?? "magick"}`,
+      steps: SpellResolver.areteSteps(aretePool, config, 0),
       actor: caster,
       pool: aretePool + (config.isRote ? 1 : 0),
       difficulty: areteDiff,
@@ -117,6 +135,8 @@ export class SpellResolver {
 
     const areteRoll = await WodDicePool.roll({
       rollType: "arete",
+      label: `Arete — ${config.effectName ?? config.name ?? "magick"}`,
+      steps: SpellResolver.areteSteps(aretePool, config, diffReduction),
       actor: caster,
       pool: aretePool + (config.isRote ? 1 : 0),
       difficulty: areteDiff,
@@ -151,6 +171,8 @@ export class SpellResolver {
 
     const areteRoll = await WodDicePool.roll({
       rollType: "arete",
+      label: `Arete — ${config.effectName ?? config.name ?? "magick"}`,
+      steps: SpellResolver.areteSteps(aretePool, config, 0),
       actor: caster,
       pool: aretePool + (config.isRote ? 1 : 0),
       difficulty: areteDiff,

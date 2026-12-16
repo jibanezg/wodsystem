@@ -6,9 +6,9 @@ describe('WodSettings', () => {
   });
 
   describe('register()', () => {
-    it('registers exactly 24 settings (incl. sheetRollWoundPenalties)', () => {
+    it('registers exactly 25 settings (incl. sheetRollWoundPenalties, recordRolls)', () => {
       WodSettings.register();
-      expect(game.settings.register).toHaveBeenCalledTimes(24);
+      expect(game.settings.register).toHaveBeenCalledTimes(25);
     });
 
     // STORY-11.11 Phase 0: legacy stylesheet rollback flag

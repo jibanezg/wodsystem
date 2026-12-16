@@ -9,7 +9,7 @@ import { WodCombatActionRegistry } from '../../module/combat/wod-combat-action-r
 import { registerActions } from '../../module/combat/actions/register-actions.js';
 import { ManeuverRegistry, registerManeuvers } from '../../module/combat/domain/maneuver-registry.js';
 import { CombatMemory } from '../../module/combat/domain/combat-memory.js';
-import { CombatTrace } from '../../module/combat/combat-trace.js';
+import { RollRecord } from '../../module/record/roll-record.js';
 
 function makeActor(opts = {}) {
   return {
@@ -69,7 +69,7 @@ function queueRolls(...rolls) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  CombatTrace.clear();
+  RollRecord._reset();
   rollQueue = [];
 
   global.WodDicePool = {
@@ -85,7 +85,7 @@ beforeEach(() => {
     actions: registry,
     maneuvers,
     combat: WodCombatManager,
-    trace: CombatTrace,
+    record: RollRecord,
     coreEffectsManager: {
       enableCoreEffect: vi.fn(async () => {}),
       disableCoreEffect: vi.fn(async () => {}),
@@ -123,9 +123,9 @@ describe('Epic 9 — resolveRound delegates to resolveAction', () => {
     expect(result.resolutions[0].skipped).toBe(false);
 
     // Trace should have entries from resolveAction (not just resolveRound)
-    const traces = CombatTrace.entries;
-    expect(traces.some(t => t.evt === "action-declared")).toBe(true);
-    expect(traces.some(t => t.evt === "resolved" || t.evt === "round-action-start")).toBe(true);
+    const traces = RollRecord.entries;
+    expect(traces.some(t => t.type === "action-declared")).toBe(true);
+    expect(traces.some(t => t.type === "resolved" || t.type === "round-action-start")).toBe(true);
   });
 
   it('maneuverId flows through declaration → resolveAction', async () => {

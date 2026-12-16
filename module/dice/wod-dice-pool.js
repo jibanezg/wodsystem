@@ -9,6 +9,8 @@
  * ADR-022: WodDicePool only applies direction:"self" modifiers.
  * Opponent-directed modifiers are applied by the CALLER before passing rollContext.
  */
+import { newSteps, explain, stepAdd, stepClamp } from "../record/roll-steps.js";
+
 export class WodDicePool {
 
   // ─── Static API (STORY-005) ───────────────────────────────────────
@@ -45,6 +47,12 @@ export class WodDicePool {
     // Merge registry modifiers + caller-supplied modifiers
     const allModifiers = [...registryModifiers, ...extraModifiers];
 
+    // PROP-013: how this roll's pool and difficulty were built (the caller's steps, then ours)
+    const steps = newSteps(rollContext.steps);
+    explain(steps, "pool", basePool, "asked for");
+    explain(steps, "difficulty", baseDifficulty, "asked for");
+    const modLabel = (m) => m.label ?? m.name ?? m.source ?? m.reason ?? m.type;
+
     // Apply modifiers by type
     let finalPool = basePool;
     let finalDifficulty = baseDifficulty;
@@ -56,9 +64,11 @@ export class WodDicePool {
       switch (mod.type) {
         case "dice":
           finalPool += mod.value;
+          stepAdd(steps, "pool", modLabel(mod), mod.value);
           break;
         case "difficulty":
           finalDifficulty += mod.value;
+          stepAdd(steps, "difficulty", modLabel(mod), mod.value);
           break;
         case "autoSuccess":
           autoSuccesses += mod.value;
@@ -71,16 +81,21 @@ export class WodDicePool {
           break;
         default:
           finalPool += mod.value; // legacy fallback
+          stepAdd(steps, "pool", modLabel(mod), mod.value);
       }
     }
 
     // Clamp (guard against NaN from bad modifier values or bad input)
+    const poolBefore = finalPool;
+    const diffBefore = finalDifficulty;
     if (!Number.isFinite(finalPool)) {
       finalPool = 1;
     }
     finalPool = Math.max(1, finalPool);
     if (!Number.isFinite(finalDifficulty)) finalDifficulty = 6;
     finalDifficulty = Math.max(2, Math.min(10, finalDifficulty));
+    stepClamp(steps, "pool", poolBefore, finalPool, "at least 1 die");
+    stepClamp(steps, "difficulty", diffBefore, finalDifficulty);
 
     // Roll Nd10
     const roll = new Roll(`${finalPool}d10`);
@@ -119,7 +134,7 @@ export class WodDicePool {
     // A Willpower success can't be cancelled, so a roll that spent one can't botch.
     const botch = rawDiceSuccesses === 0 && rolledOnes > 0 && willpowerSuccesses === 0;
 
-    return {
+    const result = {
       successes: Math.max(0, successes) + willpowerSuccesses,
       willpowerSuccesses,
       ones,
@@ -129,7 +144,26 @@ export class WodDicePool {
       modifiers: allModifiers,
       finalPool,
       finalDifficulty,
+      steps,
     };
+
+    // PROP-013: every roll goes into the Roll Record (silent; never breaks a roll)
+    try {
+      const rec = game.wod?.record?.roll?.({
+        actor, rollType: rollContext.rollType ?? "roll",
+        label: rollContext.label ?? rollContext.weaponName ?? rollContext.rollType ?? "Roll",
+        target: rollContext.target ?? rollContext.targetActor ?? null,
+        weapon: rollContext.weaponName ?? null,
+        action: rollContext.actionId ?? null,
+        maneuver: rollContext.maneuverLabel ?? rollContext.maneuverId ?? null,
+        pool: basePool, difficulty: baseDifficulty, finalPool, finalDifficulty,
+        specialty, dice, successes: result.successes, ones, botch, willpower: willpowerSuccesses,
+        steps,
+      });
+      if (rec) result.recordId = rec.id;
+    } catch (err) { console.warn("[WoD] roll record failed", err); }
+
+    return result;
   }
 
   // ─── Instance API (legacy — preserved for backward compatibility) ──
@@ -217,6 +251,9 @@ export class WodDicePool {
 
     return {
       roll,
+      basePool: this.poolSize,
+      baseDifficulty: this.difficulty,
+      appliedModifiers: this.modifiers,
       successes: finalSuccesses,
       willpowerSuccesses,
       ones,

@@ -3,6 +3,7 @@ import { equippedRangedWeapon, isBow } from "../domain/ranged-weapon.js";
 import { roundEffects, shotArea, shotDamage } from "../../items/ammunition.js";
 import { strengthPenalty, statusCauses, sightsFor, lingeringFromRound } from "../../items/item-effects.js";
 import { hasFeature } from "../../items/feature-registry.js";
+import { newSteps, stepBase, stepAdd } from "../../record/roll-steps.js";
 
 /**
  * Attack Ranged — Dex + Firearms (Athletics for thrown weapons, Archery for bows), diff per range.
@@ -31,40 +32,54 @@ export const AttackRangedAction = {
         : (snapshot.system?.abilities?.firearms ?? 0);
 
     let pool = dex + skill;
+    // PROP-013: how the pool and difficulty are built
+    const skillName = isThrown ? "Athletics" : bow ? "Archery" : "Firearms";
+    const steps = newSteps();
+    stepBase(steps, "pool", "Dexterity", dex);
+    stepAdd(steps, "pool", skillName, skill);
     // M20: within the listed Range the difficulty is 6, unless the weapon lists its own (DIF).
     // The range band (point-blank −2, long +2) is applied at resolution from token distance.
     const weaponDifficulty = Number(weapon?.system?.difficulty);
     let difficulty = context.rangeDifficulty
       ?? (Number.isFinite(weaponDifficulty) && weaponDifficulty > 0 ? weaponDifficulty : 6);
+    if (context.rangeDifficulty != null) stepBase(steps, "difficulty", "range difficulty (given)", difficulty);
+    else if (Number.isFinite(weaponDifficulty) && weaponDifficulty > 0) stepBase(steps, "difficulty", `${weapon?.name ?? "weapon"} difficulty`, difficulty);
+    else stepBase(steps, "difficulty", "ranged attack (M20)", difficulty);
     // M20 untrained: Firearms is a Skill, so shooting with no dots is +1 difficulty.
     // (Thrown weapons use Athletics, a Talent — no untrained penalty.)
     const untrainedFirearms = !isThrown && !bow && skill <= 0;
-    if (untrainedFirearms) difficulty += 1;
-    if (bow && skill <= 0) difficulty += 2;
+    if (untrainedFirearms) { difficulty += 1; stepAdd(steps, "difficulty", "untrained (no Firearms)", 1); }
+    if (bow && skill <= 0) { difficulty += 2; stepAdd(steps, "difficulty", "untrained (no Archery)", 2); }
 
     // Fire mode modifiers (R13)
     // Strafing is full-auto hosed across several targets: same dice and difficulty (M20)
     if (context.fireMode === "autofire" || context.fireMode === "strafe") {
       pool += 10;
       difficulty += 2;
+      stepAdd(steps, "pool", context.fireMode === "strafe" ? "strafing" : "full auto", 10);
+      stepAdd(steps, "difficulty", context.fireMode === "strafe" ? "strafing" : "full auto", 2);
     } else if (context.fireMode === "burst") {
       pool += 3;
       difficulty += 1;
+      stepAdd(steps, "pool", "3-round burst", 3);
+      stepAdd(steps, "difficulty", "3-round burst", 1);
     }
 
     // Aiming bonus (R16): +1 die/turn, max Perception
     if (context.aimingBonus) {
       pool += context.aimingBonus;
+      stepAdd(steps, "pool", "aiming", context.aimingBonus);
     }
 
     // Cover modifier on difficulty (R17)
     if (context.coverModifier) {
       difficulty += context.coverModifier;
+      stepAdd(steps, "difficulty", "cover", context.coverModifier);
     }
 
     // STORY-13.9: too heavy for this Strength (the Bolan: Strength 3) — +1 difficulty per dot short
     const heavy = strengthPenalty(weapon?.system, snapshot.system?.attributes?.strength ?? 0);
-    if (heavy) difficulty += heavy.value;
+    if (heavy) { difficulty += heavy.value; stepAdd(steps, "difficulty", heavy.label ?? "too heavy for this Strength", heavy.value); }
 
     // STORY-13.8: the round loaded in this clip (special ammo; a launcher's grenade / rocket)
     const round = weapon ? roundEffects(snapshot.items ?? [], weapon.system) : null;
@@ -87,6 +102,7 @@ export const AttackRangedAction = {
       attackType: "ranged",
       pool,
       difficulty,
+      steps,
       damageBase,
       damageType: dmg.type ?? "L",
       weaponName: round?.name ? `${weapon?.name ?? "Ranged Weapon"} (${round.name})` : (weapon?.name ?? "Ranged Weapon"),

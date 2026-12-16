@@ -30,11 +30,18 @@ export class SpatialDetector {
     for (const [, def] of SpatialDetector.#evaluators) {
       try {
         if (def.evaluator(attacker, target, scene)) {
+          // PROP-013: why it matched, for the Roll Record
+          let detail = null;
+          try {
+            const angle = SpatialDetector.computeAngle(attacker, target);
+            detail = `target facing ${Math.round(target.rotation ?? 0)}°, attacker ${Math.round(angle)}° off it, elevation ${attacker.elevation ?? 0} vs ${target.elevation ?? 0}`;
+          } catch { /* no positions */ }
           suggestions.push({
             conditionId: def.conditionId,
             label: def.label,
             direction: def.direction ?? "opponent",
             modifier: def.modifier ?? null,
+            detail,
           });
         }
       } catch (err) {

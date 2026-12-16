@@ -1,0 +1,146 @@
+{{!-- STORY-15.2 — Puzzle window: the board (players) + the GM control panel. --}}
+<div class="pz-layout {{#if gmScreen}}pz-gm{{/if}}">
+  {{#if missing}}
+  <div class="pz-empty-state"><i class="fa-solid fa-puzzle-piece"></i><p>{{localize 'WODSYSTEM.Puzzle.Gone'}}</p></div>
+  {{else}}
+  <div class="pz-stage">
+    {{#if outcome}}<div class="pz-banner outcome-{{view.outcome}}"><i class="fa-solid {{#if (eq view.outcome 'released')}}fa-lock-open{{else}}fa-skull{{/if}}"></i> {{outcome}}</div>{{/if}}
+    {{#if view.waiting}}<div class="pz-banner waiting"><i class="fa-solid fa-hourglass-half fa-spin-pulse"></i> {{waitingText}}</div>{{/if}}
+    {{#if view.seeAs}}<div class="pz-banner preview"><i class="fa-solid fa-eye"></i> {{seeAsName}}</div>{{/if}}
+    <div class="pz-frame">
+      <div class="pz-board" style="{{boardStyle}}">
+        {{#each pieces}}
+        <div class="pz-piece pz-{{type}} {{#if clickable}}clickable{{/if}} {{#if glow}}glow{{/if}} {{#if color}}colored{{/if}} {{#if pending}}pending{{/if}} {{#if selected}}selected{{/if}} {{#if hiddenForPlayers}}gm-hidden{{/if}}"
+             style="{{style}}" data-piece-id="{{id}}" {{#unless isCode}}{{#unless isNarration}}data-action="piece"{{/unless}}{{/unless}}
+             {{#if name}}data-tooltip="{{name}}"{{/if}}>
+          {{#if isPicture}}{{#if img}}<img src="{{img}}" alt="">{{/if}}{{#if text}}<span class="pz-caption">{{text}}</span>{{/if}}{{/if}}
+          {{#if isText}}<div class="pz-text-body">{{text}}</div>{{/if}}
+          {{#if isButton}}<span class="pz-cap"></span>{{#if img}}<img src="{{img}}" alt="">{{/if}}<span class="pz-label">{{text}}</span>{{/if}}
+          {{#if isCode}}
+            <div class="pz-code-field">
+              <input type="text" data-code="{{id}}" value="{{draft}}" {{#unless clickable}}disabled{{/unless}} autocomplete="off" spellcheck="false">
+              <button type="button" data-action="submitCode" {{#unless clickable}}disabled{{/unless}}><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+            </div>
+            {{#if @root.isGM}}<span class="pz-gm-tag" data-action="piece"><i class="fa-solid fa-gear"></i></span>{{/if}}
+          {{/if}}
+          {{#if isNarration}}
+            <div class="pz-terminal">
+              <div class="pz-narration-lines">
+                {{#each narration}}<p class="{{#if private}}private{{/if}}">{{text}}</p>{{else}}<p class="pz-cursor">&nbsp;</p>{{/each}}
+              </div>
+            </div>
+            {{#if @root.isGM}}<span class="pz-gm-tag" data-action="piece"><i class="fa-solid fa-gear"></i></span>{{/if}}
+          {{/if}}
+          {{#if mark}}<span class="pz-mark"><i class="fa-solid fa-star"></i> {{mark}}</span>{{/if}}
+          {{#if pending}}<span class="pz-pending-dot"></span>{{/if}}
+        </div>
+        {{/each}}
+      </div>
+    </div>
+    {{#unless pieces.length}}<div class="pz-empty-state small"><p>{{localize 'WODSYSTEM.Puzzle.NothingVisible'}}</p></div>{{/unless}}
+  </div>
+
+  {{#if gmScreen}}
+  <aside class="pz-inspector">
+    {{#if requests.length}}
+    <section class="pz-card attention">
+      <header class="pz-card-head"><i class="fa-solid fa-bell"></i> {{localize 'WODSYSTEM.Puzzle.Requests'}} <span class="pz-count">{{requests.length}}</span></header>
+      {{#each requests}}
+      <div class="pz-request {{#if final}}final{{/if}}">
+        <div class="pz-request-text"><strong>{{who}}</strong> <i class="fa-solid fa-arrow-right"></i> {{piece}}{{#if value}} <code>{{value}}</code>{{/if}}
+          {{#if final}}<span class="pz-badge warn">{{localize 'WODSYSTEM.Puzzle.Decision'}}</span>{{/if}}</div>
+        <div class="pz-request-buttons">
+          <button type="button" class="pz-btn small ok" data-action="approve" data-request="{{id}}"><i class="fa-solid fa-check"></i><span>{{localize 'WODSYSTEM.Puzzle.Approve'}}</span></button>
+          <button type="button" class="pz-btn small danger" data-action="reject" data-request="{{id}}"><i class="fa-solid fa-xmark"></i><span>{{localize 'WODSYSTEM.Puzzle.Reject'}}</span></button>
+        </div>
+      </div>
+      {{/each}}
+    </section>
+    {{/if}}
+
+    <section class="pz-card">
+      <header class="pz-card-head"><i class="fa-solid fa-circle-info"></i> {{localize 'WODSYSTEM.Puzzle.State'}}</header>
+      {{#if kindStatus}}<p class="pz-status">{{kindStatus}}</p>{{/if}}
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.SeeAs'}}</span>
+        <select data-see-as>{{#each seeAsOptions}}<option value="{{id}}" {{#if selected}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+      </label>
+    </section>
+
+    <section class="pz-card">
+      <header class="pz-card-head"><i class="fa-solid fa-hand-pointer"></i> {{localize 'WODSYSTEM.Puzzle.Piece'}}{{#if sel}}: <span class="pz-accent">{{sel.name}}</span>{{/if}}</header>
+      {{#if sel}}
+        <p class="pz-muted">{{sel.type}}{{#if sel.solution}} · <i class="fa-solid fa-key"></i> {{sel.solution}}{{/if}}{{#if sel.answer}} · <i class="fa-solid fa-key"></i> {{sel.answer}}{{/if}}</p>
+        {{#if sel.hasLooks}}
+        <div class="pz-segment">
+          {{#each sel.looks}}<button type="button" class="{{#if current}}on{{/if}}" data-action="setLookAll" data-look="{{id}}">{{name}}</button>{{/each}}
+        </div>
+        {{/if}}
+        <div class="pz-btn-row">
+          <button type="button" class="pz-btn small" data-action="toggleHidden">{{#if sel.hidden}}<i class="fa-solid fa-eye"></i><span>{{localize 'WODSYSTEM.Puzzle.ShowAll'}}</span>{{else}}<i class="fa-solid fa-eye-slash"></i><span>{{localize 'WODSYSTEM.Puzzle.HideAll'}}</span>{{/if}}</button>
+          <button type="button" class="pz-btn small" data-action="toggleLockPiece">{{#if sel.locked}}<i class="fa-solid fa-lock-open"></i><span>{{localize 'WODSYSTEM.Puzzle.Unlock'}}</span>{{else}}<i class="fa-solid fa-lock"></i><span>{{localize 'WODSYSTEM.Puzzle.Lock'}}</span>{{/if}}</button>
+        </div>
+        {{#if sel.isText}}
+        <div class="pz-inline"><input type="text" name="pzText" value="{{sel.text}}"><button type="button" class="pz-btn small" data-action="setText"><i class="fa-solid fa-check"></i></button></div>
+        {{/if}}
+        {{#if sel.perPlayer.length}}
+        <div class="pz-per-player">
+          {{#each sel.perPlayer}}
+          <div class="pz-player-row">
+            <span class="pz-player-name">{{name}}</span>
+            <button type="button" class="pz-icon-btn {{#unless visible}}off{{/unless}}" data-action="togglePlayerHidden" data-user="{{id}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.ToggleForPlayer'}}">{{#if visible}}<i class="fa-solid fa-eye"></i>{{else}}<i class="fa-solid fa-eye-slash"></i>{{/if}}</button>
+            {{#if ../sel.hasLooks}}<select data-player-look="{{id}}">{{#each looks}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>{{/if}}
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+      {{else}}
+        <p class="pz-muted">{{localize 'WODSYSTEM.Puzzle.ClickToSelect'}}</p>
+      {{/if}}
+    </section>
+
+    <section class="pz-card">
+      <header class="pz-card-head"><i class="fa-solid fa-terminal"></i> {{localize 'WODSYSTEM.Puzzle.Narration'}}</header>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.To'}}</span>
+        <select name="pzTo">{{#each targets}}<option value="{{id}}">{{name}}</option>{{/each}}</select>
+      </label>
+      {{#if lines.length}}
+      <div class="pz-chips">{{#each lines}}<button type="button" class="pz-chip" data-action="sendLine" data-line="{{id}}" data-tooltip="{{text}}"><i class="fa-solid fa-play"></i> {{#if label}}{{label}}{{else}}{{text}}{{/if}}</button>{{/each}}</div>
+      {{/if}}
+      <div class="pz-inline">
+        <textarea name="pzFree" rows="2" placeholder="{{localize 'WODSYSTEM.Puzzle.FreeLine'}}"></textarea>
+        <button type="button" class="pz-btn small primary" data-action="sendFree" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Send'}}"><i class="fa-solid fa-paper-plane"></i></button>
+      </div>
+    </section>
+
+    {{#if kindActions.length}}
+    <section class="pz-card">
+      <header class="pz-card-head"><i class="fa-solid fa-gears"></i> {{localize 'WODSYSTEM.Puzzle.RulesActions'}}</header>
+      <div class="pz-btn-row">
+        {{#each kindActions}}<button type="button" class="pz-btn small {{#if danger}}danger{{/if}}" data-action="kindAction" data-kind-action="{{name}}">{{#if danger}}<i class="fa-solid fa-radiation"></i>{{else}}<i class="fa-solid fa-bolt"></i>{{/if}}<span>{{label}}</span></button>{{/each}}
+      </div>
+    </section>
+    {{/if}}
+
+    <section class="pz-card">
+      <header class="pz-card-head"><i class="fa-solid fa-users"></i> {{localize 'WODSYSTEM.Puzzle.Players'}}</header>
+      <div class="pz-chips">
+        {{#each audienceList}}<button type="button" class="pz-chip {{#if checked}}on{{/if}} {{#unless active}}offline{{/unless}}" data-action="toggleAudience" data-user="{{id}}"><span class="pz-dot"></span>{{name}}</button>{{/each}}
+      </div>
+      <div class="pz-btn-grid">
+        <button type="button" class="pz-btn small" data-action="toggleLock">{{#if locked}}<i class="fa-solid fa-lock-open"></i><span>{{localize 'WODSYSTEM.Puzzle.UnlockInput'}}</span>{{else}}<i class="fa-solid fa-hand"></i><span>{{localize 'WODSYSTEM.Puzzle.LockInput'}}</span>{{/if}}</button>
+        <button type="button" class="pz-btn small" data-action="reveal" {{#if revealed}}disabled{{/if}}><i class="fa-solid fa-lightbulb"></i><span>{{localize 'WODSYSTEM.Puzzle.Reveal'}}</span></button>
+        <button type="button" class="pz-btn small" data-action="reset"><i class="fa-solid fa-rotate-left"></i><span>{{localize 'WODSYSTEM.Puzzle.Reset'}}</span></button>
+        <button type="button" class="pz-btn small danger" data-action="closeRun"><i class="fa-solid fa-power-off"></i><span>{{localize 'WODSYSTEM.Puzzle.CloseForAll'}}</span></button>
+      </div>
+    </section>
+
+    {{#if log.length}}
+    <section class="pz-card">
+      <header class="pz-card-head"><i class="fa-solid fa-scroll"></i> {{localize 'WODSYSTEM.Puzzle.Log'}}</header>
+      <ol class="pz-log">{{#each log}}<li>{{this}}</li>{{/each}}</ol>
+    </section>
+    {{/if}}
+  </aside>
+  {{/if}}
+  {{/if}}
+</div>

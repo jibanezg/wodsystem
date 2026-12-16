@@ -114,6 +114,8 @@ async function attack(actionId, attackerItems, targetItems, extra = {}, { defens
     // Token positions put the attacker flanking / behind the target
     const { SpatialDetector } = await import('../../module/combat/domain/spatial-detector.js');
     vi.spyOn(SpatialDetector, "evaluate").mockReturnValue(spatial);
+    // The GM accepts the flank / rear bonus when asked
+    vi.spyOn(WodCombatManager, "confirmPositionBonuses").mockImplementation(async (s) => s);
     cA.token = { x: 0, y: 0 }; cT.token = { x: 0, y: 100 };
   }
   const round = await WodCombatManager.resolveRound(combat);

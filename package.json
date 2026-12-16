@@ -11,12 +11,14 @@
     "test": "vitest run",
     "lint:css": "node scripts/lint-v2-css.mjs",
     "lint:templates": "node scripts/lint-v2-templates.mjs",
-    "lint": "node scripts/lint-v2-css.mjs && node scripts/lint-v2-templates.mjs"
+    "lint": "node scripts/lint-v2-css.mjs && node scripts/lint-v2-templates.mjs",
+    "record": "node scripts/roll-record.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "sql.js": "^1.17.0",
     "vitest": "^4.1.4"
   }
 }

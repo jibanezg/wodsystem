@@ -1,3 +1,4 @@
+import { newSteps, stepBase, stepAdd } from "../../record/roll-steps.js";
 import { detectSpecialtyFromPool } from "../domain/specialty-detector.js";
 import { parseWeaponDamage, defaultDamageType } from "./weapon-stats.js";
 import { selectWeapon, asWeapon } from "../domain/weapon-profiles.js";
@@ -40,6 +41,15 @@ export const AttackMeleeAction = {
     const heavy = strengthPenalty(weapon?.system, strength);
     const difficulty = (Number.isFinite(weaponDifficulty) && weaponDifficulty > 0 ? weaponDifficulty : 6)
       + (untrainedMelee ? 1 : 0) + grip.difficulty + (heavy?.value ?? 0);
+    // PROP-013: how the pool and difficulty are built
+    const steps = newSteps();
+    stepBase(steps, "pool", "Dexterity", dex);
+    stepAdd(steps, "pool", "Melee", melee);
+    stepBase(steps, "difficulty", Number.isFinite(weaponDifficulty) && weaponDifficulty > 0 ? `${weapon?.name ?? "weapon"} difficulty` : "melee attack (M20)",
+      Number.isFinite(weaponDifficulty) && weaponDifficulty > 0 ? weaponDifficulty : 6);
+    if (untrainedMelee) stepAdd(steps, "difficulty", "untrained (no Melee)", 1);
+    stepAdd(steps, "difficulty", grip.note ?? "grip", grip.difficulty);
+    if (heavy) stepAdd(steps, "difficulty", heavy.label ?? "too heavy for this Strength", heavy.value);
 
     return {
       ...context,
@@ -47,6 +57,7 @@ export const AttackMeleeAction = {
       attackType: "melee",
       pool: dex + melee,
       difficulty,
+      steps,
       untrainedMelee,
       weaponBonus,
       damageBase: weaponBonus,

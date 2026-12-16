@@ -23,7 +23,7 @@ import { CombatSnapshot } from "../combat-snapshot.js";
 import { SoakCalculator } from "./soak-calculator.js";
 import { DamageApplicator } from "./damage-applicator.js";
 import { adjustRoll } from "./combat-roll-adjustments.js";
-import { CombatTrace } from "../combat-trace.js";
+import { RollRecord } from "../../record/roll-record.js";
 
 /**
  * Blast Area → radius in yards. M20 explosives are in 10-foot increments; an item may say its
@@ -145,7 +145,7 @@ export class AreaAttack {
       modifiers,
     };
     if (!center) {
-      CombatTrace.log("resolution", "area-no-one", { attacker: attacker?.name, stray });
+      RollRecord.log("resolution", "area-no-one", { attacker: attacker?.name, stray });
       return { ...base, blastCenter: null };
     }
 
@@ -167,7 +167,7 @@ export class AreaAttack {
         .filter(({ distance }) => blastSuccessesAt(1, distance, { ...area, falloff: 0 }) > 0)
         .map(({ c, distance }) => ({ combatantId: c.id, name: c.name ?? c.actor.name, distance, levels: 0,
           successes: hit ? Math.max(1, attackRoll?.successes ?? 1) : 1, soaked: 0, netDamage: 0, caught: true }));
-      CombatTrace.log("resolution", "area-no-blast", { attacker: attacker?.name, center: center?.name, caught: caught.map(v => v.name) });
+      RollRecord.log("resolution", "area-no-blast", { attacker: attacker?.name, center: center?.name, caught: caught.map(v => v.name) });
       return { ...base, blastCenter: center?.name ?? null, noBlast: true, areaVictims: caught };
     }
     const successes = blastRoll?.successes ?? 0;
@@ -189,7 +189,7 @@ export class AreaAttack {
         soaked, netDamage, healthUpdate, isTarget,
       });
     }
-    CombatTrace.log("resolution", "area-blast", {
+    RollRecord.log("resolution", "area-blast", {
       attacker: attacker?.name, center: center?.name, stray, successes,
       victims: victims.map(v => `${v.name}: ${v.netDamage}`),
     });

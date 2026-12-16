@@ -1,0 +1,75 @@
+{{!-- STORY-15.3 — Puzzle library (GM): an inventory of puzzles. --}}
+<div class="pzl-body">
+  <header class="pz-toolbar">
+    <div class="pz-btn-group">
+      <button type="button" class="pz-btn primary" data-action="add"><i class="fa-solid fa-plus"></i><span>{{localize 'WODSYSTEM.Puzzle.Add'}}</span></button>
+      <button type="button" class="pz-btn" data-action="edit" {{#unless hasChosen}}disabled{{/unless}}><i class="fa-solid fa-pen"></i><span>{{localize 'WODSYSTEM.Puzzle.Edit'}}</span></button>
+      <button type="button" class="pz-btn" data-action="duplicate" {{#unless hasChosen}}disabled{{/unless}}><i class="fa-solid fa-clone"></i><span>{{localize 'WODSYSTEM.Puzzle.Duplicate'}}</span></button>
+      <button type="button" class="pz-btn danger" data-action="remove" {{#unless hasChosen}}disabled{{/unless}}><i class="fa-solid fa-trash"></i><span>{{localize 'WODSYSTEM.Puzzle.Remove'}}</span></button>
+    </div>
+    <div class="pz-search"><i class="fa-solid fa-magnifying-glass"></i><input type="text" name="pzlSearch" value="{{search}}" placeholder="{{localize 'WODSYSTEM.Puzzle.Search'}}"></div>
+    <div class="pz-btn-group">
+      <button type="button" class="pz-icon-btn" data-action="importDef" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Import'}}"><i class="fa-solid fa-file-import"></i></button>
+      <button type="button" class="pz-icon-btn" data-action="exportDef" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Export'}}" {{#unless hasChosen}}disabled{{/unless}}><i class="fa-solid fa-file-export"></i></button>
+    </div>
+  </header>
+
+  <div class="pzl-grid">
+    {{#each defs}}
+    <article class="pzl-card {{#if chosen}}chosen{{/if}}" data-def="{{id}}" data-action="choose">
+      <div class="pzl-thumb" style="{{preview.style}}">
+        {{#each preview.pieces}}<span class="pzl-mini pzl-mini-{{type}}" style="{{style}}">{{#if img}}<img src="{{img}}" alt="">{{/if}}</span>{{/each}}
+      </div>
+      <div class="pzl-card-info">
+        <h3>{{name}}</h3>
+        <div class="pzl-meta">
+          <span class="pz-badge {{#if automated}}auto{{/if}}"><i class="fa-solid {{#if automated}}fa-gears{{else}}fa-hand{{/if}}"></i> {{kind}}</span>
+          <span class="pz-badge"><i class="fa-solid fa-shapes"></i> {{pieces}}</span>
+        </div>
+      </div>
+      {{#if chosen}}<i class="fa-solid fa-circle-check pzl-tick"></i>{{/if}}
+    </article>
+    {{else}}
+    <div class="pz-empty-state">
+      <i class="fa-solid fa-puzzle-piece"></i>
+      <p>{{#if total}}{{localize 'WODSYSTEM.Puzzle.NoMatch'}}{{else}}{{localize 'WODSYSTEM.Puzzle.LibraryEmpty'}}{{/if}}</p>
+      {{#unless total}}<button type="button" class="pz-btn primary" data-action="add"><i class="fa-solid fa-plus"></i><span>{{localize 'WODSYSTEM.Puzzle.Add'}}</span></button>{{/unless}}
+    </div>
+    {{/each}}
+  </div>
+
+  <footer class="pzl-dock">
+    {{#if hasChosen}}
+    <div class="pzl-dock-title">
+      <span class="pz-eyebrow">{{localize 'WODSYSTEM.Puzzle.StartFor'}}</span>
+      <strong>{{chosen.name}}</strong>
+      {{#if chosen.notes}}<p class="pz-muted">{{chosen.notes}}</p>{{/if}}
+    </div>
+    <div class="pzl-dock-players">
+      <button type="button" class="pz-chip ghost" data-action="allPlayers"><i class="fa-solid fa-users"></i> {{localize 'WODSYSTEM.Puzzle.AllPlayers'}}</button>
+      {{#each players}}
+      <button type="button" class="pz-chip {{#if checked}}on{{/if}} {{#unless active}}offline{{/unless}}" data-action="togglePlayer" data-user="{{id}}" {{#if color}}style="--pz-user:{{color}}"{{/if}}>
+        <span class="pz-dot"></span>{{name}}
+      </button>
+      {{/each}}
+    </div>
+    <button type="button" class="pz-btn go" data-action="start" {{#unless chosenCount}}disabled{{/unless}}><i class="fa-solid fa-play"></i><span>{{localize 'WODSYSTEM.Puzzle.Start'}}</span></button>
+    {{else}}
+    <p class="pz-muted pzl-dock-hint"><i class="fa-solid fa-hand-pointer"></i> {{localize 'WODSYSTEM.Puzzle.ChooseToStart'}}</p>
+    {{/if}}
+  </footer>
+
+  {{#if runs.length}}
+  <section class="pzl-running">
+    <span class="pz-eyebrow"><span class="pz-live"></span> {{localize 'WODSYSTEM.Puzzle.Running'}}</span>
+    {{#each runs}}
+    <div class="pzl-run">
+      <i class="fa-solid fa-puzzle-piece"></i>
+      <span class="pzl-run-name"><strong>{{name}}</strong> <span class="pz-muted">{{who}}</span></span>
+      <button type="button" class="pz-btn small" data-action="openRun" data-run="{{id}}"><i class="fa-solid fa-sliders"></i><span>{{localize 'WODSYSTEM.Puzzle.Control'}}</span></button>
+      <button type="button" class="pz-icon-btn danger" data-action="closeRun" data-run="{{id}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.CloseForAll'}}"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    {{/each}}
+  </section>
+  {{/if}}
+</div>

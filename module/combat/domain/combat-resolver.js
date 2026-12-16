@@ -4,7 +4,8 @@ import { SoakCalculator } from "./soak-calculator.js";
 import { shieldFacesAttacker } from "../../items/shield.js";
 import { DamageApplicator } from "./damage-applicator.js";
 import { WodSettings } from "../../settings/wod-settings.js";
-import { CombatTrace } from "../combat-trace.js";
+import { RollRecord } from "../../record/roll-record.js";
+import { newSteps, explain, stepAdd, stepSet, stepClamp } from "../../record/roll-steps.js";
 import { strafeShare } from "./weapon-profiles.js";
 
 /**
@@ -16,6 +17,9 @@ import { strafeShare } from "./weapon-profiles.js";
  * ADR-022: Modifier pipeline — no hardcoded condition checks
  * ADR-023: onHitEffects processing after damage
  */
+// Flank / rear / high ground are confirmed by the GM before they reach here (WodCombatManager.confirmPositionBonuses)
+const gmConfirmedPosition = (mod) => ["flanked", "rearExposed", "highGround"].includes(mod?.conditionId);
+
 export class CombatResolver {
 
   /**
@@ -42,9 +46,21 @@ export class CombatResolver {
     if (context.difficulty !== undefined) attackContext.difficulty = context.difficulty;
     if (context.damageType) attackContext.damageType = context.damageType;
 
+    // PROP-013: how the attack's pool and difficulty were built — the caller's steps when the
+    // caller set the numbers, else the action's own
+    const steps = newSteps(Array.isArray(context.steps) ? context.steps : attackContext.steps);
+    explain(steps, "pool", attackContext.pool, "given by the action");
+    explain(steps, "difficulty", attackContext.difficulty, "given by the action");
+
     // GM adjustments override handler-computed values (STORY-062/063)
-    if (context.poolOverride !== undefined) attackContext.pool = context.poolOverride;
-    if (context.difficultyOverride !== undefined) attackContext.difficulty = context.difficultyOverride;
+    if (context.poolOverride !== undefined) {
+      attackContext.pool = context.poolOverride;
+      stepSet(steps, "pool", "GM changed the pool", context.poolOverride);
+    }
+    if (context.difficultyOverride !== undefined) {
+      attackContext.difficulty = context.difficultyOverride;
+      stepSet(steps, "difficulty", "GM changed the difficulty", context.difficultyOverride);
+    }
 
     // Step 1c: Apply modifiers from effect pipeline (ADR-022)
     const effectsApplied = !!game.wod?.effects;
@@ -54,9 +70,11 @@ export class CombatResolver {
       const opponentMods = game.wod.effects.getOpponentModifiers(snapshots.target, rollCtx);
       const allMods = [...selfMods, ...opponentMods];
 
+      const modLabel = (m, whose) => `${m.label ?? m.name ?? m.source ?? "effect"}${whose}`;
       for (const mod of allMods) {
-        if (mod.type === "dice") attackContext.pool += mod.value;
-        else if (mod.type === "difficulty") attackContext.difficulty += mod.value;
+        const whose = opponentMods.includes(mod) ? " (on the target)" : "";
+        if (mod.type === "dice") { attackContext.pool += mod.value; stepAdd(steps, "pool", modLabel(mod, whose), mod.value); }
+        else if (mod.type === "difficulty") { attackContext.difficulty += mod.value; stepAdd(steps, "difficulty", modLabel(mod, whose), mod.value); }
       }
       attackContext.appliedModifiers = allMods;
     }
@@ -64,6 +82,7 @@ export class CombatResolver {
     // R10: Multiple opponents penalty — +1 difficulty per ADDITIONAL opponent, capped at +4 (ADR-016)
     if ((context.numOpponents ?? 1) > 1) {
       attackContext.difficulty += Math.min(4, (context.numOpponents ?? 1) - 1);
+      stepAdd(steps, "difficulty", `multiple opponents (${context.numOpponents})`, Math.min(4, (context.numOpponents ?? 1) - 1));
     }
 
     // ADR-022: Spatial modifiers (flanking, rear, high ground — difficulty adjustments)
@@ -71,6 +90,8 @@ export class CombatResolver {
       for (const mod of context.spatialModifiers) {
         if (mod.modifier?.key === "system.modifiers.difficulty") {
           attackContext.difficulty += mod.modifier.value;
+          const why = mod.detail ?? mod.reason ?? (Number.isFinite(mod.angle) ? `angle ${Math.round(mod.angle)}°` : "");
+          stepAdd(steps, "difficulty", `${mod.label ?? mod.id ?? "position"}${why ? ` (${why})` : ""}${gmConfirmedPosition(mod) ? " — GM approved" : " — automatic"}`, mod.modifier.value);
         }
       }
     }
@@ -82,8 +103,9 @@ export class CombatResolver {
     if (shieldFacing && targetShield.difficulty > 0
         && (context.attackType === "melee" || context.attackType === "brawl")) {
       attackContext.difficulty += targetShield.difficulty;
+      stepAdd(steps, "difficulty", `${targetShield.name} (target's shield)`, targetShield.difficulty);
       shieldNotes.push(`${targetShield.name}: +${targetShield.difficulty} difficulty to hit`);
-      CombatTrace.log("effect", "shield-attack-difficulty", {
+      RollRecord.log("effect", "shield-attack-difficulty", {
         targetName: target?.name, shield: targetShield.name, bonus: targetShield.difficulty,
       });
     }
@@ -93,16 +115,24 @@ export class CombatResolver {
     if (attackAdj) {
       attackContext.pool += attackAdj.dice;
       attackContext.difficulty += attackAdj.difficulty;
+      const why = (attackAdj.reasons ?? []).join(", ") || "approved adjustment";
+      stepAdd(steps, "pool", why, attackAdj.dice);
+      stepAdd(steps, "difficulty", why, attackAdj.difficulty);
     }
 
     // Clamp
+    const diffBefore = attackContext.difficulty;
+    const poolBefore = attackContext.pool;
     attackContext.difficulty = Math.max(3, Math.min(10, attackContext.difficulty));
     attackContext.pool = Math.max(1, attackContext.pool);
+    stepClamp(steps, "difficulty", diffBefore, attackContext.difficulty, attackContext.difficulty === 3 ? "minimum 3 (M20)" : "maximum 10");
+    stepClamp(steps, "pool", poolBefore, attackContext.pool, "at least 1 die");
+    attackContext.steps = steps;
 
     // Step 2: Roll attack (pass specialty from context — AC5: attack/defense only, not damage/soak)
     const attackSpecialty = context.specialty ?? attackContext.specialty ?? false;
     if (attackSpecialty) {
-      CombatTrace.log("resolution", "specialty-attack", {
+      RollRecord.log("resolution", "specialty-attack", {
         source: context.specialtySource ?? attackContext.specialtySource,
         actor: attacker?.name,
       });
@@ -117,6 +147,8 @@ export class CombatResolver {
         specialty: attackSpecialty,
         rollType: "attack",
         actor: attacker,
+        target,
+        label: `${context.maneuverLabel ?? attackContext.weaponName ?? "Attack"} — attack`,
         effectsApplied, // Step 1c already added self + opponent modifiers
       });
       if (strafe?.shared) strafe.shared.roll = attackRoll;
@@ -205,7 +237,7 @@ export class CombatResolver {
       || context.preResolvedDefense?.actionId === "desperate-defense";
     if (context.dodgeDoesNotReduceDamageBonus && isDodge && attackRoll?.successes > 0) {
       damageBonus = attackRoll.successes;
-      CombatTrace.log("effect", "dodge-damage-exception", {
+      RollRecord.log("effect", "dodge-damage-exception", {
         attackerName: attacker?.name, maneuverId: context.maneuverId,
         attackSuccesses: attackRoll.successes, netSuccesses: net,
         damageBonus, reason: "Dodge does not reduce damage bonus for this maneuver",
@@ -221,11 +253,21 @@ export class CombatResolver {
     } else {
       // Approved roll adjustments: the damage roll
       const dmg = adjustRoll(weaponRating + damageBonus, 6, context.rollAdjust?.damage);
+      const dmgSteps = newSteps();
+      explain(dmgSteps, "pool", weaponRating, context.weaponName ? `${context.weaponName} damage` : "weapon / Strength damage");
+      stepAdd(dmgSteps, "pool", context.noSuccessDamage ? "successes add nothing (this weapon)" : (damageBonus === net ? "extra successes" : "attack successes (dodge doesn't reduce)"), damageBonus);
+      explain(dmgSteps, "difficulty", 6, "damage (M20)");
+      const dmgWhy = (context.rollAdjust?.damage?.reasons ?? []).join(", ") || "approved adjustment";
+      stepAdd(dmgSteps, "pool", dmgWhy, dmg.pool - (weaponRating + damageBonus));
+      stepAdd(dmgSteps, "difficulty", dmgWhy, dmg.difficulty - 6);
       damageRoll = await WodDicePool.roll({
         rollType: "damage",
         actor: attacker,
+        target,
+        label: `${context.maneuverLabel ?? context.weaponName ?? "Attack"} — damage`,
         pool: dmg.pool,
         difficulty: dmg.difficulty,
+        steps: dmgSteps,
       });
       rawDamage = damageRoll.successes;
     }
@@ -239,7 +281,7 @@ export class CombatResolver {
     if (soakCtx.immune) {
       // Location reliquary hit by anything but mass damage: no harm at all
       netDamage = 0;
-      CombatTrace.log("effect", "reliquary-immune", { targetName: target?.name, rawDamage });
+      RollRecord.log("effect", "reliquary-immune", { targetName: target?.name, rawDamage });
     } else if (soakCtx.canSoak && soakCtx.autoSoak !== undefined) {
       // Perfect reliquary: permanent Willpower comes off the damage, no roll, down to 0
       const auto = Math.max(0, soakCtx.autoSoak + (context.rollAdjust?.soak?.dice ?? 0));
@@ -257,11 +299,19 @@ export class CombatResolver {
       } else if (soakCtx.pool + (context.rollAdjust?.soak?.dice ?? 0) > 0) {
         // Approved roll adjustments: the soak roll
         const soak = adjustRoll(soakCtx.pool, soakCtx.difficulty, context.rollAdjust?.soak);
+        const soakSteps = newSteps();
+        explain(soakSteps, "pool", soakCtx.pool, (soakCtx.source ?? []).join(" + ") || "soak");
+        explain(soakSteps, "difficulty", soakCtx.difficulty, "soak");
+        const soakWhy = (context.rollAdjust?.soak?.reasons ?? []).join(", ") || "approved adjustment";
+        stepAdd(soakSteps, "pool", soakWhy, soak.pool - soakCtx.pool);
+        stepAdd(soakSteps, "difficulty", soakWhy, soak.difficulty - soakCtx.difficulty);
         soakRoll = await WodDicePool.roll({
           rollType: "soak",
           actor: target,
+          label: `Soak ${damageType === "A" ? "aggravated" : damageType === "L" ? "lethal" : "bashing"}`,
           pool: soak.pool,
           difficulty: soak.difficulty,
+          steps: soakSteps,
         });
         netDamage = Math.max(0, rawDamage - soakRoll.successes);
       }
@@ -277,7 +327,7 @@ export class CombatResolver {
       const stopped = Math.min(netDamage, targetShield.rating);
       netDamage -= stopped;
       shieldNotes.push(`${targetShield.name}: stopped ${stopped} damage`);
-      CombatTrace.log("effect", "shield-projectile", {
+      RollRecord.log("effect", "shield-projectile", {
         targetName: target?.name, shield: targetShield.name, rating: targetShield.rating, stopped,
       });
     }
@@ -289,7 +339,7 @@ export class CombatResolver {
     if (netDamage === 0 && rawDamage > targetStamina && damageType === "B" && targetDo >= 2
         && !soakCtx.immune && soakCtx.autoSoak === undefined) {
       netDamage = 1;
-      CombatTrace.log("effect", "iron-shirt-minimum-damage", {
+      RollRecord.log("effect", "iron-shirt-minimum-damage", {
         targetName: target?.name, rawDamage, stamina: targetStamina, doDots: targetDo,
         reason: "Iron Shirt: always take at least 1 level if damage exceeds Stamina",
       });
@@ -362,18 +412,28 @@ export class CombatResolver {
 
     // Apply R10 multiple opponent penalty to defender
     let difficulty = declaration.difficulty ?? 6;
+    const defSteps = newSteps(declaration.steps ?? null);
+    const defName = declaration.label ?? declaration.actionId ?? "defense";
+    explain(defSteps, "pool", declaration.pool, defName);
+    explain(defSteps, "difficulty", difficulty, defName);
     if ((context.targetNumOpponents ?? 1) > 1) {
+      const before = difficulty + Math.min(4, context.targetNumOpponents);
       difficulty += Math.min(4, context.targetNumOpponents);
       difficulty = Math.max(3, Math.min(10, difficulty));
+      stepAdd(defSteps, "difficulty", `multiple opponents (${context.targetNumOpponents})`, Math.min(4, context.targetNumOpponents));
+      stepClamp(defSteps, "difficulty", before, difficulty);
     }
 
     // Approved roll adjustments: the defense roll
     const defAdj = adjustRoll(declaration.pool, difficulty, context.rollAdjust?.defense);
+    const defWhy = (context.rollAdjust?.defense?.reasons ?? []).join(", ") || "approved adjustment";
+    stepAdd(defSteps, "pool", defWhy, defAdj.pool - declaration.pool);
+    stepAdd(defSteps, "difficulty", defWhy, defAdj.difficulty - difficulty);
 
     // Pass specialty from defense declaration (AC5: attack/defense only, not damage/soak)
     const defenseSpecialty = declaration.specialty ?? false;
     if (defenseSpecialty) {
-      CombatTrace.log("resolution", "specialty-defense", {
+      RollRecord.log("resolution", "specialty-defense", {
         source: declaration.specialtySource,
         actor: target?.name,
       });
@@ -385,6 +445,8 @@ export class CombatResolver {
       specialty: defenseSpecialty,
       rollType: "defense",
       actor: target,
+      label: `${defName} — defense`,
+      steps: defSteps,
     });
   }
 

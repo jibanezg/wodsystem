@@ -52,6 +52,9 @@ export class WodSettings {
     WodSettings.#reg("spatialAwarenessEnabled", Boolean, true);
     WodSettings.#reg("tokenFacingEnabled", Boolean, true);
 
+    // --- Roll Record (PROP-013) — every roll and combat interaction, saved to the world folder ---
+    WodSettings.#reg("recordRolls", Boolean, true);
+
     // --- Narrative ---
     WodSettings.#reg("psychologicalAftermath", Boolean, false);
 
@@ -104,6 +107,9 @@ export class WodSettings {
       ...extra,
     });
   }
+
+  // --- Roll Record ---
+  static get recordRolls() { return game.settings.get("wodsystem", "recordRolls") !== false; }
 
   // --- Core ---
   static get swiftMode() { return game.settings.get("wodsystem", "swiftMode"); }

@@ -1,3 +1,4 @@
+import { newSteps, stepBase, stepAdd } from "../../record/roll-steps.js";
 import { detectSpecialtyFromPool } from "../domain/specialty-detector.js";
 
 /**
@@ -32,6 +33,7 @@ export const AttackCqcAction = {
         attackType: "spirit",
         pool: willpower,
         difficulty: 6,
+        steps: stepBase(stepBase(newSteps(), "pool", "Willpower (spirit)", willpower), "difficulty", "spirit attack (M20)", 6),
         damageBase: rage,
         damageType: "B",
       };
@@ -51,6 +53,7 @@ export const AttackCqcAction = {
       attackType: "melee",
       pool: dex + brawl,
       difficulty: 6,
+      steps: stepBase(stepAdd(stepBase(newSteps(), "pool", "Dexterity", dex), "pool", "Brawl", brawl), "difficulty", "brawl attack (M20)", 6),
       damageBase: snapshot.system?.attributes?.strength ?? 0,
       damageType: "B",
       specialty,

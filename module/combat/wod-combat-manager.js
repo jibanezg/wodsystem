@@ -24,7 +24,8 @@ import { clipUpdate, selectWeapon, weaponOptions } from "./domain/weapon-profile
 import { isTwoHanded } from "../items/shield.js";
 import { fireModeReasons } from "./ui/fire-mode-gate.js";
 import { CombatLogger } from "./combat-logger.js";
-import { CombatTrace } from "./combat-trace.js";
+import { RollRecord } from "../record/roll-record.js";
+import { newSteps, explain, stepAdd, stepSet, stepClamp, replay } from "../record/roll-steps.js";
 import { SpatialDetector } from "./domain/spatial-detector.js";
 import { SceneGeometry } from "../services/scene-geometry.js";
 import { drunkenStyleGate } from "./domain/maneuver-gates.js";
@@ -55,11 +56,25 @@ export class WodCombatManager {
    * @returns {Promise<Object|null>} — resolution result, or null if cancelled
    */
   static async resolveAction(combatant, context = {}) {
+    // PROP-013: everything recorded while this action resolves carries who / what / against whom
+    const actor = combatant?.actor ?? combatant;
+    const target = context.target ?? context.targetActor ?? null;
+    const declarer = context.declaredBy ? game.users?.get?.(context.declaredBy) : null;
+    return RollRecord.scope({
+      actorId: actor?.id, actorName: actor?.name,
+      userId: context.declaredBy ?? undefined, userName: declarer?.name ?? undefined,
+      combatId: game.combat?.id, declarationId: context.declarationId,
+      action: context.actionId, maneuver: context.maneuverLabel ?? context.maneuverId,
+      weapon: context.weaponName, targetId: target?.id, targetName: target?.name,
+    }, () => WodCombatManager.#resolveActionInner(combatant, context));
+  }
+
+  static async #resolveActionInner(combatant, context = {}) {
     try {
       const actor = combatant.actor ?? combatant;
       const actionId = context.actionId;
 
-      CombatTrace.log("resolution", "action-declared", {
+      RollRecord.log("resolution", "action-declared", {
         actorName: actor.name, actorId: actor.id, actionId,
         maneuverId: context.maneuverId ?? null,
         targetName: (context.target ?? context.targetActor)?.name ?? null,
@@ -136,7 +151,7 @@ export class WodCombatManager {
             if (game.wod?.coreEffectsManager) {
               await game.wod.coreEffectsManager.enableCoreEffect(actor, context.appliesEffect, "combat");
             }
-            CombatTrace.log("effect", "cover-applied", { actorName: actor.name, effectId: context.appliesEffect });
+            RollRecord.log("effect", "cover-applied", { actorName: actor.name, effectId: context.appliesEffect });
             result = { actionId, resolved: true, defenseType: "cover", applied: true, effectId: context.appliesEffect };
           } else {
             // Abort reaction: pre-declare defense for the next incoming attack
@@ -157,6 +172,12 @@ export class WodCombatManager {
             if (context.pool !== undefined) mergedContext.pool = context.pool;
             if (context.difficulty !== undefined) mergedContext.difficulty = context.difficulty;
             if (context.damageType) mergedContext.damageType = context.damageType;
+            // PROP-013: the declared build travels with the declared numbers
+            mergedContext.steps = newSteps(context.steps ?? null);
+            explain(mergedContext.steps, "pool", mergedContext.pool, context.maneuverLabel ? `${context.maneuverLabel} (maneuver)` : "declared");
+            explain(mergedContext.steps, "difficulty", mergedContext.difficulty, context.maneuverLabel ? `${context.maneuverLabel} (maneuver)` : "declared");
+          } else {
+            mergedContext.steps = newSteps(attackCtx.steps ?? null);
           }
           // STORY-13.8: a shot's damage is what's loaded NOW (a reload earlier this turn may have
           // changed the round since it was declared); its armor piercing goes to the soak
@@ -174,6 +195,7 @@ export class WodCombatManager {
           // already has it from the handler)
           if (actionId === "attack-melee" && attackCtx.untrainedMelee && context.maneuverId) {
             mergedContext.difficulty = (mergedContext.difficulty ?? 6) + 1;
+            stepAdd(mergedContext.steps, "difficulty", "untrained (no Melee)", 1);
           }
 
           // Inject defense strategy (ADR-009: CombatResolver stays pure domain)
@@ -193,6 +215,7 @@ export class WodCombatManager {
             for (const m of sightModifiers(attackCtx.sights, { aimedTurns, isDark: WodCombatManager.isDark(combat) })) {
               if (m.type === "dice") mergedContext.pool = (mergedContext.pool ?? 0) + m.value;
               else mergedContext.difficulty = (mergedContext.difficulty ?? 6) + m.value;
+              stepAdd(mergedContext.steps, m.type === "dice" ? "pool" : "difficulty", m.label ?? "sight", m.value);
               itemModifiers.push(m);
             }
           }
@@ -323,7 +346,7 @@ export class WodCombatManager {
 
       // Trace: resolution result
       if (result && !result.error) {
-        CombatTrace.log("resolution", "resolved", {
+        RollRecord.log("resolution", "resolved", {
           actorName: actor.name, actionId,
           netSuccesses: result.netSuccesses ?? 0,
           netDamage: result.netDamage ?? result.damageApplied ?? 0,
@@ -332,7 +355,7 @@ export class WodCombatManager {
           maneuverUseless: result.maneuverUseless ?? false,
         });
       } else if (result?.error) {
-        CombatTrace.log("error", "resolution-error", { actorName: actor.name, actionId, error: result.error });
+        RollRecord.log("error", "resolution-error", { actorName: actor.name, actionId, error: result.error });
       }
 
       // 4. Narrate result
@@ -345,7 +368,7 @@ export class WodCombatManager {
         const target = context.target ?? context.targetActor;
         if (target) {
           await CombatConditionApplicator.applyFromResult(target, null, result.healthUpdate);
-          CombatTrace.log("state", "conditions-from-damage", {
+          RollRecord.log("state", "conditions-from-damage", {
             targetName: target.name, wasStunned: result.healthUpdate.wasStunned ?? false,
             isUnconscious: result.healthUpdate.isUnconscious ?? false,
           });
@@ -362,7 +385,7 @@ export class WodCombatManager {
       // A location reliquary (only mass damage harms it) can't be knocked down, grappled,
       // disarmed... — a hit on it applies no maneuver effects (5b, and 5c's secondary roll).
       if (result?.targetImmune) {
-        CombatTrace.log("effect", "maneuver-effects-blocked-immune-target", {
+        RollRecord.log("effect", "maneuver-effects-blocked-immune-target", {
           actorName: actor.name, maneuverId: context.maneuverId ?? null,
           targetName: (context.target ?? context.targetActor)?.name ?? null,
         });
@@ -373,10 +396,10 @@ export class WodCombatManager {
         let effectToSelf = vetoedFields.has("appliesEffectToSelf") ? null : (context.appliesEffectToSelf ?? null);
 
         if (vetoedFields.has("appliesEffect") && context.appliesEffect) {
-          CombatTrace.log("veto", "vetoed-appliesEffect", { actorName: actor.name, effectId: context.appliesEffect });
+          RollRecord.log("veto", "vetoed-appliesEffect", { actorName: actor.name, effectId: context.appliesEffect });
         }
         if (vetoedFields.has("appliesEffectToSelf") && context.appliesEffectToSelf) {
-          CombatTrace.log("veto", "vetoed-appliesEffectToSelf", { actorName: actor.name, effectId: context.appliesEffectToSelf });
+          RollRecord.log("veto", "vetoed-appliesEffectToSelf", { actorName: actor.name, effectId: context.appliesEffectToSelf });
         }
 
         // Try context first (from declaration), fallback to registry recompute
@@ -390,7 +413,7 @@ export class WodCombatManager {
           appliesEffectToSelf = maneuverConfig?.appliesEffectToSelf ?? null;
         }
 
-        CombatTrace.log("effect", "step5b-effect-assignment", {
+        RollRecord.log("effect", "step5b-effect-assignment", {
           actorName: actor.name, actorId: actor.id,
           targetName: target?.name ?? "NONE", targetId: target?.id ?? "NONE",
           appliesEffect, appliesEffectToSelf,
@@ -416,7 +439,7 @@ export class WodCombatManager {
             const stored = targetMemory.grappleSuccesses;
             const requiredSuccesses = stored ? (stored.successes + threshold) : threshold;
 
-            CombatTrace.log("effect", "counter-grapple-check", {
+            RollRecord.log("effect", "counter-grapple-check", {
               actorName: actor.name, targetName: target.name,
               actorSuccesses: result.netSuccesses, storedSuccesses: stored?.successes ?? null,
               threshold, requiredSuccesses,
@@ -424,7 +447,7 @@ export class WodCombatManager {
 
             if (result.netSuccesses >= requiredSuccesses) {
               // Reversal succeeds — clear existing effects and swap
-              CombatTrace.log("effect", "reversal-succeeded", {
+              RollRecord.log("effect", "reversal-succeeded", {
                 actorName: actor.name, targetName: target.name,
                 excess: result.netSuccesses - (stored?.successes ?? 0),
               });
@@ -439,7 +462,7 @@ export class WodCombatManager {
               await CombatMemory.set(target, "grappleSuccesses", null);
             } else {
               // Reversal fails — block effect application, grapple maintained
-              CombatTrace.log("effect", "reversal-failed", {
+              RollRecord.log("effect", "reversal-failed", {
                 actorName: actor.name, targetName: target.name,
                 actorSuccesses: result.netSuccesses, required: requiredSuccesses,
               });
@@ -450,11 +473,11 @@ export class WodCombatManager {
 
         if (!reversalBlocked && appliesEffect && target) {
           await game.wod.coreEffectsManager.enableCoreEffect(target, appliesEffect, "combat");
-          CombatTrace.log("effect", "effect-applied", { targetName: target.name, effectId: appliesEffect, source: "maneuver" });
+          RollRecord.log("effect", "effect-applied", { targetName: target.name, effectId: appliesEffect, source: "maneuver" });
         }
         if (!reversalBlocked && appliesEffectToSelf) {
           await game.wod.coreEffectsManager.enableCoreEffect(actor, appliesEffectToSelf, "combat");
-          CombatTrace.log("effect", "effect-applied-self", { actorName: actor.name, effectId: appliesEffectToSelf, source: "maneuver" });
+          RollRecord.log("effect", "effect-applied-self", { actorName: actor.name, effectId: appliesEffectToSelf, source: "maneuver" });
 
           // Store grapple successes for counter-grapple threshold (persists across rounds).
           // Stored for any maneuver that applies a "grappling" self-effect (grapple, hold, clinch)
@@ -463,7 +486,7 @@ export class WodCombatManager {
             await CombatMemory.set(actor, "grappleSuccesses", {
               actorId: actor.id, successes: result.netSuccesses, round: game.combat?.round ?? 0,
             });
-            CombatTrace.log("state", "grapple-successes-stored", {
+            RollRecord.log("state", "grapple-successes-stored", {
               actorName: actor.name, successes: result.netSuccesses, round: game.combat?.round ?? 0,
             });
           }
@@ -474,7 +497,7 @@ export class WodCombatManager {
             if (selfTemplate?.linkedEffect) {
               const memKey = `linkedTarget:${appliesEffectToSelf}`;
               await CombatMemory.set(actor, memKey, target.id);
-              CombatTrace.log("state", "linked-target-stored", {
+              RollRecord.log("state", "linked-target-stored", {
                 actorName: actor.name, targetName: target.name, targetId: target.id,
                 sourceEffect: appliesEffectToSelf, linkedEffectId: selfTemplate.linkedEffect.effectId, memKey,
               });
@@ -494,11 +517,11 @@ export class WodCombatManager {
           effectiveConfig = { ...context._maneuverConfig };
           if (vetoedFields.has("secondaryRoll")) {
             effectiveConfig.secondaryRoll = null;
-            CombatTrace.log("veto", "vetoed-secondaryRoll", { actorName: actor.name, maneuverId: context.maneuverId });
+            RollRecord.log("veto", "vetoed-secondaryRoll", { actorName: actor.name, maneuverId: context.maneuverId });
           }
           if (vetoedFields.has("selfEffect")) {
             effectiveConfig.selfEffect = null;
-            CombatTrace.log("veto", "vetoed-selfEffect", { actorName: actor.name, maneuverId: context.maneuverId });
+            RollRecord.log("veto", "vetoed-selfEffect", { actorName: actor.name, maneuverId: context.maneuverId });
           }
         }
         // Immune target (location reliquary): no resistance roll / condition on it; the
@@ -513,7 +536,7 @@ export class WodCombatManager {
         if (vetoedFields.has("ongoingEffect")) {
           effectiveConfig = effectiveConfig === context._maneuverConfig ? { ...context._maneuverConfig } : effectiveConfig;
           effectiveConfig.ongoingEffect = null;
-          CombatTrace.log("veto", "vetoed-ongoingEffect", { actorName: actor.name, maneuverId: context.maneuverId });
+          RollRecord.log("veto", "vetoed-ongoingEffect", { actorName: actor.name, maneuverId: context.maneuverId });
         }
 
         try {
@@ -522,14 +545,14 @@ export class WodCombatManager {
           );
           if (maneuverEffects) {
             result.maneuverEffects = maneuverEffects;
-            CombatTrace.log("effect", "maneuver-effects-processed", {
+            RollRecord.log("effect", "maneuver-effects-processed", {
               actorName: actor.name,
               secondaryRoll: maneuverEffects.secondaryRollResult ? { failed: maneuverEffects.secondaryRollResult.failed, condition: maneuverEffects.secondaryRollResult.conditionApplied } : null,
               selfEffect: maneuverEffects.selfEffectApplied ? { condition: maneuverEffects.selfEffectApplied.conditionApplied } : null,
             });
           }
         } catch (err) {
-          CombatTrace.log("error", "maneuver-effect-error", { actorName: actor.name, error: err.message });
+          RollRecord.log("error", "maneuver-effect-error", { actorName: actor.name, error: err.message });
           console.error("WodCombatManager | ManeuverEffectProcessor error:", err);
         }
       }
@@ -584,7 +607,7 @@ export class WodCombatManager {
       if (result && !result.error && (result.netSuccesses ?? 0) > 0
           && context._maneuverConfig?.secondPhase && context._maneuverConfig?.twoAction
           && vetoedFields.has("secondPhase")) {
-        CombatTrace.log("veto", "vetoed-secondPhase", { actorName: actor.name, maneuverId: context.maneuverId });
+        RollRecord.log("veto", "vetoed-secondPhase", { actorName: actor.name, maneuverId: context.maneuverId });
       }
 
       // 5d. STORY-084: Record combat memory (cooldowns, last action)
@@ -811,6 +834,16 @@ export class WodCombatManager {
       declaredInRound: combat.round ?? 0,
       fullPool: context.fullPool ?? false,
     };
+
+    // PROP-013: who declared it, and how its pool and difficulty were built (the action's own
+    // build when the declared number is the action's; else the maneuver's number)
+    declaration.declaredBy = game.user?.id ?? null;
+    const declaredStepsFor = (on) => {
+      const value = declaration[on];
+      if (Array.isArray(attackCtx.steps) && attackCtx[on] === value) return attackCtx.steps.filter((st) => st.on === on).map((st) => ({ ...st }));
+      return [{ on, op: "base", label: context.maneuverLabel ? `${context.maneuverLabel} (maneuver)` : "declared", value }];
+    };
+    declaration.steps = [...declaredStepsFor("pool"), ...declaredStepsFor("difficulty")];
 
     CombatLogger.queue("queueAction", {
       actor: actor.name, combatantId: combatant.id, actionId, pool: declaration.pool,
@@ -1061,6 +1094,43 @@ export class WodCombatManager {
     return "The weapon chosen for this action isn't equipped any more (or its mode was removed)";
   }
 
+  /** Position bonuses the GM confirms before they count (flank, rear, high ground). Others stay automatic. */
+  static ASK_FIRST_POSITIONS = new Set(["flanked", "rearExposed", "highGround"]);
+
+  /**
+   * Ask the GM whether detected flank / rear / high-ground bonuses apply to this attack.
+   * Unanswered (closed, no dialog, not the GM's screen) = not applied.
+   * @returns {Promise<Array>} the suggestions to apply
+   */
+  static async confirmPositionBonuses(suggestions = [], { attackerName = "", targetName = "" } = {}) {
+    const ask = suggestions.filter(s => WodCombatManager.ASK_FIRST_POSITIONS.has(s?.conditionId));
+    if (!ask.length) return suggestions;
+    const keep = suggestions.filter(s => !ask.includes(s));
+    const DialogV2 = foundry.applications?.api?.DialogV2;
+    if (!DialogV2 || !game.user?.isGM) return keep;
+    const esc = (v) => foundry.utils.escapeHTML?.(String(v ?? "")) ?? String(v ?? "");
+    const signed = (n) => (n > 0 ? `+${n}` : `${n}`.replace("-", "−"));
+    const rows = ask.map((s, i) => `<label style="display:block;margin:.3em 0">
+        <input type="checkbox" name="pos${i}" checked> <strong>${esc(s.label)}</strong> ${signed(s.modifier?.value ?? 0)} ${esc(game.i18n.localize("WODSYSTEM.Combat.PositionBonus.Difficulty"))}
+        ${s.detail ? `<br><small style="opacity:.75">${esc(s.detail)}</small>` : ""}</label>`).join("");
+    let chosen = null;
+    try {
+      chosen = await DialogV2.wait({
+        window: { title: game.i18n.localize("WODSYSTEM.Combat.PositionBonus.Title") },
+        content: `<p>${game.i18n.format("WODSYSTEM.Combat.PositionBonus.Question", { attacker: esc(attackerName), target: esc(targetName) })}</p>${rows}`,
+        buttons: [
+          { action: "apply", icon: "fas fa-check", label: game.i18n.localize("WODSYSTEM.Combat.PositionBonus.Apply"), default: true,
+            callback: (_e, button) => ask.filter((_, i) => button.form?.elements?.[`pos${i}`]?.checked) },
+          { action: "none", icon: "fas fa-times", label: game.i18n.localize("WODSYSTEM.Combat.PositionBonus.None"), callback: () => [] },
+        ],
+        rejectClose: false,
+      });
+    } catch {
+      chosen = null;
+    }
+    return [...keep, ...(Array.isArray(chosen) ? chosen : [])];
+  }
+
   /**
    * An area attack missed: it still goes off. The GM says next to whom it lands (default: the
    * one it was aimed at), or "nowhere near anyone". Public so tests and other UIs can replace it.
@@ -1180,13 +1250,13 @@ export class WodCombatManager {
       if (raw === undefined || raw === null || raw === "") return; // not tracked
       const left = Math.max(0, Number(raw) - shot.expend);
       await item.update({ "system.quantity": left });
-      CombatTrace.log("resolution", "item-used-up", { actorName: actor.name, item: item.name, left });
+      RollRecord.log("resolution", "item-used-up", { actorName: actor.name, item: item.name, left });
       return;
     }
     if (shot.autoNock) {
       // The arrow came straight from the quiver: the bow stays un-nocked
       if (shot.spareClips !== undefined) await item.update(clipUpdate(item.system, shot.profileId, { spare_clips: shot.spareClips }));
-      CombatTrace.log("resolution", "arrow-loosed", { actorName: actor.name, weapon: item.name, arrowsLeft: shot.spareClips ?? null });
+      RollRecord.log("resolution", "arrow-loosed", { actorName: actor.name, weapon: item.name, arrowsLeft: shot.spareClips ?? null });
       return;
     }
     const ammo = Math.max(0, shot.loaded - shot.rounds);
@@ -1198,10 +1268,10 @@ export class WodCombatManager {
       if (round?.update && !["", null, undefined].includes(round.system?.quantity)) {
         const left = Math.max(0, Number(round.system.quantity) - shot.rounds);
         await round.update({ "system.quantity": left });
-        CombatTrace.log("resolution", "round-used-up", { actorName: actor.name, round: round.name, left });
+        RollRecord.log("resolution", "round-used-up", { actorName: actor.name, round: round.name, left });
       }
     }
-    CombatTrace.log("resolution", "ammo-spent", { actorName: actor.name, weapon: item.name, spent: shot.rounds, left: ammo });
+    RollRecord.log("resolution", "ammo-spent", { actorName: actor.name, weapon: item.name, spent: shot.rounds, left: ammo });
   }
 
   /** Refill a spent clip / speed-loader: Dexterity + Firearms, difficulty 6, the whole turn (M20). */
@@ -1218,7 +1288,7 @@ export class WodCombatManager {
       const item = actor.items?.get?.(weapon._id ?? weapon.id);
       if (item?.update) await item.update(clipUpdate(item.system, weapon.profileId ?? null, outcome));
     }
-    CombatTrace.log("resolution", "refill-clip", { actorName: actor.name, weapon: weapon.name, successes, refilled });
+    RollRecord.log("resolution", "refill-clip", { actorName: actor.name, weapon: weapon.name, successes, refilled });
     return { actionId: "refill-clip", resolved: true, weaponName: weapon.name, refilled, successes,
       spareClips: refilled ? outcome.spare_clips : spareClips(weapon.system) };
   }
@@ -1253,7 +1323,7 @@ export class WodCombatManager {
     if (outcome.spare_clips !== undefined) changes.spare_clips = outcome.spare_clips;
     if (outcome.spent_clips !== undefined) changes.spent_clips = outcome.spent_clips;
     if (item?.update) await item.update(clipUpdate(item.system, weapon.profileId ?? null, changes));
-    CombatTrace.log("resolution", "reload", { actorName: actor.name, weapon: weapon.name, ...outcome });
+    RollRecord.log("resolution", "reload", { actorName: actor.name, weapon: weapon.name, ...outcome });
     const ammoName = ammoId ? ((snapshot.items ?? []).find(i => (i._id ?? i.id) === ammoId)?.name ?? null) : null;
     return { actionId: "reload", resolved: true, weaponName: weapon.name, ammo: outcome.ammo, spareClips: outcome.spare_clips ?? null, ammoName };
   }
@@ -1350,7 +1420,7 @@ export class WodCombatManager {
     if (!choice?.defend) return null;
 
     const paid = await WodCombatManager.#payAbortCost(targetActor, choice);
-    CombatTrace.log("resolution", "abort-to-defense", {
+    RollRecord.log("resolution", "abort-to-defense", {
       actorName: targetActor.name, defense: choice.defenseActionId ?? options[0].id,
       cost: choice.spendWillpower ? "willpower-point" : "willpower-roll", succeeded: paid,
     });
@@ -1486,6 +1556,32 @@ export class WodCombatManager {
    * can still be fired within the same turn — the player simply loses two dice". The dice a
    * ranged attack loses because the same gun was reloaded earlier this turn (0 or 2).
    */
+  /**
+   * PROP-013: the steps of a declared action at resolution — its declared build, the split pool,
+   * a reload this turn, the range band measured now and Drunken Style.
+   */
+  static roundSteps(declaration, { reloadPenalty = 0, rangeInfo = null, drunkenAttackDelta = 0 } = {}) {
+    const steps = newSteps(declaration.steps);
+    explain(steps, "pool", declaration.pool, "declared");
+    explain(steps, "difficulty", declaration.difficulty ?? 6, "declared");
+    if (declaration.allocatedPool != null && declaration.allocatedPool !== declaration.pool) {
+      stepSet(steps, "pool", "split between actions", declaration.allocatedPool);
+    }
+    if (reloadPenalty) {
+      const before = replay(steps, "pool");
+      stepAdd(steps, "pool", "reloaded this turn (M20 −2 dice)", -reloadPenalty);
+      if (before - reloadPenalty < 0) stepClamp(steps, "pool", before - reloadPenalty, 0, "no dice left");
+    }
+    const band = rangeInfo?.band;
+    const delta = rangeBandDelta(band);
+    if (delta) {
+      const yd = Number.isFinite(rangeInfo?.distanceYards) ? `${Math.round(rangeInfo.distanceYards * 10) / 10} yd` : "";
+      stepAdd(steps, "difficulty", `${band === "point-blank" ? "point-blank" : "long range"}${yd ? ` (${yd})` : ""}`, delta);
+    }
+    if (drunkenAttackDelta) stepAdd(steps, "difficulty", "Drunken Style (won initiative)", drunkenAttackDelta);
+    return steps;
+  }
+
   static reloadDicePenalty(declaration, actorDeclarations = []) {
     if (declaration?.actionId !== "attack-ranged") return 0;
     const index = actorDeclarations.findIndex(d => d.id === declaration.id);
@@ -1603,7 +1699,7 @@ export class WodCombatManager {
       if (wp) await actor.update({ [wp.path]: Math.min(wp.permanent || Infinity, wp.current + 1) });
       await actor.unsetFlag("wodsystem", IGNORE_WOUNDS_FLAG);
     }
-    CombatTrace.log("resolution", "ignore-wounds", { actorName: actor.name, on: !!on, round: combat.round });
+    RollRecord.log("resolution", "ignore-wounds", { actorName: actor.name, on: !!on, round: combat.round });
     return { ok: true };
   }
 
@@ -1658,7 +1754,7 @@ export class WodCombatManager {
 
   static async resolveRound(combat, options = {}) {
     if (WodCombatManager._isResolving) {
-      CombatTrace.log("resolution", "round-skipped-reentrant", { round: combat.round });
+      RollRecord.log("resolution", "round-skipped-reentrant", { round: combat.round });
       return { round: combat.round ?? 0, resolutions: [], tickResults: [], skipped: true };
     }
     WodCombatManager._isResolving = true;
@@ -1679,7 +1775,7 @@ export class WodCombatManager {
     const adjustmentsFor = (key, stored) => rollAdjustmentDecisions.get(key) ?? stored ?? [];
 
     CombatLogger.round("START", { round: combat.round, queueLength: queue.length, defenseIntents: defenseIntents.length });
-    CombatTrace.log("resolution", "round-start", { round: combat.round, declarations: queue.length, defenses: defenseIntents.length });
+    RollRecord.log("resolution", "round-start", { round: combat.round, declarations: queue.length, defenses: defenseIntents.length });
 
     // Sort by REAL initiative descending (highest acts first — R01)
     // If reverseDeclarationOrder was ON, combatants have stored originalInitiative
@@ -1782,7 +1878,7 @@ export class WodCombatManager {
           ? "point-blank"
           : rangeBand(distanceYards, parseRangeYards(weapon?.system?.range));
         rangeInfo = { band, distanceYards, firearm: isFirearm(weapon?.system) };
-        CombatTrace.log("resolution", "range-band", { actorName: actor.name, band, distanceYards, weapon: weapon?.name ?? null });
+        RollRecord.log("resolution", "range-band", { actorName: actor.name, band, distanceYards, weapon: weapon?.name ?? null });
         if (band === "out-of-range") {
           resolutions.push(WodCombatManager.#skipResolution(declaration, `Out of range (${Math.round(distanceYards)} yd, max ${2 * parseRangeYards(weapon?.system?.range)} yd)`));
           continue;
@@ -1842,7 +1938,7 @@ export class WodCombatManager {
               if (game.wod?.coreEffectsManager) {
                 await game.wod.coreEffectsManager.enableCoreEffect(targetActor, defenseIntent.appliesEffect, "combat");
               }
-              CombatTrace.log("effect", "cover-applied-round", { actorName: targetActor.name, effectId: defenseIntent.appliesEffect });
+              RollRecord.log("effect", "cover-applied-round", { actorName: targetActor.name, effectId: defenseIntent.appliesEffect });
               defenseType = "cover";
               // Cover doesn't provide a defense roll — preResolvedDefense stays null
             } else if (defenseIntent.isDesperateDefense) {
@@ -1904,7 +2000,7 @@ export class WodCombatManager {
         const attackType = declaration.attackType ?? "melee";
         if (!defenseWorksAgainst(preResolvedDefense.actionId, attackType)) {
           // Bullets and arrows can't be blocked or parried — only dodged
-          CombatTrace.log("resolution", "defense-not-applicable", { defense: preResolvedDefense.actionId, attackType });
+          RollRecord.log("resolution", "defense-not-applicable", { defense: preResolvedDefense.actionId, attackType });
           preResolvedDefense = null;
           defenseType = null;
         } else if (dodgeNeedsCover(preResolvedDefense.actionId, attackType, rangeInfo?.firearm)
@@ -1912,7 +2008,7 @@ export class WodCombatManager {
               defenderName: targetActor?.name, attackerName: declaration.attackerName ?? actor.name,
             }))) {
           // Dodging gunfire is diving for cover: none in reach, no dodge
-          CombatTrace.log("resolution", "dodge-no-cover", { defender: targetActor?.name });
+          RollRecord.log("resolution", "dodge-no-cover", { defender: targetActor?.name });
           preResolvedDefense = null;
           defenseType = null;
         } else if (preResolvedDefense.actionId === "dodge") {
@@ -1931,7 +2027,7 @@ export class WodCombatManager {
           && drunkenStyleGate()(freshSnapshot)) {
         drunkenAttackDelta = 2;                                            // own attacks +2
         if (preResolvedDefense) preResolvedDefense.difficulty = (preResolvedDefense.difficulty ?? 6) + 3; // defending vs it +3
-        CombatTrace.log("resolution", "drunken-style", { actorName: actor.name, target: targetActor?.name, defended: !!preResolvedDefense });
+        RollRecord.log("resolution", "drunken-style", { actorName: actor.name, target: targetActor?.name, defended: !!preResolvedDefense });
       }
 
       // --- RESOLVE ATTACK ---
@@ -1952,18 +2048,23 @@ export class WodCombatManager {
               SpatialDetector.tokenPoint(attackerToken),
               SpatialDetector.tokenPoint(targetToken),
             );
-            spatialModifiers = suggestions;
+            // Flank / rear bonuses are offered to the GM first (Project Lead, 2026-12-16)
+            spatialModifiers = await WodCombatManager.confirmPositionBonuses(suggestions, {
+              attackerName: actor.name, targetName: targetActor?.name,
+            });
             if (suggestions.length > 0) {
-              CombatTrace.log("spatial", "attack-spatial-conditions", {
+              RollRecord.log("spatial", "attack-spatial-conditions", {
                 actorName: actor.name, targetName: targetActor?.name,
                 conditions: suggestions.map(s => s.label),
+                applied: spatialModifiers.map(s => s.label),
+                declined: suggestions.filter(s => !spatialModifiers.includes(s)).map(s => s.label),
               });
             }
           }
         } catch { /* spatial evaluation is advisory, don't block resolution */ }
       }
 
-      CombatTrace.log("resolution", "round-action-start", {
+      RollRecord.log("resolution", "round-action-start", {
         actorName: declaration.attackerName, actionId: declaration.actionId,
         maneuverId: declaration.maneuverId ?? null,
         targetName: targetActor?.name ?? null,
@@ -1989,6 +2090,13 @@ export class WodCombatManager {
             - WodCombatManager.reloadDicePenalty(declaration, actor?.getFlag?.("wodsystem", "combatDeclarations") ?? [])),
           // Range band from token distance: point-blank −2, long range +2 (M20)
           difficulty: (declaration.difficulty ?? 6) + rangeBandDelta(rangeInfo?.band) + drunkenAttackDelta,
+          // PROP-013: the declaration's build, plus what this round adds
+          steps: WodCombatManager.roundSteps(declaration, {
+            reloadPenalty: WodCombatManager.reloadDicePenalty(declaration, actor?.getFlag?.("wodsystem", "combatDeclarations") ?? []),
+            rangeInfo, drunkenAttackDelta,
+          }),
+          declarationId: declaration.id,
+          declaredBy: declaration.declaredBy ?? null,
           weaponRating: declaration.weaponRating,
           damageType: declaration.damageType,
           declaredDamageBase: declaration.declaredDamageBase ?? null,
@@ -2064,7 +2172,7 @@ export class WodCombatManager {
             adjustment: (attackAdj.dice || attackAdj.difficulty) ? attackAdj : null,
             damageType: declaration.damageType ?? null,
           });
-          CombatTrace.log("resolution", "gm-pause", { declarationId: declaration.id, skipped: paused === null });
+          RollRecord.log("resolution", "gm-pause", { declarationId: declaration.id, skipped: paused === null });
           if (paused === null) {
             resolutions.push(WodCombatManager.#skipResolution(declaration, "Skipped by GM"));
             continue;
@@ -2119,7 +2227,7 @@ export class WodCombatManager {
           });
         }
       } catch (err) {
-        CombatTrace.log("error", "round-resolution-error", {
+        RollRecord.log("error", "round-resolution-error", {
           actorName: declaration.attackerName, actionId: declaration.actionId, error: err.message,
         });
         console.error(`WodCombatManager.resolveRound | Error resolving ${declaration.actionId}:`, err);
@@ -2318,7 +2426,7 @@ export class WodCombatManager {
         const conditionId = flags.conditionId ?? effect.id;
         await game.wod.coreEffectsManager.disableCoreEffect(actor, conditionId, "combat");
 
-        CombatTrace.log("effect", "persistWhile-invalidated", {
+        RollRecord.log("effect", "persistWhile-invalidated", {
           actorName: actor.name, conditionId, actionId, maneuverId,
           persistWhile,
         });
@@ -2334,13 +2442,13 @@ export class WodCombatManager {
             const targetActor = game.actors?.get(linkedTargetId);
             if (targetActor) {
               await game.wod.coreEffectsManager.disableCoreEffect(targetActor, linkedEffect.effectId, "combat");
-              CombatTrace.log("effect", "linked-effect-cleanup", {
+              RollRecord.log("effect", "linked-effect-cleanup", {
                 actorName: actor.name, targetName: targetActor.name,
                 sourceEffect: conditionId, linkedEffectId: linkedEffect.effectId,
                 reason: "source effect persistWhile invalidated",
               });
             } else {
-              CombatTrace.log("effect", "linked-effect-cleanup-skipped", {
+              RollRecord.log("effect", "linked-effect-cleanup-skipped", {
                 actorName: actor.name, targetActorId: linkedTargetId,
                 sourceEffect: conditionId, linkedEffectId: linkedEffect.effectId,
                 reason: "target actor not found (removed from scene)",
@@ -2385,6 +2493,7 @@ export class WodCombatManager {
     // Aiming: consumed on next ranged attack
     if (actionId === "attack-ranged" && accumulators.aiming?.bonus > 0) {
       context.pool = (context.pool ?? 0) + accumulators.aiming.bonus;
+      if (Array.isArray(context.steps)) stepAdd(context.steps, "pool", "aimed (M20 +1 die per turn)", accumulators.aiming.bonus);
       context._consumedEffects = context._consumedEffects ?? [];
       context._consumedEffects.push({ effectId: "aiming", bonus: accumulators.aiming.bonus, turns: accumulators.aiming.turns ?? accumulators.aiming.bonus });
       await CombatMemory.set(actor, "accumulators", { ...accumulators, aiming: null });
@@ -2399,6 +2508,7 @@ export class WodCombatManager {
       const storedTargetId = accumulators.readingOpponent.targetId;
       if (!storedTargetId || storedTargetId === target.id) {
         context.pool = (context.pool ?? 0) + accumulators.readingOpponent.bonus;
+        if (Array.isArray(context.steps)) stepAdd(context.steps, "pool", "reading the opponent", accumulators.readingOpponent.bonus);
         context._consumedEffects = context._consumedEffects ?? [];
         context._consumedEffects.push({ effectId: "readingOpponent", bonus: accumulators.readingOpponent.bonus });
         await CombatMemory.set(actor, "accumulators", { ...accumulators, readingOpponent: null });
@@ -2556,13 +2666,13 @@ export class WodCombatManager {
           await victim.setFlag?.("wodsystem", "itemStatusTimers", next);
         }
         notes.push({ name: victim.name, status: statusName, applied: !!applied?.applied, already: !!applied?.alreadyActive, turns });
-        CombatTrace.log("effect", "item-status", { target: victim.name, status: cause.status, turns, source: sourceName });
+        RollRecord.log("effect", "item-status", { target: victim.name, status: cause.status, turns, source: sourceName });
       }
       if (lingering && v.netSuccesses > 0) {
         const list = victim.getFlag?.("wodsystem", "lingeringDamage") ?? [];
         await victim.setFlag?.("wodsystem", "lingeringDamage", [...list, { ...lingering, turnsLeft: lingering.turns }]);
         notes.push({ name: victim.name, lingering: { ...lingering } });
-        CombatTrace.log("effect", "lingering-damage-started", { target: victim.name, ...lingering });
+        RollRecord.log("effect", "lingering-damage-started", { target: victim.name, ...lingering });
       }
       // Someone outside the combat tracker: remembered on the combat so their timers still run
       await WodCombatManager.#rememberOutsider(combat, victim);
@@ -2650,7 +2760,7 @@ export class WodCombatManager {
           const keep = timers.filter(t => round < t.untilRound);
           for (const t of timers.filter(t => round >= t.untilRound)) {
             await CombatConditionApplicator.dropSource(actor, t.effectId, t.sourceId);
-            CombatTrace.log("effect", "item-status-expired", { actorName: actor.name, status: t.effectId });
+            RollRecord.log("effect", "item-status-expired", { actorName: actor.name, status: t.effectId });
           }
           if (keep.length !== timers.length) await actor.setFlag("wodsystem", "itemStatusTimers", keep);
         }
@@ -2706,7 +2816,7 @@ export class WodCombatManager {
               healthUpdate,
             };
             tickResults.push(tickEntry);
-            CombatTrace.log("tick", "tick-processed", { actorName: actor.name, effectName: effect.name, damage, damageType: tick.damageType ?? "B" });
+            RollRecord.log("tick", "tick-processed", { actorName: actor.name, effectName: effect.name, damage, damageType: tick.damageType ?? "B" });
             await WodHooks.callSequential(WOD_HOOKS.ONGOING_EFFECT_TICK, tickEntry);
           }
         } catch (err) {

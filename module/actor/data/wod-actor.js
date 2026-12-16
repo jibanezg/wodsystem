@@ -1,3 +1,4 @@
+import { replay, stepClamp } from "../../record/roll-steps.js";
 import { TraitFactory } from "../scripts/trait-factory.js";
 import { ConditionLifecycle } from "../../combat/condition-lifecycle.js";
 import { WodDicePool } from "../../dice/wod-dice-pool.js";
@@ -1608,6 +1609,11 @@ export class WodActor extends Actor {
             flavor: `<div class="wod-roll-flavor">${rollName} - ${options.rollType || 'Roll'}</div>` + html
         };
 
+        // PROP-013 (STORY-16.3): record the sheet roll; the record rides on the chat message too,
+        // so the GM's screen gets it even if no GM was connected when it was rolled
+        const record = this._recordSheetRoll(rollName, result, options);
+        if (record) messageData.flags = { wodsystem: { record } };
+
         // If gmOnly, whisper the roll to GM only
         if (options.gmOnly) {
             messageData.whisper = game.users.filter(u => u.isGM).map(u => u.id);
@@ -1615,6 +1621,55 @@ export class WodActor extends Actor {
         }
 
         await result.roll.toMessage(messageData);
+    }
+
+    /**
+     * Roll Record (PROP-013): one sheet roll, with how its pool and difficulty were built.
+     * @private
+     */
+    _recordSheetRoll(rollName, result, options = {}) {
+        try {
+            const rec = game.wod?.record;
+            if (!rec?.roll) return null;
+            const steps = [];
+            const traits = Array.isArray(options.traits) ? options.traits : [];
+            let first = true;
+            for (const t of traits) {
+                const v = Number(t?.value);
+                if (!Number.isFinite(v)) continue;
+                steps.push({ on: "pool", op: first ? "base" : "add", label: String(t.name ?? "trait"), value: v });
+                first = false;
+            }
+            const basePool = result.basePool ?? result.finalPool;
+            if (first || steps.reduce((n, s) => n + s.value, 0) !== basePool) {
+                steps.length = 0;
+                steps.push({ on: "pool", op: "base", label: rollName, value: basePool });
+            }
+            steps.push({ on: "difficulty", op: "base", label: "chosen difficulty", value: result.baseDifficulty ?? result.difficulty });
+            for (const m of result.appliedModifiers ?? options.modifiers ?? []) {
+                const v = Number(m?.value);
+                if (!v) continue;
+                const label = m.name ?? m.label ?? m.source ?? m.type ?? "modifier";
+                const type = m.type || "poolBonus";
+                if (type === "difficultyMod") steps.push({ on: "difficulty", op: "add", label, value: v });
+                else if (type === "poolBonus") steps.push({ on: "pool", op: "add", label, value: v });
+            }
+            stepClamp(steps, "pool", replay(steps, "pool"), result.finalPool, "at least 1 die");
+            stepClamp(steps, "difficulty", replay(steps, "difficulty"), result.difficulty);
+            return rec.roll({
+                actor: this, rollType: "sheet", label: rollName,
+                pool: basePool, difficulty: result.baseDifficulty ?? result.difficulty,
+                finalPool: result.finalPool, finalDifficulty: result.difficulty,
+                specialty: !!options.specialty,
+                dice: (result.results ?? []).map(r => r.value),
+                successes: result.successes, ones: result.ones, botch: !!result.isBotch,
+                willpower: result.willpowerSuccesses ?? 0, steps,
+                data: { kind: options.rollType ?? null, gmOnly: !!options.gmOnly, autoSuccesses: result.autoSuccesses ?? 0, autoFails: result.autoFails ?? 0 },
+            });
+        } catch (err) {
+            console.warn("[WoD] roll record (sheet roll) failed", err);
+            return null;
+        }
     }
 
     /**

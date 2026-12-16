@@ -1,0 +1,219 @@
+{{!-- STORY-15.3 — Puzzle editor (GM). Every setting carries a one-line explanation. --}}
+<div class="pze-layout">
+  <div class="pze-workspace">
+    <header class="pz-toolbar">
+      <span class="pz-eyebrow">{{localize 'WODSYSTEM.Puzzle.AddPiece'}}</span>
+      <div class="pze-palette">
+        {{#each types}}<button type="button" class="pze-tool" data-action="addPiece" data-type="{{id}}" data-tooltip="{{help}}" data-tooltip-direction="DOWN"><i class="fa-solid {{icon}}"></i><span>{{name}}</span></button>{{/each}}
+      </div>
+    </header>
+
+    <div class="pze-canvas">
+      <div class="pz-frame">
+        <div class="pz-board pze-board" style="{{boardStyle}}">
+          {{#each pieces}}
+          <div class="pz-piece pz-{{type}} {{#if glow}}glow{{/if}} {{#if colored}}colored{{/if}} {{#if selected}}selected{{/if}} {{#if hidden}}gm-hidden{{/if}}" style="{{style}}" data-piece-id="{{id}}" data-tooltip="{{label}}">
+            {{#if isPicture}}{{#if img}}<img src="{{img}}" alt="" draggable="false">{{else}}<i class="fa-solid fa-image pze-placeholder"></i>{{/if}}{{#if text}}<span class="pz-caption">{{text}}</span>{{/if}}{{/if}}
+            {{#if isText}}<div class="pz-text-body">{{text}}</div>{{/if}}
+            {{#if isButton}}<span class="pz-cap"></span>{{#if img}}<img src="{{img}}" alt="" draggable="false">{{/if}}<span class="pz-label">{{text}}</span>{{/if}}
+            {{#if isCode}}<div class="pz-code-field"><input type="text" disabled placeholder="{{label}}"><button type="button" disabled><i class="fa-solid fa-arrow-right-to-bracket"></i></button></div>{{/if}}
+            {{#if isNarration}}<div class="pz-terminal"><div class="pz-narration-lines"><p>{{label}}</p></div></div>{{/if}}
+            <span class="pze-resize"></span>
+          </div>
+          {{/each}}
+        </div>
+        {{#unless pieces.length}}<div class="pze-empty"><i class="fa-solid fa-arrow-up"></i> {{localize 'WODSYSTEM.Puzzle.StartHere'}}</div>{{/unless}}
+      </div>
+    </div>
+
+    <footer class="pze-layers">
+      <span class="pz-eyebrow"><i class="fa-solid fa-layer-group"></i> {{localize 'WODSYSTEM.Puzzle.Layers'}}</span>
+      <div class="pz-chips">
+        {{#each pieces}}<button type="button" class="pz-chip {{#if selected}}on{{/if}} {{#if hidden}}dim{{/if}}" data-piece-id="{{id}}" data-action="selectPiece"><i class="fa-solid {{icon}}"></i> {{label}}</button>{{/each}}
+      </div>
+      <p class="pz-muted"><i class="fa-solid fa-arrows-up-down-left-right"></i> {{localize 'WODSYSTEM.Puzzle.EditorHint'}}</p>
+      {{#if issues.length}}<ul class="pz-issues">{{#each issues}}<li><i class="fa-solid fa-triangle-exclamation"></i> {{this}}</li>{{/each}}</ul>{{/if}}
+    </footer>
+  </div>
+
+  <aside class="pze-inspector">
+    <details class="pz-card pz-guide" {{#unless pieces.length}}open{{/unless}}>
+      <summary class="pz-card-head"><i class="fa-solid fa-circle-question"></i> {{localize 'WODSYSTEM.Puzzle.GuideTitle'}}</summary>
+      <ol class="pz-guide-list">{{#each guide}}<li>{{this}}</li>{{/each}}</ol>
+    </details>
+
+    <details class="pz-card" open>
+      <summary class="pz-card-head"><i class="fa-solid fa-puzzle-piece"></i> {{localize 'WODSYSTEM.Puzzle.PuzzleSection'}}</summary>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Name'}}</span><input type="text" name="def.name" value="{{def.name}}">
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.PuzzleName'}}</small></label>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Kind'}}</span>
+        <select name="def.kind">{{#each kinds}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.Kind'}}</small></label>
+      <div class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Background'}}</span>
+        <div class="pz-inline"><input type="text" name="def.board.img" value="{{def.board.img}}" placeholder="—"><button type="button" class="pz-icon-btn" data-action="pickImage" data-field="def.board.img"><i class="fa-solid fa-folder-open"></i></button></div>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.Background'}}</small></div>
+      <div class="pz-field-row">
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Colour'}}</span><input type="color" name="def.board.color" value="{{def.board.color}}"></label>
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Width'}}</span><input type="number" name="def.board.width" value="{{def.board.width}}" min="200" max="3000"></label>
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Height'}}</span><input type="number" name="def.board.height" value="{{def.board.height}}" min="150" max="3000"></label>
+      </div>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.Size'}}</small>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.GmNotes'}}</span><textarea name="def.notes" rows="2">{{def.notes}}</textarea>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.GmNotes'}}</small></label>
+      <label class="pz-field secret"><span><i class="fa-solid fa-user-secret"></i> {{localize 'WODSYSTEM.Puzzle.SolutionNotes'}}</span><textarea name="secret.notes" rows="2">{{notes}}</textarea>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.SolutionNotes'}}</small></label>
+    </details>
+
+    {{#if isMontyHall}}
+    <details class="pz-card" open>
+      <summary class="pz-card-head"><i class="fa-solid fa-door-closed"></i> {{localize 'WODSYSTEM.Puzzle.MH.Section'}}</summary>
+      <p class="pz-explain">{{localize 'WODSYSTEM.Puzzle.MH.Hint'}}</p>
+      <div class="pz-field-row">
+        {{#each mh.controls}}
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.MH.Control'}} {{index}}</span>
+          <select name="kind.controls.{{index}}">{{#each options}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+        {{/each}}
+      </div>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.MhControls'}}</small>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.MH.Confirm'}}</span>
+        <select name="kind.confirm">{{#each mh.confirm}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.MhConfirm'}}</small></label>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.MH.RuleLabel'}}</span>
+        <select name="kind.rule">{{#each mh.rules}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.MhRule'}}</small></label>
+      {{#if mh.classic}}
+      <label class="pz-field secret"><span><i class="fa-solid fa-user-secret"></i> {{localize 'WODSYSTEM.Puzzle.MH.Release'}}</span>
+        <select name="secret.release">{{#each mh.release}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.MhRelease'}}</small></label>
+      {{/if}}
+      <label class="pz-check"><input type="checkbox" name="kind.autoWithdraw" {{#if mh.autoWithdraw}}checked{{/if}}> <span>{{localize 'WODSYSTEM.Puzzle.MH.AutoWithdraw'}}</span></label>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.MhAuto'}}</small>
+      <h5 class="pz-subhead"><i class="fa-solid fa-terminal"></i> {{localize 'WODSYSTEM.Puzzle.MH.Texts'}}</h5>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.MhTexts'}}</small>
+      {{#each mh.texts}}
+      <label class="pz-field"><span>{{label}}</span><textarea name="kind.texts.{{key}}" rows="2">{{value}}</textarea></label>
+      {{/each}}
+    </details>
+    {{/if}}
+
+    <details class="pz-card" open>
+      <summary class="pz-card-head">{{#if piece}}<i class="fa-solid {{piece.icon}}"></i> {{piece.name}} <span class="pz-badge">{{piece.typeName}}</span>{{else}}<i class="fa-solid fa-hand-pointer"></i> {{localize 'WODSYSTEM.Puzzle.Piece'}}{{/if}}</summary>
+      {{#if piece}}
+      <div class="pz-summary">
+        <span class="pz-eyebrow"><i class="fa-solid fa-comment-dots"></i> {{localize 'WODSYSTEM.Puzzle.InPlainWords'}}</span>
+        <ul>{{#each piece.summary}}<li>{{this}}</li>{{/each}}</ul>
+      </div>
+      <p class="pz-explain">{{piece.typeHelp}}</p>
+      <div class="pz-btn-row end">
+        <button type="button" class="pz-icon-btn" data-action="copyPiece" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Duplicate'}}"><i class="fa-solid fa-clone"></i></button>
+        <button type="button" class="pz-icon-btn" data-action="lowerPiece" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Lower'}}"><i class="fa-solid fa-arrow-down-short-wide"></i></button>
+        <button type="button" class="pz-icon-btn" data-action="raisePiece" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Raise'}}"><i class="fa-solid fa-arrow-up-wide-short"></i></button>
+        <button type="button" class="pz-icon-btn danger" data-action="deletePiece" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Remove'}}"><i class="fa-solid fa-trash"></i></button>
+      </div>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Name'}}</span><input type="text" name="piece.name" value="{{piece.name}}">
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.PieceName'}}</small></label>
+      <div class="pz-field-row four">
+        <label class="pz-field"><span>X %</span><input type="number" name="piece.x" value="{{piece.x}}" step="0.5"></label>
+        <label class="pz-field"><span>Y %</span><input type="number" name="piece.y" value="{{piece.y}}" step="0.5"></label>
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Width'}} %</span><input type="number" name="piece.w" value="{{piece.w}}" step="0.5"></label>
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Height'}} %</span><input type="number" name="piece.h" value="{{piece.h}}" step="0.5"></label>
+      </div>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.Position'}}</small>
+      {{#unless piece.isCode}}
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Text'}}</span><textarea name="piece.text" rows="2">{{piece.text}}</textarea>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.Text'}}</small></label>
+      {{/unless}}
+      <div class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Picture'}}</span>
+        <div class="pz-inline"><input type="text" name="piece.img" value="{{piece.img}}" placeholder="—"><button type="button" class="pz-icon-btn" data-action="pickImage" data-field="piece.img"><i class="fa-solid fa-folder-open"></i></button></div>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.Picture'}}</small></div>
+
+      <h5 class="pz-subhead"><i class="fa-solid fa-eye"></i> {{localize 'WODSYSTEM.Puzzle.WhoSees'}}</h5>
+      <label class="pz-field"><select name="piece.visibleTo">{{#each piece.visibleOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+      {{#if piece.showUsers}}<div class="pz-chips">{{#each piece.users}}<label class="pz-chip {{#if checked}}on{{/if}}"><input type="checkbox" name="pieceUser.users.{{id}}" {{#if checked}}checked{{/if}}> {{name}}</label>{{/each}}</div>{{/if}}
+      <label class="pz-check"><input type="checkbox" name="piece.hidden" {{#if piece.hidden}}checked{{/if}}> <span>{{localize 'WODSYSTEM.Puzzle.HiddenAtStart'}}</span></label>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.WhoSees'}}</small>
+
+      {{#unless piece.isNarration}}{{#unless piece.isText}}
+      <h5 class="pz-subhead"><i class="fa-solid fa-hand-pointer"></i> {{localize 'WODSYSTEM.Puzzle.WhoClicks'}}</h5>
+      <label class="pz-field"><select name="piece.clickable">{{#each piece.clickOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+      {{#if piece.showClickUsers}}<div class="pz-chips">{{#each piece.clickUsers}}<label class="pz-chip {{#if checked}}on{{/if}}"><input type="checkbox" name="pieceUser.clickUsers.{{id}}" {{#if checked}}checked{{/if}}> {{name}}</label>{{/each}}</div>{{/if}}
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.WhoClicks'}}</small>
+      {{#if piece.canClick}}
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.ActionKind'}}</span><select name="piece.action.mode">{{#each piece.modeOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.ActionKind'}}</small></label>
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.Reaction'}}</span><select name="piece.action.reaction">{{#each piece.reactionOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.Reaction'}}</small></label>
+      {{#if piece.isSet}}<label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.SetTo'}}</span><select name="piece.action.setLook">{{#each piece.setLookOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>{{/if}}
+      {{#if piece.isCheck}}
+      <div class="pz-field-row">
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.IfRight'}}</span><select name="piece.action.correctLook">{{#each piece.correctOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+        <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.IfWrong'}}</span><select name="piece.action.wrongLook">{{#each piece.wrongOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+      </div>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.Check'}}</small>
+      {{/if}}
+      <label class="pz-check"><input type="checkbox" name="piece.action.auto" {{#if piece.action.auto}}checked{{/if}}> <span>{{localize 'WODSYSTEM.Puzzle.Automatic'}}</span></label>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.Automatic'}}</small>
+      {{/if}}
+      {{/unless}}{{/unless}}
+      {{#if piece.isCode}}
+      <label class="pz-field secret"><span><i class="fa-solid fa-user-secret"></i> {{localize 'WODSYSTEM.Puzzle.Answer'}}</span><input type="text" name="secret.answer" value="{{piece.answer}}">
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.Answer'}}</small></label>
+      {{/if}}
+
+      {{#unless piece.isNarration}}
+      <h5 class="pz-subhead"><i class="fa-solid fa-palette"></i> {{localize 'WODSYSTEM.Puzzle.Looks'}} <button type="button" class="pz-icon-btn" data-action="addLook" data-tooltip="{{localize 'WODSYSTEM.Puzzle.AddLook'}}"><i class="fa-solid fa-plus"></i></button></h5>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.Looks'}}</small>
+      {{#if piece.hasLooks}}
+      <label class="pz-field"><span>{{localize 'WODSYSTEM.Puzzle.StartLook'}}</span><select name="piece.look">{{#each piece.startLookOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+      {{#each piece.looks}}
+      <div class="pze-look">
+        <input type="color" name="look.{{index}}.color" value="{{#if color}}{{color}}{{else}}#333333{{/if}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Colour'}}">
+        <input type="text" name="look.{{index}}.name" value="{{name}}" placeholder="{{localize 'WODSYSTEM.Puzzle.LookName'}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Hint.LookName'}}">
+        <input type="text" name="look.{{index}}.label" value="{{label}}" placeholder="{{localize 'WODSYSTEM.Puzzle.LookLabel'}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Hint.LookLabel'}}">
+        <div class="pze-look-tools">
+          <button type="button" class="pz-icon-btn {{#if img}}on{{/if}}" data-action="pickImage" data-field="look.{{index}}.img" data-tooltip="{{#if img}}{{img}}{{else}}{{localize 'WODSYSTEM.Puzzle.Hint.LookPicture'}}{{/if}}"><i class="fa-solid fa-image"></i></button>
+          <label class="pz-toggle {{#if glow}}on{{/if}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Glow'}}"><input type="checkbox" name="look.{{index}}.glow" {{#if glow}}checked{{/if}}><i class="fa-solid fa-sun"></i></label>
+          <label class="pz-toggle {{#if inert}}on{{/if}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Inert'}}"><input type="checkbox" name="look.{{index}}.inert" {{#if inert}}checked{{/if}}><i class="fa-solid fa-ban"></i></label>
+          <button type="button" class="pz-icon-btn danger" data-action="deleteLook" data-index="{{index}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.Remove'}}"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+      {{/each}}
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.StartLook'}}</small>
+      <h5 class="pz-subhead"><i class="fa-solid fa-user-group"></i> {{localize 'WODSYSTEM.Puzzle.PerPlayerLook'}}</h5>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.PerPlayer'}}</small>
+      {{#each piece.playerLooks}}
+      <label class="pz-field inline"><span>{{name}}</span><select name="playerLook.{{id}}">{{#each options}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select></label>
+      {{/each}}
+      <label class="pz-field secret"><span><i class="fa-solid fa-user-secret"></i> {{localize 'WODSYSTEM.Puzzle.SolutionLook'}}</span><select name="secret.solutionLook">{{#each piece.solutionOptions}}<option value="{{id}}" {{#if current}}selected{{/if}}>{{name}}</option>{{/each}}</select>
+        <small class="pz-hint">{{localize 'WODSYSTEM.Puzzle.Hint.SolutionLook'}}</small></label>
+      {{else}}
+      <p class="pz-muted">{{localize 'WODSYSTEM.Puzzle.NoLooks'}}</p>
+      {{/if}}
+      {{/unless}}
+      {{else}}
+      <p class="pz-muted">{{localize 'WODSYSTEM.Puzzle.AddOrSelect'}}</p>
+      {{/if}}
+    </details>
+
+    <details class="pz-card" {{#if lines.length}}open{{/if}}>
+      <summary class="pz-card-head"><i class="fa-solid fa-terminal"></i> {{localize 'WODSYSTEM.Puzzle.PreparedLines'}}</summary>
+      <small class="pz-hint block">{{localize 'WODSYSTEM.Puzzle.Hint.Lines'}}</small>
+      {{#each lines}}
+      <div class="pze-line">
+        <div class="pz-inline">
+          <input type="text" name="line.{{@index}}.label" value="{{label}}" placeholder="{{localize 'WODSYSTEM.Puzzle.LineLabel'}}">
+          <label class="pz-toggle {{#if onStart}}on{{/if}}" data-tooltip="{{localize 'WODSYSTEM.Puzzle.OnStartHint'}}"><input type="checkbox" name="line.{{@index}}.onStart" {{#if onStart}}checked{{/if}}><i class="fa-solid fa-play"></i></label>
+          <button type="button" class="pz-icon-btn danger" data-action="deleteLine" data-index="{{@index}}"><i class="fa-solid fa-trash"></i></button>
+        </div>
+        <textarea name="line.{{@index}}.text" rows="3">{{text}}</textarea>
+      </div>
+      {{/each}}
+      <button type="button" class="pz-btn small" data-action="addLine"><i class="fa-solid fa-plus"></i><span>{{localize 'WODSYSTEM.Puzzle.AddLine'}}</span></button>
+    </details>
+
+    <footer class="pze-footer">
+      <button type="button" class="pz-btn" data-action="cancel"><i class="fa-solid fa-xmark"></i><span>{{localize 'WODSYSTEM.Puzzle.CloseEditor'}}</span></button>
+      <button type="button" class="pz-btn primary" data-action="save"><i class="fa-solid fa-floppy-disk"></i><span>{{localize 'WODSYSTEM.Puzzle.Save'}}</span></button>
+    </footer>
+  </aside>
+</div>

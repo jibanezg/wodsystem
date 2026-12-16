@@ -39,7 +39,7 @@ import { WodCombatManager } from "./module/combat/wod-combat-manager.js"; // Com
 import { CombatMemory } from "./module/combat/domain/combat-memory.js"; // STORY-084
 import { SurroundedDetector } from "./module/combat/domain/surrounded-detector.js"; // STORY-086
 import { SpatialDetector, registerSpatialEvaluators } from "./module/combat/domain/spatial-detector.js"; // ADR-022
-import { CombatTrace } from "./module/combat/combat-trace.js"; // Combat Trace Logger
+import { RollRecord } from "./module/record/roll-record.js"; // Roll Record (Epic 16, PROP-013)
 import { ManeuverRegistry, registerManeuvers } from "./module/combat/domain/maneuver-registry.js"; // Epic 8/9
 import { WodCombatActionRegistry } from "./module/combat/wod-combat-action-registry.js"; // Action registry (STORY-010)
 import { registerActions } from "./module/combat/actions/register-actions.js"; // 12 action stubs (STORY-010)
@@ -55,6 +55,8 @@ import { EquipmentLibrary } from "./module/items/equipment-library-service.js"; 
 import { WodEquipmentLibraryApp } from "./module/apps/wod-equipment-library-app.js"; // STORY-13.3
 import { EquipmentProposals } from "./module/items/equipment-proposals-service.js"; // STORY-13.4
 import { Disguise } from "./module/disguise/disguise.js"; // STORY-14.1: GM Disguise
+import { Puzzles } from "./module/puzzle/puzzles.js";
+import { registerPuzzleTable } from "./module/puzzle/puzzle-ui.js";
 
 // Import Specialty Migration (STORY-10.1)
 import { runPlayerMigration, runGmValidationPass } from "./module/migration/specialty-migration.js";
@@ -136,7 +138,9 @@ Hooks.once("init", async function() {
     game.wod = game.wod ?? {};
     game.wod.effects = new EffectRegistry();
     game.wod.combat = WodCombatManager;
-    game.wod.trace = CombatTrace;
+    game.wod.record = RollRecord; // every roll + combat event → files → database at encounter end
+    RollRecord.registerSettings();
+    RollRecord.registerHooks();
     game.wod.actions = new WodCombatActionRegistry();
     registerActions(game.wod.actions);
     game.wod.maneuvers = new ManeuverRegistry();
@@ -149,6 +153,8 @@ Hooks.once("init", async function() {
     EquipmentProposals.registerHooks(); // STORY-13.4: proposal notifications
     game.wod.disguise = Disguise; // STORY-14.1: players see disguised allies as monsters (PROP-011)
     Disguise.registerHooks(); // token HUD mask + "Drop all disguises" (GM)
+    game.wod.puzzles = Puzzles; // STORY-15.1: Puzzle Table (PROP-012)
+    registerPuzzleTable(); // settings, player-input relay, windows, toolbar button
     registerSpatialEvaluators(); // ADR-022: flanked, rearExposed, highGround
     game.wod.effects.register(new WoundPenaltyProvider());
     game.wod.effects.register(new MovementPenaltyProvider()); // M20: moved past half run → −1 die/yard
@@ -580,8 +586,6 @@ Hooks.on("ready", async () => {
     Hooks.on("deleteCombat", async (combat) => {
       if (game.user?.isGM) {
         try { await WodCombatManager.clearRoundQueue(combat); } catch { /* combat already gone */ }
-        // Combat Trace: auto-export full trace on combat end
-        try { CombatTrace.exportFull(); CombatTrace.clear(); } catch { /* trace export optional */ }
         // STORY-084: Clear per-combatant combat memory
         try { await CombatMemory.clearAll(combat); } catch { /* actors may be gone */ }
         // Code review 2026-12-12: timed item statuses come off and lingering damage stops
@@ -628,7 +632,7 @@ Hooks.on("ready", async () => {
         if (!has) continue;
         if (noCombat || behindUnlinkedTokens || actor.prototypeToken?.actorLink === false) {
           await manager.clearCoreEffectSources(actor, "surrounded");
-          CombatTrace.log("spatial", "surrounded-stale-removed", { actorName: actor.name, noCombat });
+          RollRecord.log("spatial", "surrounded-stale-removed", { actorName: actor.name, noCombat });
         }
       }
     };
@@ -675,7 +679,7 @@ Hooks.on("ready", async () => {
         // Older versions put Surrounded on the WORLD actor behind unlinked tokens, so every copy
         // showed it and nothing ever took it off. It belongs on each token's own copy only.
         await cleanupStaleSurrounded(scene.tokens.filter(t => !t.actorLink).map(t => game.actors?.get(t.actorId)), { behindUnlinkedTokens: true });
-        CombatTrace.log("spatial", "surrounded-eval-input", {
+        RollRecord.log("spatial", "surrounded-eval-input", {
           tokenCount: tokenData.length,
           gridSize,
           tokens: tokenData.map(t => `${t.id}(d:${t.disposition},x:${t.x},y:${t.y})`).join(" | "),
@@ -687,7 +691,7 @@ Hooks.on("ready", async () => {
         for (const token of tokenData) {
           const hostileCount = SurroundedDetector.countAdjacentHostiles(token, tokenData);
           if (hostileCount > 0 || tokenData.length <= 10) {
-            CombatTrace.log("spatial", "surrounded-per-token", {
+            RollRecord.log("spatial", "surrounded-per-token", {
               tokenId: token.id, actorId: token.actorId, disposition: token.disposition,
               adjacentHostiles: hostileCount, penalty: SurroundedDetector.computePenalty(hostileCount),
             });
@@ -699,7 +703,7 @@ Hooks.on("ready", async () => {
           const actor = scene.tokens.get(suggestion.tokenId)?.actor ?? null;
           if (!actor) continue;
 
-          CombatTrace.log("spatial", "surrounded-suggestion", {
+          RollRecord.log("spatial", "surrounded-suggestion", {
             actorName: actor.name, penalty: suggestion.penalty,
             shouldApply: suggestion.shouldApply, shouldRemove: suggestion.shouldRemove,
           });
