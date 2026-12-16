@@ -37,7 +37,7 @@ const mockDicePool = {
 };
 
 const sphere = (rating) => ({ name: "x", rating: String(rating) });
-function makeMage({ id, name, spheres = {}, enlightenment = 3, quint = 5, wp = 5, avatar = 3, type = "Mage", items = [] }) {
+function makeMage({ id, name, spheres = {}, enlightenment = 3, quint = 5, wp = 5, avatar = 3, type = "Mage", items = [], focusInstruments = null }) {
   const flags = { wodsystem: {} };
   const levels = Array.from({ length: 7 }, (_, i) => ({ index: i, name: `L${i}`, penalty: 0, damageType: null, marked: false }));
   const effects = [];
@@ -58,6 +58,7 @@ function makeMage({ id, name, spheres = {}, enlightenment = 3, quint = 5, wp = 5
         willpower: { permanent: 5, temporary: String(wp) },
         backgrounds: [{ name: "Avatar/ Genius", value: avatar }],
       },
+      ...(focusInstruments ? { biography: { focus: { instruments: focusInstruments } } } : {}),
     },
     items, effects,
     update: vi.fn(async (data) => {
@@ -168,6 +169,23 @@ describe("Cast Effect — difficulty (R02–R04)", () => {
     const { declared } = await cast({ casterOpts: { type: "Technocrat", items: [device] }, extra: { instrumentIds: ["dev"] } });
     expect(declared.error).toBeUndefined();
     expect(areteRolls()[0].difficulty).toBe(5);
+  });
+});
+
+describe("Cast Effect — instruments from the sheet's Focus list (2026-12-16)", () => {
+  it("an instrument written on the sheet counts for the Enlightened Scientist; several can be used at once", async () => {
+    const device = { id: "dev", name: "Device", type: "gear", system: { instrument: { isInstrument: true, isPersonalized: true } } };
+    const { declared } = await cast({
+      casterOpts: { type: "Technocrat", items: [device], focusInstruments: ["Laptop", " device ", "", "Lab coat"] },
+      extra: { instrumentIds: ["focus:laptop", "focus:lab coat", "dev"] },
+    });
+    expect(declared.error).toBeUndefined();
+    expect(areteRolls()[0].difficulty).toBe(5); // only the personalized item gives a bonus
+  });
+
+  it("a sheet instrument alone lets a Technocrat cast; an unknown id doesn't", async () => {
+    expect((await cast({ casterOpts: { type: "Technocrat", focusInstruments: ["Laptop"] }, extra: { instrumentIds: ["focus:laptop"] } })).declared.error).toBeUndefined();
+    expect((await cast({ casterOpts: { type: "Technocrat", focusInstruments: ["Laptop"] }, extra: { instrumentIds: ["focus:wand"] } })).declared.error).toMatch(/instrument/);
   });
 });
 

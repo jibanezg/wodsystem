@@ -1606,6 +1606,8 @@
         "Instruments": "Instruments",
         "NoInstruments": "none",
         "NoInstrumentsTechnocrat": "none — an Enlightened Scientist can't cast without one",
+        "AddInstrument": "+ Add an instrument…",
+        "RemoveInstrument": "Don't use this instrument",
         "NotePlaceholder": "(optional) what it looks like, for the GM",
         "Save": "Save as quick cast",
         "SaveNamePlaceholder": "name (optional)",

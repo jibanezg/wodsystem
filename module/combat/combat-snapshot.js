@@ -112,6 +112,9 @@ export class CombatSnapshot {
         primalUtility: actor.system?.primalUtility,
         miscellaneous: actor.system?.miscellaneous ?? {},
         modifiers: effectTraits,
+        // the instruments written on the sheet (Biography → Focus → Instruments), for the cast window
+        focusInstruments: (Array.isArray(actor.system?.biography?.focus?.instruments) ? actor.system.biography.focus.instruments : [])
+          .map((n) => String(n ?? "").trim()).filter(Boolean),
       },
       items,
       effects,

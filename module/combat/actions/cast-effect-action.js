@@ -10,7 +10,8 @@ import { newSteps, stepBase } from "../../record/roll-steps.js";
 
 /** Instruments the character carries (items flagged as instruments). */
 export function castInstruments(snapshot) {
-  return (snapshot?.items ?? [])
+  const items = snapshot?.items ?? [];
+  const fromItems = items
     .filter((i) => i.system?.instrument?.isInstrument)
     .map((i) => ({
       id: i._id ?? i.id, name: i.name,
@@ -19,6 +20,20 @@ export function castInstruments(snapshot) {
       sphereAffinity: i.system.instrument.sphereAffinity ?? null,
       isWeapon: !!i.system?.weapon_category,
     }));
+  // The instruments written on the sheet's Focus list. One that names an instrument item is that item
+  // (no duplicate); one that names an owned weapon counts as a weapon instrument (fast-casting, C 2214–2216).
+  // They carry no personalized / unique bonus — that is set on an instrument item.
+  const key = (n) => String(n ?? "").trim().toLowerCase();
+  const seen = new Set(fromItems.map((i) => key(i.name)));
+  const fromSheet = [];
+  for (const name of snapshot?.system?.focusInstruments ?? []) {
+    const k = key(name);
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    const weapon = items.find((i) => key(i.name) === k && i.system?.weapon_category);
+    fromSheet.push({ id: `focus:${k}`, name: String(name).trim(), isPersonalized: false, isUnique: false, sphereAffinity: null, isWeapon: !!weapon, fromSheet: true });
+  }
+  return [...fromItems, ...fromSheet];
 }
 
 /**

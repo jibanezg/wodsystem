@@ -119,8 +119,14 @@ export class WodCastDialog {
     const kindBtn = (k) => `<button type="button" class="wod-cast-kind ${result.kind === k ? "on" : ""}" data-kind="${k}">${t(`Kind.${k}`)}</button>`;
     const onBtn = (o) => `<button type="button" class="wod-cast-on ${result.on === o || (!result.on && o === "difficulty") ? "on" : ""}" data-on="${o}">${t(`On.${o}`)}</button>`;
     const condOptions = CAST_CONDITIONS.map((c) => `<option value="${c.id}" ${result.condition === c.id ? "selected" : ""}>${esc(castText(`Conditions.${c.id}`, c.label))}</option>`).join("");
+    // chosen instruments as tags (× removes), the rest in a dropdown to add — as many as she likes
+    const picked = new Set(instruments.filter((i) => lastInst.has(i.id) || (!lastInst.size && instruments.length === 1)).map((i) => i.id));
+    const instTag = (i) => `<span class="wod-cast-tag" data-inst="${esc(i.id)}">${esc(i.name)}<input type="hidden" name="inst" value="${esc(i.id)}"><a class="wod-cast-tag-x" title="${esc(t("RemoveInstrument"))}">×</a></span>`;
+    const instOptions = (chosen) => `<option value="">${esc(t("AddInstrument"))}</option>`
+      + instruments.filter((i) => !chosen.has(i.id)).map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
     const instRows = instruments.length
-      ? instruments.map((i) => `<label class="wod-cast-inst"><input type="checkbox" name="inst" value="${esc(i.id)}" ${lastInst.has(i.id) || (!lastInst.size && instruments.length === 1) ? "checked" : ""}> ${esc(i.name)}</label>`).join(" ")
+      ? `<span class="wod-cast-tags">${instruments.filter((i) => picked.has(i.id)).map(instTag).join("")}</span>`
+        + `<select class="wod-cast-inst-add" ${picked.size >= instruments.length ? "hidden" : ""}>${instOptions(picked)}</select>`
       : `<span class="hint">${t(technocrat ? "NoInstrumentsTechnocrat" : "NoInstruments")}</span>`;
 
     // M20: Effects kept running by concentration (+1 difficulty per two); × lets one go
@@ -186,7 +192,7 @@ export class WodCastDialog {
         return {
           ...castFromEffect(entry, ratings, { onSelf, ...choices }),
           effectChoices: choices,
-          instrumentIds: [...form.querySelectorAll('input[name="inst"]:checked')].map((i) => i.value),
+          instrumentIds: [...form.querySelectorAll('input[name="inst"]')].map((i) => i.value),
           quintessence: state.q,
           willpower: !!field(form, "willpower")?.checked,
           concentrate: !!field(form, "concentrate")?.checked,
@@ -198,7 +204,7 @@ export class WodCastDialog {
       return {
         spheres,
         result: { kind: state.kind, on: state.on, condition: state.kind === "condition" ? field(form, "condition")?.value : null },
-        instrumentIds: [...form.querySelectorAll('input[name="inst"]:checked')].map((i) => i.value),
+        instrumentIds: [...form.querySelectorAll('input[name="inst"]')].map((i) => i.value),
         quintessence: state.q,
         willpower: !!field(form, "willpower")?.checked,
         extraDuration: state.dur,
@@ -301,7 +307,28 @@ export class WodCastDialog {
       render: (_event, dialog) => {
         const form = (dialog.element ?? dialog)?.querySelector?.(".wod-cast-form");
         if (!form) return;
+        // instruments: pick from the dropdown → a tag; × on a tag → back in the dropdown
+        const instSelect = form.querySelector(".wod-cast-inst-add");
+        const instChosen = () => new Set([...form.querySelectorAll('input[name="inst"]')].map((i) => i.value));
+        const instSync = () => {
+          if (!instSelect) return;
+          const chosen = instChosen();
+          instSelect.innerHTML = instOptions(chosen);
+          instSelect.hidden = chosen.size >= instruments.length;
+        };
+        instSelect?.addEventListener("change", () => {
+          const inst = instruments.find((i) => i.id === instSelect.value);
+          if (inst && !instChosen().has(inst.id)) form.querySelector(".wod-cast-tags")?.insertAdjacentHTML("beforeend", instTag(inst));
+          instSync();
+        });
         form.addEventListener("click", (ev) => {
+          const x = ev.target.closest(".wod-cast-tag-x");
+          if (x) {
+            x.closest(".wod-cast-tag")?.remove();
+            instSync();
+            refresh(form);
+            return;
+          }
           const dot = ev.target.closest(".wod-cast-dot");
           if (dot) {
             const row = dot.closest(".wod-cast-sphere");

@@ -9,7 +9,13 @@
 .application.wod-cast-dialog .wod-cast-kind, .application.wod-cast-dialog .wod-cast-on { width: auto; flex: 0 0 auto; padding: 0 10px; line-height: 1.8; opacity: 0.65; }
 .application.wod-cast-dialog .wod-cast-kind.on, .application.wod-cast-dialog .wod-cast-on.on { opacity: 1; font-weight: bold; border-width: 2px; }
 .application.wod-cast-dialog .wod-cast-step, .round-review-dialog .wod-rr-cast-step { cursor: pointer; padding: 0 4px; font-weight: bold; }
-.application.wod-cast-dialog .wod-cast-inst { white-space: nowrap; }
+.application.wod-cast-dialog .wod-cast-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.application.wod-cast-dialog .wod-cast-tags:empty { display: none; }
+.application.wod-cast-dialog .wod-cast-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 8px; border-radius: 10px; white-space: nowrap;
+  background: rgba(120, 90, 200, 0.18); border: 1px solid var(--color-border-light-tertiary, #8886); }
+.application.wod-cast-dialog .wod-cast-tag-x { cursor: pointer; font-weight: bold; opacity: 0.6; padding: 0 3px; }
+.application.wod-cast-dialog .wod-cast-tag-x:hover { opacity: 1; color: #c0392b; }
+.application.wod-cast-dialog .wod-cast-form select.wod-cast-inst-add { flex: 0 1 220px; width: auto; }
 .application.wod-cast-dialog .hint, .round-review-dialog .wod-rr-cast .hint { opacity: 0.7; font-size: 0.85em; }
 .round-review-dialog .wod-rr-cast-class { display: flex; gap: 4px; align-items: center; margin: 2px 0; }
 .round-review-dialog .wod-rr-cast-result a { cursor: pointer; padding: 0 3px; }
