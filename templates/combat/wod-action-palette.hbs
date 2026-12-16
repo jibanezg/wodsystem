@@ -143,6 +143,7 @@
     {{#each actions}}
     <button class="wod-btn {{#unless isValid}}wod-btn-off{{/unless}}"
             data-wod-action="{{actionId}}"
+            {{#if quickCast}}data-quick-cast="{{quickCast}}"{{/if}}
             {{#if hint}}title="{{hint}}"{{/if}}
             {{#unless isValid}}disabled{{/unless}}>
       <span class="wod-btn-label">{{localize label}}</span>

@@ -17,6 +17,7 @@ import {
   maWeaponFormsGate,
   melee3Gate,
   fencingOrKenjutsuGate,
+  weaponAbilityDots,
 } from "./maneuver-gates.js";
 
 export class ManeuverRegistry {
@@ -374,12 +375,12 @@ export function registerManeuvers(registry) {
 
   registry.register("thrust", {
     label: "Thrust",
-    description: "Spotting an opening, the attacker lunges in and attempts to stab her opponent through a vital area (R34). Weapon+2/L. 3+ successes causes bleeding: +1L per turn until treated. Melee 3+.",
+    description: "A lunge at a vital area (BoS p.110). Weapon +2 lethal at weapon difficulty +1. 3+ successes: the target keeps bleeding — one more level of lethal damage per turn until someone with medical expertise treats the wound; armor doesn't help soak it.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: wDiff(1),
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 2,
     damageType: "L",
@@ -389,12 +390,12 @@ export function registerManeuvers(registry) {
 
   registry.register("feint", {
     label: "Feint",
-    description: "Faking a strike at a different location, the attacker sets her opponent up, redirects her weapon to a different target, and delivers a nasty surprise (R34). Two actions: the fake-out (Manip+Ability diff 6) and the strike (Dex+Ability diff 6). Target may notice the feint with Perc+Trait (diff 8). Weapon+2 damage on hit. Melee 3+.",
+    description: "Faking a strike at a different location, the attacker sets her opponent up and delivers a nasty surprise (BoS p.107). Two actions (can share a turn as a multiple action): the fake-out (Manipulation + Ability, diff 6) and the strike (Dexterity + Ability, diff 6). The target notices it with Perception + the highest of his Melee, Martial Arts or Do (diff 8); if he doesn't, the strike lands with the next action. Weapon +2 damage. Hand-to-hand only.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => advGate(snap, ctx) && (ctx.declaredActions ?? 1) >= 2,
-    pool: (a, ab) => (a.manipulation ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["manipulation", "melee"],
+    pool: (a, ab, snap) => (a.manipulation ?? 0) + weaponAbilityDots(snap),
+    poolAbilities: ["manipulation", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: 6,
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 2,
     damageType: "L",
@@ -404,12 +405,12 @@ export function registerManeuvers(registry) {
 
   registry.register("great-blow", {
     label: "Great Blow",
-    description: "Exposing himself to attack, the assailant throws everything he has behind a massive blow that will hopefully put a permanent end to the fight (R34). Two actions: draw back and strike. Weapon+3 damage at weapon diff +2. Attacker is at -1 difficulty to be hit that turn. Melee 3+.",
+    description: "Exposing himself to attack, the assailant throws everything behind a massive blow (BoS p.107). Two actions — draw back, then strike — which can be a multiple action. Weapon +3 damage at weapon difficulty +2. Attacks against him that turn are at -1 difficulty (table note).",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => advGate(snap, ctx) && (ctx.declaredActions ?? 1) >= 2,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: wDiff(2),
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 3,
     damageType: "L",
@@ -420,12 +421,12 @@ export function registerManeuvers(registry) {
 
   registry.register("riposte", {
     label: "Riposte",
-    description: "Following through on a previous parry, the attacker takes advantage of his surprised opponent and delivers a rapid counterstrike (R34). Must follow a successful block or parry, hand-to-hand weapons only. Weapon damage at weapon diff -2. Melee 3+.",
+    description: "A rapid counterstrike after a successful block or parry (BoS p.108). Hand-to-hand weapons only. With multiple actions (Time 3, a split pool) it can come in the same turn as the parry. Dexterity + Ability, weapon difficulty -2, weapon damage.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => advGate(snap, ctx) && ctx.justParried && (ctx.declaredActions ?? 1) >= 2,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: wDiff(-2),
     damagePool: (a, ab, ctx) => ctx.weaponDamage ?? 0,
     damageType: "L",
@@ -434,7 +435,7 @@ export function registerManeuvers(registry) {
 
   registry.register("bash", {
     label: "Bash (Blunt)",
-    description: "Striking with a non-edged portion of the weapon, the attacker tries to injure, not kill or maim (R34). Weapon-1/B damage at weapon diff +1. A botch might snap a thin weapon. Works only with hand-to-hand weapons that inflict lethal damage. Melee 3+.",
+    description: "Striking with a non-edged part of the weapon to injure, not kill (BoS p.106). Dexterity + Brawl, weapon difficulty +1, weapon damage -1 die, bashing. Only with hand-to-hand weapons that normally do lethal or aggravated damage (may be impossible with some, like chainsaws). A botch might snap a thin weapon such as a blade.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
@@ -447,13 +448,13 @@ export function registerManeuvers(registry) {
 
   registry.register("bind", {
     label: "Bind",
-    description: "Sweeping her antagonist's weapon up with her own, a defending fighter uses gravity and leverage to prevent her enemy from using his weapon this turn (R34). Captures and immobilizes both weapons until defender ends the bind or opponent breaks free (as Grapple). Diff 8, or 6 after a successful Feint. Both parties can use kicks, head-butts at +2 diff. Other opponents get -2 diff to hit either fighter. Melee 3+.",
+    description: "A defensive capture of the attacker's weapon as he attacks (BoS p.106). Diff 8, or 6 after any successful enticement (a held action, a Feint, a taunt — the enticement costs an extra action). Unlike a block or parry it succeeds automatically if the defender makes her roll: the attack is deflected and both weapons are immobilized until she ends the bind or he breaks free as from a Grapple. Meanwhile attacks other than head-butts are at +2 difficulty, and other opponents get -2 to hit either fighter. Rigid weapons; flexible ones (chain, whip, rope) also capture.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
-    difficulty: (ctx) => ctx.justFeinted ? 6 : 8,
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
+    difficulty: (ctx) => (ctx.enticed || ctx.justFeinted) ? 6 : 8, // any successful enticement (held action, Feint, taunt…) — BoS p.106
     damagePool: () => 0,
     damageType: "B",
     specialEffects: ["bind-weapons"],
@@ -461,12 +462,12 @@ export function registerManeuvers(registry) {
 
   registry.register("curtain-of-blood", {
     label: "Curtain of Blood",
-    description: "With a superficial slash above his opponent's eyes, the attacker spills blood into her vision (R34). Takes at least 2 successes. One turn after the slice, the target uses half dice pools until she clears her eyes (one full action). No real damage — the cut is too shallow. Melee 3+.",
+    description: "A shallow slash above the eyes spills blood into the target's vision (BoS p.106–107). Dexterity + Ability, diff 8, needs at least 2 successes; no damage. One turn after the slice, the target uses half her usual dice pools until she spends one full action clearing her eyes (unless she can close wounds by will or innate healing). No effect on foes who don't bleed or whose faces are protected.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: 8,
     damagePool: () => 0,
     damageType: "B",
@@ -479,8 +480,8 @@ export function registerManeuvers(registry) {
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: 7,
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 1,
     damageType: "L",
@@ -488,12 +489,12 @@ export function registerManeuvers(registry) {
 
   registry.register("jab-weapon", {
     label: "Jab (Weapon)",
-    description: "A short, quick stab at the opponent tests his defenses and skill (R34). Weapon-2 damage at weapon diff +1. Also adds +1 to opponent's next attack difficulty due to the fast, defensive nature of this move. Melee 3+.",
+    description: "A short, quick stab that tests the opponent's defenses (BoS p.107). Weapon -2 damage at weapon difficulty +1. Adds +1 to the difficulty of the opponent's next attack against the jabber (the summary table says: his attacks against her this turn).",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: wDiff(1),
     damagePool: (a, ab, ctx) => Math.max(0, (ctx.weaponDamage ?? 0) - 2),
     damageType: "L",
@@ -502,12 +503,12 @@ export function registerManeuvers(registry) {
 
   registry.register("lash", {
     label: "Lash",
-    description: "A fast flick of the weapon strikes out at a small targeted object (R34). Success knocks it down, puts it out, cracks it out of someone's hands (if successes > target's Str), or shatters it. Can flip levers, click buttons, manipulate fragile items. A skilled marksman could use the same technique at range. Melee 3+.",
+    description: "A fast flick at a small object (BoS p.107–108). Dexterity + Ability, diff 8, weapon damage. Knocks it out of someone's hands only with more successes than the holder's Strength; shatters it only if the weapon could normally break it. Can flip levers, click buttons, put out a candle. A skilled marksman can do the same at range, with the usual distance and cover modifiers.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: 8,
     damagePool: (a, ab, ctx) => ctx.weaponDamage ?? 0,
     damageType: "L",
@@ -522,8 +523,8 @@ export function registerManeuvers(registry) {
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap), // (Ability): Melee, MA (weapon specialty), Fencing/Kenjutsu — BoS p.106
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: wDiff(1),
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 2,
     damageType: "L",
@@ -531,7 +532,7 @@ export function registerManeuvers(registry) {
 
   registry.register("stabbing-frenzy", {
     label: "Stabbing Frenzy",
-    description: "Armed with a short-bladed knife, the attacker ducks inside the opponent's reach and unleashes a storm of rapid jabs and stabs (R34). Weapon+3/L. Short blades only — useless vs Armor 3+ (no momentum). Attacker is vulnerable: -2 difficulty for others to hit him. A sacrifice technique, best for one-on-one. Melee 3+.",
+    description: "Inside the opponent's reach, a storm of rapid stabs (BoS p.109). Dexterity + Brawl or Melee (not a refined martial art), diff 4, weapon +3 lethal. Short knives, razors, needles, broken bottles, small hand axes, spiked fist-loads. The attacker can't dodge or counter anything at that range, and OTHER opponents get -2 difficulty to hit him. Useless against armor 3+.",
     group: "advanced-weapon",
     actionIds: ["attack-melee"],
     gate: advGate,
@@ -562,19 +563,36 @@ export function registerManeuvers(registry) {
 
   registry.register("spinning-bloodbath", {
     label: "Spinning Bloodbath",
-    description: "Whirling weapon strike. Each success KOs one mook. Dex 3+ & weapon Ability 3+. Mooks only. Stunts enabled.",
+    description: "A whirling strike through a crowd of mooks (BoS p.108). Dexterity 3+ and the weapon Ability 3+. Dexterity + Ability, diff 6; each success leaves one mook-level assailant dead or dying. Mooks only — serious foes use normal combat. Stunts enabled.",
     group: "stunts",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => ctx.stuntsEnabled === true
       && (snap.system?.attributes?.dexterity ?? 0) >= 3
-      && (snap.system?.abilities?.melee ?? 0) >= 3,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    poolAbilities: ["dexterity", "melee"],
+      && weaponAbilityDots(snap) >= 3,
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap),
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
     difficulty: 6,
     damagePool: () => 0,
     damageType: "L",
     specialEffects: ["mook-kill-per-success"],
   });
+
+  // BoS p.108: "this maneuver can be used with bows and firearms as well."
+  registry.register("spinning-bloodbath-ranged", {
+    label: "Spinning Bloodbath (Ranged)",
+    description: "The Spinning Bloodbath with a bow or firearm (BoS p.108). Dexterity 3+ and Firearms or Archery 3+. Dexterity + Firearms/Archery, diff 6; each success leaves one mook-level assailant dead or dying. Mooks only. Stunts enabled.",
+    group: "stunts",
+    actionIds: ["attack-ranged"],
+    gate: (snap, ctx) => ctx.stuntsEnabled === true
+      && (snap.system?.attributes?.dexterity ?? 0) >= 3
+      && Math.max(snap.system?.abilities?.firearms ?? 0, snap.system?.abilities?.archery ?? 0) >= 3,
+    pool: (a, ab) => (a.dexterity ?? 0) + Math.max(ab.firearms ?? 0, ab.archery ?? 0),
+    poolAbilities: ["dexterity", "firearms", "archery"],
+    difficulty: 6,
+    damagePool: () => 0,
+    damageType: "L",
+    specialEffects: ["mook-kill-per-success"],
+  });;
 
   // --- R29 — Grapple + follow-up options (Hold, Clinch) ---
   registry.register("grapple", {
@@ -1325,6 +1343,8 @@ export function registerManeuvers(registry) {
     damagePool: (a, ab, ctx) => (ctx.weaponDamage ?? 0) + 1,
     damageType: "L",
     armorInteraction: { bypasses: true },
+    // BoS p.108: "Characters who take shots at her subtract -2 from their usual difficulties; if they miss, however, they hit her target instead."
+    selfEffect: { condition: "vulnerability", when: "always", duration: "until-end-of-turn", modifier: -2 },
     ongoingEffect: { damage: "fixed:1", damageType: "A", perTurn: true, until: "removed" },
     gate: (snap) => ManeuverRegistry.hasGateEffect(snap, "shiv") &&
       (snap.items?.some(i => i.type === "weapon" && i.system?.equipped) ?? false),

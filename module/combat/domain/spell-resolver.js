@@ -1,6 +1,7 @@
 import { CombatSnapshot } from "../combat-snapshot.js";
 import { ParadoxTracker } from "./paradox-tracker.js";
 import { newSteps, stepBase, stepAdd, stepClamp, replay } from "../../record/roll-steps.js";
+import { paradoxFor, afterCountermagick, divideSuccesses, highestSphere } from "./cast-effect.js";
 
 /**
  * SpellResolver — Handles Mage/Technocrat cast-effect modes.
@@ -35,29 +36,63 @@ export class SpellResolver {
     const snapshot = CombatSnapshot.from(caster);
     const aretePool = snapshot.capabilities.aretePool;
 
-    let difficulty = config.difficulty ?? 6;
-    if (config.isFastCast && !config.isWeaponInstrument) difficulty += 1;
-    difficulty = Math.max(3, Math.min(10, difficulty));
+    // PROP-009: a cast declared through the palette arrives with its difficulty already built
+    // (Sphere + classification + modifiers, R02–R04) and its steps; older callers pass the base
+    // difficulty and the fast-cast flag.
+    let difficulty;
+    let steps;
+    if (config.castDifficulty != null) {
+      difficulty = Math.max(3, Math.min(10, Number(config.castDifficulty) || 6));
+      steps = [...(config.steps ?? []).filter((st) => st.on === "difficulty"), ...SpellResolver.areteSteps(aretePool, config, 0).filter((st) => st.on === "pool")];
+    } else {
+      difficulty = config.difficulty ?? 6;
+      if (config.isFastCast && !config.isWeaponInstrument) difficulty += 1;
+      difficulty = Math.max(3, Math.min(10, difficulty));
+      steps = SpellResolver.areteSteps(aretePool, config, 0);
+    }
 
-    const pool = aretePool + (config.isRote ? 1 : 0);
+    const pool = config.pool ?? (aretePool + (config.isRote ? 1 : 0));
+    // R07: 1 Willpower = 1 automatic success (never cancelled by 1s)
+    const extraModifiers = config.willpowerSpent ? [{ type: "willpower", value: 1, label: "Willpower" }] : [];
 
     const areteRoll = await WodDicePool.roll({
       rollType: "arete",
       label: `Arete — ${config.effectName ?? config.name ?? "magick"}`,
-      steps: SpellResolver.areteSteps(aretePool, config, 0),
+      steps,
       actor: caster,
+      target: config.target ?? null,
       pool,
       difficulty,
+      extraModifiers,
     });
 
-    // Paradox (R09): +1 for any successful vulgar cast, 0 for coincidental
+    // R08: the target's countermagick successes come off
+    const rolled = areteRoll?.successes ?? 0;
+    const countered = Math.max(0, Number(config.countered) || 0);
+    const botch = !!areteRoll?.botch;
+    // K-4: continuing a partial success — the successes already gathered count (not on a botch)
+    const successes = afterCountermagick(rolled, countered) + (botch ? 0 : Math.max(0, Number(config.carried) || 0));
+    // Table 9 / R10: the successes the Effect needs; extra ones buy targets / duration
+    const needed = Math.max(1, Number(config.needed) || 1);
+    const division = divideSuccesses({ successes, needed, targets: config.targetCount ?? 1, extraDuration: config.extraDuration ?? 0 });
+    const success = !botch && division.ok;
+
+    // Paradox (R09) — from the roll itself (countermagick doesn't change a botch or a success's Paradox)
     const paradoxResult = await SpellResolver.#accumulateParadox(caster, config, areteRoll);
 
     return {
       areteRoll,
       attackRoll: null,
       soakRoll: null,
+      success,
+      botch,
+      rolledSuccesses: rolled,
+      countered,
+      successes,
+      needed,
+      division,
       paradoxAdded: paradoxResult.addedAmount,
+      paradoxGained: paradoxResult.addedAmount,
       backlashTriggered: paradoxResult.backlashTriggered,
       damageApplied: 0,
       damageType: SpellResolver.#resolveDamageType(config),
@@ -211,29 +246,16 @@ export class SpellResolver {
    * R09: Successful vulgar = +1, coincidental = 0. Witnesses only affect botch amounts.
    */
   static async #accumulateParadox(caster, config, areteRoll) {
-    if (config.vulgarity === "coincidental" || !config.vulgarity) {
-      return { addedAmount: 0, backlashTriggered: false };
-    }
-
-    // Successful vulgar cast: always +1 regardless of witnesses
-    if (areteRoll.successes > 0) {
-      return ParadoxTracker.accumulate(caster, 1, `vulgar-cast`);
-    }
-
-    // Botch: variable amount based on witnesses + sphere level
-    if (areteRoll.botch) {
-      const highestSphere = Math.max(...(config.spheres ?? []).map(s => config.sphereLevels?.[s] ?? 0), 0);
-      let amount;
-      if (config.vulgarity === "vulgar-witnessed") {
-        amount = 2 + (2 * highestSphere);
-      } else {
-        amount = 1 + highestSphere;
-      }
-      return ParadoxTracker.accumulate(caster, amount, `botch-${config.vulgarity}`);
-    }
-
-    // Failed (not botch): no Paradox for failure
-    return { addedAmount: 0, backlashTriggered: false };
+    const vulgarity = config.vulgarity || "coincidental";
+    const highest = config.highest ?? highestSphere(
+      config.sphereLevels ?? Object.fromEntries((config.spheres ?? []).map((k) => [k, 0]))).level;
+    const botch = !!areteRoll?.botch;
+    const amount = paradoxFor({ vulgarity, success: (areteRoll?.successes ?? 0) > 0, botch, highest,
+      rule: config.paradoxRule ?? null, min: config.paradoxMin ?? null });
+    if (amount <= 0) return { addedAmount: 0, backlashTriggered: false };
+    const source = botch ? `botch-${vulgarity}` : (config.paradoxRule === "ward" ? "ward" : "vulgar-cast");
+    // HDYDT p.98: a ward's Paradox goes onto the Wheel without a backlash, unless the casting botched
+    return ParadoxTracker.accumulate(caster, amount, source, { noBacklash: config.paradoxRule === "ward" && !botch });
   }
 
   /**

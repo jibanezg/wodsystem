@@ -10,6 +10,7 @@
  */
 import { CombatConditionApplicator } from "./combat-condition-applicator.js";
 import { CombatSnapshot } from "../combat-snapshot.js";
+import { weaponAbilityDots } from "./maneuver-gates.js";
 
 export class ManeuverEffectProcessor {
 
@@ -71,8 +72,8 @@ export class ManeuverEffectProcessor {
         const key = part.trim();
         if (key === "weaponAbility") {
           // Resolve from context — the weapon's governing ability (melee, fencing, etc.)
-          const weaponAbility = context.weaponAbility ?? "melee";
-          pool += abilities[weaponAbility] ?? 0;
+          // the weapon's governing ability; unknown → the best of Melee / MA (weapon specialty) / Fencing / Kenjutsu (BoS p.106)
+          pool += context.weaponAbility ? (Number(abilities[context.weaponAbility]) || 0) : weaponAbilityDots(snapshot);
         } else {
           pool += attrs[key] ?? abilities[key] ?? 0;
         }

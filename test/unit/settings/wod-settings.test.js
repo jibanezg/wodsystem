@@ -6,9 +6,9 @@ describe('WodSettings', () => {
   });
 
   describe('register()', () => {
-    it('registers exactly 25 settings (incl. sheetRollWoundPenalties, recordRolls)', () => {
+    it('registers exactly 27 settings (incl. sheetRollWoundPenalties, recordRolls, bookRulings, bitOfSpirit)', () => {
       WodSettings.register();
-      expect(game.settings.register).toHaveBeenCalledTimes(25);
+      expect(game.settings.register).toHaveBeenCalledTimes(27);
     });
 
     // STORY-11.11 Phase 0: legacy stylesheet rollback flag
@@ -230,5 +230,15 @@ describe('WodSettings', () => {
       expect(WodSettings.useNewUI).toBe(true);
       expect(game.settings.get).toHaveBeenCalledWith('wodsystem', 'useNewUI');
     });
+  });
+});
+
+describe('WodSettings — book rulings (PROP-016, 19-3)', () => {
+  it('registers bookRulings as a hidden world Object setting that syncs the catalog on change', () => {
+    game.settings.register = vi.fn();
+    WodSettings.register();
+    const call = game.settings.register.mock.calls.find(c => c[1] === 'bookRulings');
+    expect(call[2]).toMatchObject({ scope: 'world', config: false, type: Object, default: {} });
+    expect(typeof call[2].onChange).toBe('function');
   });
 });

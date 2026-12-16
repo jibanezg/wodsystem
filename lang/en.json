@@ -1550,6 +1550,142 @@
         "Standard": "Standard",
         "LoadedHint": "{weapon}: {round} loaded"
       },
+      "Cast": {
+        "Title": "{name} — Cast",
+        "Target": "Target:",
+        "Self": "yourself",
+        "ExtraTargets": "(each target after the first costs 1 success)",
+        "Spheres": "Spheres",
+        "Result": "Result",
+        "Kind": {
+          "hinder": "Hinder",
+          "help": "Help",
+          "condition": "Condition",
+          "other": "Other"
+        },
+        "On": {
+          "difficulty": "difficulty",
+          "dice": "dice"
+        },
+        "StrengthHint": "strength = successes left (1 each)",
+        "Extras": "Extras",
+        "Quintessence": "Quintessence",
+        "Willpower": "Willpower",
+        "WillpowerHint": "Spend 1 Willpower: +1 automatic success (max 1 a turn)",
+        "Duration": "+Duration",
+        "Concentrate": "Keep it running",
+        "ConcentrateHint": "Concentrate to keep the Effect going (a force field, a summoning…): it lasts until you let it go. Every two Effects kept running add +1 difficulty to your casts.",
+        "Running": "Running",
+        "DropRunning": "Let this Effect go (it ends at the end of the round)",
+        "RunningPenalty": "+{n} difficulty to new casts",
+        "CountermagickFullAction": "Countermagick takes the whole turn (M20): remove it first.",
+        "CountermagickAlone": "Countermagick is a full action (M20): remove your other actions and defenses first.",
+        "TryAgain": "↻ Try again (+{n})",
+        "Continue": "↻ Continue (+{n})",
+        "TryAgainHint": "{name}: the last cast failed. M20: try again at +1 per failed attempt; a partial success keeps its {carried} success(es).",
+        "Effect": "Effect",
+        "FreeForm": "— Free-form —",
+        "Area": "An area: everyone in it",
+        "WhereTo": "Where to",
+        "Subject": "What it affects",
+        "Delay": "Delay (Time 4)",
+        "DelayNone": "goes off now",
+        "DelayHint": "Book of Secrets p.272: a Time 4 trigger hangs the Effect — one more success per step (a scene +1, a day +2…); when the time runs out it goes off as usual.",
+        "DiffFixed": "Difficulty {n} (set by the book), plus the usual modifiers",
+        "Lasts": "Lasts",
+        "Needs": "Needs {n} successes: {steps}",
+        "NeedsGmChart": "Successes needed: the GM picks the place in the Round Review (Gauntlet chart)",
+        "BaseProposed": "? The base number is proposed (compared with the Magickal Feats chart) — awaiting approval.",
+        "MechanicPending": "⚙ The system doesn't apply this one yet: it rolls, and the GM applies the result.",
+        "EffectNotOnSelf": "Your Spheres aren't high enough for this on yourself.",
+        "EffectNotOnOthers": "Your Spheres aren't high enough for this on someone else.",
+        "DiffWillpower": "Difficulty: the target's Willpower (minimum 4, +3 against a mage) — the usual scale against several targets",
+        "DiffGauntlet": "Difficulty: the Gauntlet where you are (the GM picks the place)",
+        "OnePerTurn": "Only one Effect a turn, even with extra actions (M20).",
+        "DurationHint": "Dividing Successes: without this the Effect lasts until the next turn. Each extra success spent here: 1 = the scene, 2 = a day, 3 = a story, 4 = six months…",
+        "Instruments": "Instruments",
+        "NoInstruments": "none",
+        "NoInstrumentsTechnocrat": "none — an Enlightened Scientist can't cast without one",
+        "NotePlaceholder": "(optional) what it looks like, for the GM",
+        "Save": "Save as quick cast",
+        "SaveNamePlaceholder": "name (optional)",
+        "PickSphere": "Pick at least one Sphere.",
+        "DiffRange": "Difficulty {lo}–{hi} (the GM classifies it)",
+        "Cast": "Cast",
+        "NoSpheres": "{name} has no Spheres to cast with.",
+        "LastCast": "↻ Last cast",
+        "QuickHint": "Cast this at the targeted token (or yourself). Right-click to remove.",
+        "Declared": "Declared: {name} → {targets}",
+        "RemoveTitle": "Remove quick cast",
+        "RemoveQuestion": "Remove the quick cast \"{name}\"?",
+        "Review": {
+          "Effect": "Effect: <strong>{name}</strong>",
+          "EffectBase": "base {n} — {why} ({src})",
+          "EffectProposed": "? base proposed, not yet approved",
+          "EffectGmApplies": "⚙ the GM applies the result",
+          "Place": "Place:",
+          "NeedsTotal": "+ {extra} (targets / duration) = {total}",
+          "Class": {
+            "coincidental": "Coincidental: highest Sphere + 3",
+            "vulgar": "Vulgar: highest Sphere + 4",
+            "vulgar-witnessed": "Vulgar with Sleeper witnesses: highest Sphere + 5"
+          },
+          "ClassShort": {
+            "coincidental": "C",
+            "vulgar": "V",
+            "vulgar-witnessed": "W"
+          },
+          "NotClassified": "not classified — counts as coincidental",
+          "ClassName": {
+            "coincidental": "coincidental",
+            "vulgar": "vulgar",
+            "vulgar-witnessed": "vulgar with witnesses"
+          },
+          "ClassHint": "The books: usually {v} — {note}",
+          "ClassRules": "COINCIDENTAL — something an average person would think possible (a lucky guess, a GPS find, karate through a wall). Difficulty: highest Sphere + 3. Botch: 1 Paradox per dot of the highest Sphere. • VULGAR — something an average person would think impossible (turning into a cat, stepping out of thin air). Difficulty: highest Sphere + 4. 1 Paradox even on success; botch: 1 + 1 per dot. • WITH WITNESSES — vulgar in front of a Sleeper who is physically there (cameras and video don't count). Difficulty: highest Sphere + 5. Botch: 2 + 2 per dot. • Making it look like something you could do without magick keeps it coincidental; if it looks impossible, it's vulgar. (M20 Chapter Ten; Magick Enhances Violence)",
+          "Aware": "Target knows she's under attack (resists)",
+          "AwareHint": "M20: an unwilling target who knows she's under attack rolls Willpower (difficulty 6) as a dodge — each success takes one off the caster's. If she doesn't know, she suffers the full Effect.",
+          "Needs": "Needs",
+          "NeedsHint": "successes (M20: 1 on yourself, 2 on others; extra ones buy targets / duration)",
+          "OnSuccess": "On success:",
+          "Strength": "{what}: strength = successes left",
+          "StrengthOverride": "set",
+          "Auto": "auto",
+          "Approve": "Apply on success",
+          "Deny": "Don't apply (narrative only)",
+          "ExtraDuration": "+{n} duration",
+          "Unclassified": "{n} cast(s) not classified: resolved as coincidental.",
+          "Rulings": "The books disagree",
+          "RulingsHint": "How Do You DO That? is used by default. Pick another book's version for this cast if you prefer; hover an option for its page and quote.",
+          "RulingDefault": "(default)",
+          "RulingPick": "pick one — the book contradicts itself",
+          "RulingsPending": "{n} cast(s) still need you to pick which book's rule applies.",
+          "Books": "Books: {list}",
+          "RulingRemembered": "(remembered)",
+          "Remember": "Remember for this world",
+          "RememberHint": "Use these picks for this ruling from now on, in every cast. Forget them in Configure Settings → Book rulings.",
+          "MindTier": "Their minds:",
+          "MindTierHint": "Mind magick against a mage or Night-Folk is harder (their Willpower +3). The system only recognises a mage; say if a target is Night-Folk. How Do You DO That?: elder creatures or vampires with Dominate are Willpower +5.",
+          "MindTierName": { "auto": "as detected", "ordinary": "ordinary people", "mage": "mage / Night-Folk (+3)", "elder": "elder / Dominate (+5)" },
+          "MindBlatant": "blatant (+5)",
+          "MindBlatantHint": "How Do You DO That? p.116: influencing a group of mages or Night-Folk is difficulty 8 if the caster is subtle, 10 if blatant (or their strongest Willpower +3 / +5).",
+          "MindCompel": "against their will (+3)",
+          "MindCompelHint": "Forcing a drastic act the target doesn't want: Willpower +3 (core). Against mages or Night-Folk, How Do You DO That? adds a further +3, beyond the usual limits.",
+          "Training": "Martial-arts training: {reason}. Applies only if the Effect is focused through martial arts — deny or allow it.",
+          "TrainingHint": "How Do You DO That? (Deep Techniques, p.59): martial-arts magick needs Martial Arts or Do 3+, and the highest Sphere can't be above that rating. Pick the book in the rulings row (HDYDT general rule, HDYDT per feat, or core's optional minimum).",
+          "Spirit": "Spirit-rooted practice (+Spirit 2)",
+          "SpiritHint": "How Do You DO That? optional rule \"A Bit of Spirit?\" (p.12): a mage whose magick works through her bond with the spirits needs Spirit 2 on top of the Effect's Spheres. It can raise the highest Sphere, so the difficulty and Paradox. Remembered per mage.",
+          "SpiritMissing": "this mage has Spirit {has} — the rule needs Spirit 2",
+          "Disbelief": "I Disbelieve! — believability",
+          "DisbeliefHint": "How Do You DO That? (p.129–131): rate how believable the illusion is; each unwilling target then rolls and sees through it with at least as many successes as the caster rolled. A mental (Mind) illusion: Willpower to disbelieve, or Perception + Alertness to spot its flaws. A \"physical\" (Forces) illusion: Perception + Alertness only — skepticism can't counter it. Leave it on \"no roll\" if they don't suspect anything.",
+          "DisbeliefNone": "— no roll —",
+          "NoFastCast": "No fast-casting (+1) — martial-arts practice or weapon instrument",
+          "NoFastCastHint": "Core (Fast-Casting in a Fight) and How Do You DO That? p.58: the +1 for casting in a fight doesn't apply to mages who use the martial arts practice (including Do) or a weapon as an instrument. Detected from the Practices field on the sheet and from instruments that are weapons; untick if this cast isn't focused that way.",
+          "NoFastCastDetected": "(detected)",
+          "DisbeliefMethod": { "willpower": "Willpower (disbelieve)", "perception": "Perception + Alertness (spot flaws)" },
+          "Believability": { "noWay": "No f***ing way!", "hard": "Hard to swallow", "implausible": "Implausible", "possible": "Possible", "probable": "Probable", "likely": "Likely", "tooLikely": "Too damned likely!" }
+        }
+      },
       "PositionBonus": {
         "Title": "Position bonus?",
         "Question": "{attacker} attacks {target} from a position that may give a bonus. Which apply?",
@@ -1642,6 +1778,10 @@
         "Name": "Magick Dodge",
         "Hint": "Mages with 2+ dots in Entropy/Forces/Life/Matter/Time can reflexively dodge explosions."
       },
+      "bitOfSpirit": {
+        "Name": "Optional rule: A Bit of Spirit?",
+        "Hint": "How Do You DO That? (p.12): mages whose magick works through the spirits add Spirit 2 to every Effect. When on, the Round Review shows a tickbox per cast (remembered per mage)."
+      },
       "spatialAwarenessEnabled": {
         "Name": "Spatial Awareness",
         "Hint": "Auto-detect flanking, cover, range, and elevation conditions from token positions."
@@ -1657,6 +1797,11 @@
       "useLegacyStylesheets": {
         "Name": "Use Legacy Stylesheets (CSS rollback)",
         "Hint": "Enable if a recent system update broke the visual appearance of character sheets. Loads the pre-cleanup CSS bundle on top of the live one. Refresh required after toggling."
+      },
+      "bookRulingsMenu": {
+        "Name": "Book rulings",
+        "Label": "Remembered book rulings",
+        "Hint": "Where the books disagree, the picks you chose to remember for this world. Forget one to be asked again in the Round Review."
       }
     },
     "Disguise": {
@@ -2312,6 +2457,13 @@
         "armor": "A blank armor to fill in yourself (custom armor)",
         "gear": "A blank gear item to fill in yourself (custom gear)"
       }
+    },
+    "BookRulings": {
+      "Title": "Remembered book rulings",
+      "Hint": "Where the books disagree, these rulings always use the book shown. Forget one and it goes back to How Do You DO That? by default, and you can pick again in the Round Review.",
+      "Forget": "Forget",
+      "ForgetAll": "Forget all",
+      "None": "Nothing remembered: every ruling uses How Do You DO That? by default, and you pick in the Round Review."
     }
   },
 

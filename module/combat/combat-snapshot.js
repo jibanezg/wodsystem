@@ -1,3 +1,4 @@
+import { areteOf, sphereRatings, avatarRating, quintessenceOf, paradoxOf } from "./domain/mage-traits.js";
 import { getTraitSpecialties, getSecondaryEntrySpecialties } from "../migration/specialty-migration.js";
 import { computeSpecialAdvantageCapabilities } from "./special-advantage-capabilities.js";
 import { CombatMemory } from "./domain/combat-memory.js";
@@ -101,10 +102,13 @@ export class CombatSnapshot {
         attributes: flatAttrs,
         abilities: flatAbils,
         specialties,
-        spheres: actor.system?.spheres ?? {},
+        // PROP-009: Sphere ratings as numbers and Arete from where the sheets keep them
+        spheres: sphereRatings(actor.system),
         combat: actor.system?.combat ?? {},
         essence: actor.system?.advantages?.essence?.current ?? actor.system?.essence,
-        arete: actor.system?.arete,
+        arete: areteOf(actor.system) || actor.system?.arete,
+        quintessence: quintessenceOf(actor.system),
+        paradox: paradoxOf(actor.system),
         primalUtility: actor.system?.primalUtility,
         miscellaneous: actor.system?.miscellaneous ?? {},
         modifiers: effectTraits,
@@ -117,6 +121,8 @@ export class CombatSnapshot {
       movement,
       // M20: a Willpower point spent this round to ignore wound penalties
       woundsIgnored: woundsIgnoredThisRound(actor),
+      // M20: Effects the character keeps running by concentration (+1 difficulty per two)
+      runningEffects: (actor.getFlag?.("wodsystem", "runningEffects") ?? []).length,
       capabilities: CombatSnapshot.#computeCapabilities(actor),
     });
     return Object.freeze(data);
@@ -237,7 +243,7 @@ export class CombatSnapshot {
    * @returns {Object}
    */
   static #computeCapabilities(actor) {
-    const spheres = actor.system?.spheres ?? {};
+    const spheres = sphereRatings(actor.system);
     const items = actor.items ?? [];
     const effects = actor.effects ?? [];
     const type = actor.type;
@@ -252,12 +258,10 @@ export class CombatSnapshot {
       && (e.flags?.wodsystem?.[flag] || (e.changes ?? []).some(c => behaviorOn(c, flag))));
 
     // Casting
-    const canCastEffects = (actor.system?.arete ?? 0) > 0
-      || (actor.system?.primalUtility ?? 0) > 0
+    const aretePool = areteOf(actor.system);
+    const canCastEffects = aretePool > 0
       || hasItemFlag("grantsCasting")
       || hasEffectFlag("grantsCasting");
-
-    const aretePool = (actor.system?.arete ?? 0) || (actor.system?.primalUtility ?? 0);
 
     const inApocalypticForm = effects.some(e => !e.disabled
       && ["conditionId", "coreEffectId", "sourceTemplateId"].some(k => e.flags?.wodsystem?.[k] === "apocalypticForm"));
@@ -267,6 +271,8 @@ export class CombatSnapshot {
       canCastEffects,
       aretePool,
       canAccumulateParadox: canCastEffects || hasEffectFlag("grantsParadox"),
+      // M20: Quintessence spendable per turn = Avatar (Genius) rating
+      quintessencePerTurn: avatarRating(actor.system),
       canCountermagick: canCastEffects && Object.values(spheres).some(v => v >= 1),
       requiresInstrumentsToCast: type === "Technocrat" || hasEffectFlag("requiresInstruments"),
 
@@ -294,6 +300,11 @@ export class CombatSnapshot {
       ),
       canWeaveReality: hasSphere("prime", 1) || hasSphere("primalUtility", 1)
         || hasEffectFlag("grantsWeaving"),
+
+      // Martial arts (or Do) as a practice: no fast-casting penalty in a fight (core C 2214–2216).
+      // Read from the focus' free-text practices — the GM can override per cast in the Round Review.
+      martialPractice: /martial[\s-]*arts?|\bdo\b|kung[\s-]*fu/i.test(String(actor.system?.biography?.focus?.practices ?? ""))
+        || hasEffectFlag("martialPractice"),
 
       // Weapon as instrument
       isWeaponAnInstrument: items.some(i =>

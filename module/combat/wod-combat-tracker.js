@@ -71,6 +71,7 @@ export class WodCombatTracker extends CombatTracker {
               vetos: reviewResult.vetos,
               rollAdjustments: reviewResult.rollAdjustments,
               massDamage: reviewResult.massDamage,
+              castDecisions: reviewResult.castDecisions,
               onPause: (info) => WodRoundReviewDialog.pauseBeforeRoll(info),
             });
             if (!roundResult.skipped) {

@@ -5,6 +5,10 @@
  * STORY-042: All for One, Alone in a Crowd, Hero Landing, Jackie Chan,
  * Parkour Master, Pulling the Wool, Surfing the Wave.
  */
+import { weaponAbilityDots, anyOfGates, melee3Gate, maWeaponFormsGate, fencingOrKenjutsuGate } from "./maneuver-gates.js";
+
+// BoS p.106: the weapon techniques need Melee 3+, Martial Arts with a weapon specialty, or Fencing/Kenjutsu
+const weaponTechniqueGate = anyOfGates(melee3Gate(), maWeaponFormsGate(), fencingOrKenjutsuGate());
 
 /**
  * Register all general stunts.
@@ -108,15 +112,17 @@ export function registerGeneralStunts(registry) {
   // --- R41 Advanced Weapon/Combat Stunts ---
   registry.register("stillness-strike", {
     label: "Stillness Strike",
-    description: "Zen trance (1 action). Auto-deflect first ranged attack. Melee attacker triggers counter-strike. MA/Do 3+ & Willpower 5+.",
+    description: "Zen trance, then a strike (BoS p.109–110). Needs 3+ in Martial Arts, Fencing/Kenjutsu or Do, and Willpower 5+. Entering the trance takes 1 action; she can stay still one hour per Willpower point and still answer any attack. Wits + Awareness (Meditation if higher), diff 6. A close attacker receives the strike; the first long-range attack is deflected automatically. Each success adds one automatic success to the weapon's damage, plus one per dot of the opponent's Willpower below 5 (no usual success bonus). Failure: misses. Botch: the bonus damage hits her instead. After a failure or botch the opponent gets -2 on his next attack against her.",
     group: "general-stunts",
     actionIds: ["attack-cqc", "attack-melee"],
     gate: (snap, ctx) => ctx.stuntsEnabled === true
-      && Math.max(snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts ?? 0, snap.system?.abilities?.do ?? 0) >= 3
-      && (snap.system?.attributes?.willpower?.permanent ?? snap.system?.attributes?.willpower ?? 0) >= 5,
-    pool: (a, ab) => (a.wits ?? 0) + Math.max(ab["martial arts"] ?? ab.martialarts ?? 0, ab.do ?? 0),
+      && Math.max(snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts ?? 0, snap.system?.abilities?.fencing ?? 0,
+        snap.system?.abilities?.kenjutsu ?? 0, snap.system?.abilities?.do ?? 0) >= 3
+      && (Number(snap.system?.miscellaneous?.willpower?.permanent ?? snap.system?.willpower?.permanent ?? snap.system?.attributes?.willpower?.permanent ?? snap.system?.attributes?.willpower) || 0) >= 5,
+    pool: (a, ab) => (a.wits ?? 0) + Math.max(ab.awareness ?? 0, ab.meditation ?? 0),
+    poolAbilities: ["wits", "awareness", "meditation"],
     difficulty: 6,
-    damagePool: (a) => (a.strength ?? 0) + 2,
+    damagePool: (a, ab, ctx) => ctx?.weaponDamage ?? (a.strength ?? 0),
     damageType: "L",
     twoAction: true,
     specialEffects: ["stillness-trance", "auto-deflect-ranged", "counter-on-melee"],
@@ -124,16 +130,15 @@ export function registerGeneralStunts(registry) {
 
   registry.register("lightning-parry", {
     label: "Lightning Parry",
-    description: "Parry all incoming attacks this turn. 5+ successes breaks attackers' weapons. No other actions. Dex 3+ & weapon Ability 3+.",
+    description: "Parries a host of attackers at once (BoS p.108). Dexterity + Ability, diff 6 +1 for each attacker beyond the first. Deflects one incoming attack per success. 5+ successes also break the attackers' weapons; they must roll Willpower (diff 7) or back away in fear. Without extra actions she can do nothing else this turn. Should work only against mooks; realistically hand-to-hand only, though martial-arts movies use it against missiles all the time.",
     group: "general-stunts",
     actionIds: ["attack-melee"],
-    gate: (snap, ctx) => ctx.stuntsEnabled === true
-      && (snap.system?.attributes?.dexterity ?? 0) >= 3
-      && (snap.system?.abilities?.melee ?? 0) >= 3,
-    pool: (a, ab) => (a.dexterity ?? 0) + (ab.melee ?? 0),
-    difficulty: 6,
+    gate: (snap, ctx) => ctx.stuntsEnabled === true && weaponTechniqueGate(snap, ctx),
+    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap),
+    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
+    difficulty: (ctx) => 6 + Math.max(0, (Number(ctx?.numOpponents) || 1) - 1),
     damagePool: () => 0,
     damageType: "B",
-    specialEffects: ["parry-all", "break-weapons-on-5-successes"],
-  });
+    specialEffects: ["parry-one-per-success", "break-weapons-on-5-successes"],
+  });;
 }

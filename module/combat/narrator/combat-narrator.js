@@ -99,7 +99,9 @@ export class CombatNarrator {
     if (result.botch) {
       parts.push(`<p class="wod-cc-botch">BOTCH!</p>`);
     } else if (result.success) {
-      parts.push(`<p class="wod-cc-ok">Spell succeeds (${result.successes ?? 0} successes)</p>`);
+      parts.push(`<p class="wod-cc-ok">Spell succeeds (${result.successes ?? 0} successes)${result.resultText ? ` — ${foundry.utils?.escapeHTML?.(result.resultText) ?? result.resultText}` : ""}</p>`);
+    } else if (result.countered > 0) {
+      parts.push(`<p class="wod-cc-fail">Countered (−${result.countered}) — the Effect fails</p>`);
     } else {
       parts.push(`<p class="wod-cc-fail">Spell fails</p>`);
     }
@@ -111,6 +113,35 @@ export class CombatNarrator {
     if (result.netDamage > 0) parts.push(CombatNarrator.#damage(result.netDamage, result.damageType ?? "B"));
 
     return CombatNarrator.#send(caster, parts.join(""), result);
+  }
+
+  static #castEntry(res, attackerName) {
+    const esc = (v) => foundry.utils?.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/</g, "&lt;");
+    const c = res.cast;
+    const cls = { coincidental: "coincidental", vulgar: "vulgar", "vulgar-witnessed": "vulgar, witnessed" }[c.vulgarity] ?? c.vulgarity;
+    const parts = [`<div class="wod-rs-who"><strong>${esc(attackerName)}</strong> ✦ → <strong>${esc((res.targetNames ?? []).join(", ") || "—")}</strong> <span class="wod-rs-maneuver">${esc(res.maneuverLabel ?? "Cast")}</span></div>`];
+    if (res.areteRoll) parts.push(CombatNarrator.#roundRoll("Arete", res.areteRoll));
+    const cm = Object.values(c.countered ?? {}).reduce((a, b) => a + b, 0);
+    parts.push(`<div class="wod-rs-line">${esc(cls)} · diff ${c.difficulty} · ${c.successes} success${c.successes === 1 ? "" : "es"}${cm ? ` (countermagick −${cm})` : ""} · needs ${c.neededTotal ?? c.needed}</div>`);
+    // PROP-016 Q5: which book's rule was used where the books disagree
+    if (c.books?.length) parts.push(`<div class="wod-rs-line wod-rs-note">⚖ ${esc(c.books.map(b => `${b.label}: ${b.source}`).join(" · "))}</div>`);
+    for (const r of c.resisted ?? []) {
+      if (r.kind === "disbelieve") {
+        parts.push(`<div class="wod-rs-line">${esc(r.name)} tries to see through the illusion (${esc(r.method)}, difficulty ${r.difficulty}): ${r.successes} success${r.successes === 1 ? "" : "es"} — ${r.beats ? "sees through it" : "fooled"}</div>`);
+        continue;
+      }
+      parts.push(`<div class="wod-rs-line">${esc(r.name)} resists with Willpower: ${r.successes} success${r.successes === 1 ? "" : "es"}${r.kind === "dodge" ? (r.successes ? ` (−${r.successes})` : "") : (r.beats ? (r.what === "mind" ? " — shrugs it off" : " — stays awake") : " — not enough")}</div>`);
+    }
+    if (c.botch) parts.push(`<div class="wod-rs-line wod-cc-botch">BOTCH!</div>`);
+    else if (!c.success) parts.push(`<div class="wod-rs-line wod-cc-fail">The Effect fails.</div>`);
+    else if (!c.approved) parts.push(`<div class="wod-rs-line">Succeeds — result denied by the GM.</div>`);
+    else if (c.kind === "other") parts.push(`<div class="wod-rs-line wod-cc-ok">Succeeds — the Storyteller describes what happens.</div>`);
+    else {
+      const who = (c.applied ?? []).map(a => `${esc(a.name)}${a.immune ? " (immune)" : a.countered ? " (countered)" : a.resisted ? " (resisted)" : a.already ? " (already)" : a.applied ? "" : " (no effect)"}`).join(", ");
+      parts.push(`<div class="wod-rs-line wod-cc-ok">${esc(c.resultText ?? "")}${who ? ` → ${who}` : ""}</div>`);
+    }
+    if (c.paradox > 0) parts.push(`<div class="wod-rs-line wod-cc-paradox">+${c.paradox} Paradox${c.backlash ? " — backlash may follow" : ""}</div>`);
+    return `<div class="wod-rs-entry wod-rs-cast">${parts.join("")}</div>`;
   }
 
   /** Report a botch. */
@@ -263,6 +294,9 @@ export class CombatNarrator {
     if (res.actionId === "move") {
       return `<div class="wod-rs-entry wod-rs-move"><div class="wod-rs-who"><strong>${attackerName}</strong></div><div class="wod-rs-flavor">Repositions on the battlefield.</div></div>`;
     }
+
+    // PROP-009: a cast — Arete roll, classification, countermagick, Paradox, what it did
+    if (res.actionId === "cast-effect" && res.cast) return CombatNarrator.#castEntry(res, attackerName);
 
     const entryParts = [];
 

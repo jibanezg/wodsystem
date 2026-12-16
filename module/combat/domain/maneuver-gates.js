@@ -147,6 +147,17 @@ export function fencingOrKenjutsuGate() {
   return (snap) => readDot(snap, "fencing") >= 2 || readDot(snap, "kenjutsu") >= 2;
 }
 
+/**
+ * The "(Ability)" of the advanced weapon techniques (BoS p.106 L10702–10719): Melee, Martial Arts
+ * (only with a weapon specialty) or Fencing / Kenjutsu — whichever the fighter is best at.
+ * (Fencing and Kenjutsu are for blades only; the book leaves other weapons to the Storyteller.)
+ * @returns {number} dots
+ */
+export function weaponAbilityDots(snap) {
+  const ma = hasSpecialty(readSpecs(snap, "martial arts"), "Weapon") ? readMA(snap) : 0;
+  return Math.max(readDot(snap, "melee"), ma, readDot(snap, "fencing"), readDot(snap, "kenjutsu"));
+}
+
 // ── Generic factory ─────────────────────────────────────────────────────────
 
 /**

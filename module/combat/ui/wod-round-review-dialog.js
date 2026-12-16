@@ -6,6 +6,13 @@ import { WodRollAdjustDialog } from "./wod-roll-adjust-dialog.js";
 import { equippedRangedWeapon } from "../domain/ranged-weapon.js";
 import { sightsFor, describeSights } from "../../items/item-effects.js";
 import { buildAdjustments, describeAdjustment, pendingOnly, setPlayerRequests, finalizeRoundAdjustments } from "../domain/combat-roll-adjustments.js";
+import { castDifficulty, describeResult, CLASSIFICATIONS, martialRequirement, withBitOfSpirit, BELIEVABILITY, disbeliefMethods } from "../domain/cast-effect.js"; // PROP-009
+import { castDifficultyArgs, fastCastExempt } from "../actions/cast-effect-action.js";
+import { stepsLine } from "../../record/roll-steps.js";
+import { sphereName, sphereRatings } from "../domain/mage-traits.js";
+import { loadEffectCatalog, reruleCast, rememberPicks, rememberedRulings, setRememberedRulings } from "../domain/effect-catalog.js"; // PROP-016
+import { WodSettings } from "../../settings/wod-settings.js";
+import { ensureCastStyles } from "./wod-cast-dialog.js";
 
 /**
  * WodRoundReviewDialog — GM overview of all queued declarations before resolution.
@@ -37,6 +44,9 @@ export class WodRoundReviewDialog {
     }
 
     WodRoundReviewDialog._isOpen = true;
+    ensureCastStyles();
+    // PROP-016: casts where the books disagree are rebuilt from the catalog with the GM's picks
+    if (queue.some(d => d.cast?.effect?.rulings?.length)) await loadEffectCatalog();
 
     // Sort by initiative descending (resolution order)
     const sorted = [...queue].sort((a, b) => (b.initiative ?? 0) - (a.initiative ?? 0));
@@ -64,7 +74,7 @@ export class WodRoundReviewDialog {
     if (typeof Dialog === "undefined") {
       // Nobody to deny anything: requests are approved, as on Resolve All
       const { rollAdjustments } = finalizeRoundAdjustments(storedList);
-      return { resolved: true, adjustments: new Map(), pauseOn: new Set(), vetos: new Map(), rollAdjustments, massDamage: new Set() };
+      return { resolved: true, adjustments: new Map(), pauseOn: new Set(), vetos: new Map(), rollAdjustments, massDamage: new Set(), castDecisions: new Map() };
     }
 
     return new Promise((resolve) => {
@@ -77,6 +87,74 @@ export class WodRoundReviewDialog {
       // (player requests approved / denied, GM additions)
       const rollAdjustments = new Map();
       const massDamage = new Set(); // declarationId set — GM: "this is mass damage"
+      // PROP-009: casts — the GM's classification, successes needed, result approval / strength
+      const castDecisions = new Map(); // declarationId → { vulgarity, needed, strength, approved, chartPick, aware }
+      // PROP-016: the cast under the GM's book picks (HDYDT by default) — the same rebuild the resolution uses
+      const ruledCast = (decl, d = castDecisions.get(decl.id) ?? {}) => {
+        if (!decl.cast?.effect?.rulings?.length) return decl.cast;
+        const actor = combat.combatants?.get(decl.combatantId)?.actor;
+        try { return reruleCast(decl.cast, d.rulingPicks ?? null, sphereRatings(actor?.system)); } catch { return decl.cast; }
+      };
+      const rulingsPending = (decl) => !!ruledCast(decl).effect?.rulingsPending;
+      // HDYDT optional "A Bit of Spirit?" — on for this cast? (the GM's tick, else this mage's last choice)
+      const bitOfSpirit = (decl, d = castDecisions.get(decl.id) ?? {}) => {
+        if (!WodSettings.bitOfSpirit) return false;
+        if (d.bitOfSpirit != null) return d.bitOfSpirit;
+        return !!combat.combatants?.get(decl.combatantId)?.actor?.getFlag?.("wodsystem", "bitOfSpirit");
+      };
+      // HDYDT "I Disbelieve!" — the GM rates the illusion; no rating, no roll
+      const illusionRow = (decl, d) => {
+        const methods = disbeliefMethods(decl.cast.effect?.illusion);
+        if (!methods.length) return "";
+        if (!decl.cast.area && !(decl.cast.targets ?? []).some(t => t.actorId !== decl.actorId)) return "";
+        const level = d.disbelief?.level ?? "";
+        const method = methods.includes(d.disbelief?.method) ? d.disbelief.method : methods[0];
+        return `<div class="wod-rr-cast-disbelief"><label title="${escHtml(ct("DisbeliefHint"))}">${escHtml(ct("Disbelief"))}
+            <select class="wod-rr-disbelief-level"><option value="" ${level ? "" : "selected"}>${escHtml(ct("DisbeliefNone"))}</option>
+            ${BELIEVABILITY.map(b => `<option value="${b.id}" ${b.id === level ? "selected" : ""}>${escHtml(ct(`Believability.${b.id}`))} (${b.difficulty})</option>`).join("")}</select></label>
+          ${level ? `<select class="wod-rr-disbelief-method" ${methods.length > 1 ? "" : "disabled"}>${methods.map(m => `<option value="${m}" ${m === method ? "selected" : ""}>${escHtml(ct(`DisbeliefMethod.${m}`))}</option>`).join("")}</select>` : ""}
+        </div>`;
+      };
+      // Fast-casting (+1 in a fight) doesn't apply to martial-arts / Do practitioners or weapon instruments (C 2214–2216)
+      const fastCastRow = (decl, d) => {
+        if (decl.cast?.fastCast === false) return "";
+        const actor = combat.combatants?.get(decl.combatantId)?.actor;
+        let detected = false;
+        try { detected = fastCastExempt(CombatSnapshot.from(actor), decl.cast); } catch { /* partial data */ }
+        const on = d.noFastCast ?? decl.cast?.weaponInstrument ?? detected;
+        return `<div class="wod-rr-cast-fastcast"><label title="${escHtml(ct("NoFastCastHint"))}"><input type="checkbox" class="wod-rr-cast-nofast" ${on ? "checked" : ""}> ${escHtml(ct("NoFastCast"))}</label>
+          ${detected && d.noFastCast == null ? `<span class="hint">${escHtml(ct("NoFastCastDetected"))}</span>` : ""}</div>`;
+      };
+      const spiritRow = (decl, d) => {
+        if (!WodSettings.bitOfSpirit) return "";
+        const on = bitOfSpirit(decl, d);
+        const actor = combat.combatants?.get(decl.combatantId)?.actor;
+        const has = sphereRatings(actor?.system)?.spirit ?? 0;
+        return `<div class="wod-rr-cast-spirit"><label title="${escHtml(ct("SpiritHint"))}"><input type="checkbox" class="wod-rr-cast-spirit-box" ${on ? "checked" : ""}> ${escHtml(ct("Spirit"))}</label>
+          ${on && has < 2 ? `<span style="color:#b8742a">⚠ ${escHtml(ct("SpiritMissing", { has }))}</span>` : ""}</div>`;
+      };
+      const castInfo = (decl) => {
+        const d = castDecisions.get(decl.id) ?? {};
+        const vulgarity = d.vulgarity ?? null;
+        let built = null;
+        // PROP-014: the GM's place on the Gauntlet chart sets a Spirit Effect's difficulty
+        let cast = ruledCast(decl, d);
+        if (d.noFastCast != null) cast = { ...cast, weaponInstrument: !!d.noFastCast };
+        if (bitOfSpirit(decl, d)) cast = withBitOfSpirit(cast);
+        // PROP-016 (19-4): a Mind Effect's base difficulty with the GM's calls (who the targets are; subtle / blatant)
+        const mindBase = WodCombatManager.mindDifficultyFor(combat, decl, cast, d);
+        if (mindBase !== undefined) { cast = { ...cast }; if (mindBase) cast.difficultyBase = mindBase; else delete cast.difficultyBase; }
+        const rows = cast.effect?.chartRows;
+        if (rows?.length && d.chartPick != null && cast.effect.difficulty === "gauntlet" && rows[d.chartPick]) {
+          cast = { ...cast, difficultyBase: { value: rows[d.chartPick].difficulty, label: `Gauntlet: ${rows[d.chartPick].label}` } };
+        }
+        try {
+          const actor = combat.combatants?.get(decl.combatantId)?.actor;
+          built = castDifficulty({ ...castDifficultyArgs(CombatSnapshot.from(actor), cast), vulgarity: vulgarity ?? "coincidental",
+            sphereLabel: (k) => sphereName(actor?.system, k) });
+        } catch { /* partial data */ }
+        return { d, vulgarity, built, cast };
+      };
       const storedAdjustments = (key) => key.startsWith("defense:")
         ? (defenseMap.get(key.slice(8))?.rollAdjustments ?? [])
         : (sorted.find(d => d.id === key)?.rollAdjustments ?? []);
@@ -103,6 +181,20 @@ export class WodRoundReviewDialog {
       const finish = async (doResolve) => {
         if (resolved) return;
         if (doResolve) {
+          // PROP-016: where HDYDT contradicts itself there's no default — the GM must pick first
+          const undecided = sorted.filter(d => d.actionId === "cast-effect" && d.cast && !removed.has(d.id) && rulingsPending(d));
+          if (undecided.length) {
+            ui.notifications?.warn?.(game.i18n.format("WODSYSTEM.Combat.Cast.Review.RulingsPending", { n: undecided.length }));
+            return;
+          }
+          // 19-3: "Remember for this world" — save these casts' picks before rolling (they then apply to this round too)
+          const toRemember = sorted.filter(d => d.actionId === "cast-effect" && d.cast?.effect?.rulings?.length && !removed.has(d.id) && castDecisions.get(d.id)?.rememberRulings);
+          if (toRemember.length) {
+            let map = rememberedRulings();
+            for (const d of toRemember) map = rememberPicks(ruledCast(d).effect, map);
+            setRememberedRulings(map);
+            try { await WodSettings.setBookRulings(map); } catch (err) { console.warn("WoD | could not save book rulings", err); }
+          }
           // Undecided requests are approved on Resolve All: say so once before rolling
           const pending = totalPending();
           if (pending > 0) {
@@ -112,6 +204,10 @@ export class WodRoundReviewDialog {
               yes: () => true, no: () => false, defaultYes: true,
             }).catch(() => false);
             if (!ok || resolved) return; // back to the review (or it was closed meanwhile)
+          }
+          const unclassified = sorted.filter(d => d.actionId === "cast-effect" && d.cast && !removed.has(d.id) && !castDecisions.get(d.id)?.vulgarity);
+          if (unclassified.length) {
+            ui.notifications?.warn?.(game.i18n.format("WODSYSTEM.Combat.Cast.Review.Unclassified", { n: unclassified.length }));
           }
           const { rollAdjustments: finalAdj } = finalizeRoundAdjustments(storedList, rollAdjustments);
           rollAdjustments.clear();
@@ -126,12 +222,151 @@ export class WodRoundReviewDialog {
           await WodCombatManager.removeQueuedAction(combat, id);
         }
 
-        resolve({ resolved: doResolve, adjustments, pauseOn, vetos, rollAdjustments, massDamage });
+        // Unclassified casts count as coincidental (warned on Resolve All)
+        for (const decl of sorted.filter(d => d.actionId === "cast-effect" && d.cast)) {
+          castDecisions.set(decl.id, { vulgarity: "coincidental", ...(castDecisions.get(decl.id) ?? {}) });
+        }
+        resolve({ resolved: doResolve, adjustments, pauseOn, vetos, rollAdjustments, massDamage, castDecisions });
+      };
+
+      const ct = (k, data) => (data ? game.i18n.format(`WODSYSTEM.Combat.Cast.Review.${k}`, data) : game.i18n.localize(`WODSYSTEM.Combat.Cast.Review.${k}`));
+      // PROP-014: extra targets (not for an area) and Duration levels are added before the roll
+      const extrasNeeded = (decl) => (decl.cast.area ? 0 : Math.max(0, (decl.cast.targets?.length ?? 1) - 1)) + (Number(decl.cast.extraDuration) || 0);
+      const effectLine = (decl, d) => {
+        const e = decl.cast.effect;
+        if (!e) return "";
+        const rows = e.chartRows ?? [];
+        const gmChart = rows.length && (e.difficulty === "gauntlet" || (e.chart && e.chartBy === "gm"));
+        const pick = d.chartPick ?? e.chartPick ?? Math.max(0, rows.findIndex(r => r.default));
+        return `<div class="wod-rr-cast-effect">${ct("Effect", { name: escHtml(e.name) })}
+          <span class="hint">${escHtml(ct("EffectBase", { n: e.base, why: e.baseLabel ?? "", src: e.baseSource ?? "" }))}</span>
+          ${e.proposed ? `<span style="color:#b8742a">${escHtml(ct("EffectProposed"))}</span>` : ""}
+          ${e.mechanicBuilt === false ? `<span class="hint">${escHtml(ct("EffectGmApplies"))}</span>` : ""}
+          ${gmChart ? `<label>${ct("Place")} <select class="wod-rr-cast-chart">${rows.map((r, i) => `<option value="${i}" ${i === pick ? "selected" : ""}>${escHtml(`${r.label} (diff ${r.difficulty ?? "—"}, ${r.value} succ.)`)}</option>`).join("")}</select></label>` : ""}
+        </div>`;
+      };
+      // PROP-016: "⚖ The books disagree" — one line per ruling, each book's version with its citation
+      const rulingsRow = (decl, d) => {
+        const rulings = decl.cast.effect?.rulings ?? [];
+        if (!rulings.length) return "";
+        const lines = rulings.map(r => {
+          const opts = r.options.map(o => {
+            const tip = [o.cite, o.quote ? `“${o.quote}”` : ""].filter(Boolean).join(" — ");
+            const isDef = o.id === r.default;
+            return `<label class="wod-rr-ruling-opt" ${tip ? `data-tooltip="${escHtml(tip)}" data-tooltip-direction="UP"` : ""} style="margin-right:8px; cursor:pointer">
+              <input type="radio" class="wod-rr-ruling" name="rr-ruling-${escHtml(decl.id)}-${escHtml(r.id)}" data-ruling="${escHtml(r.id)}" value="${escHtml(o.id)}" ${r.picked === o.id ? "checked" : ""}>
+              ${escHtml(o.label)}${isDef ? ` <span class="hint">${escHtml(ct("RulingDefault"))}</span>` : ""}</label>`;
+          }).join("");
+          return `<div class="wod-rr-ruling-line"><span>${escHtml(r.label)}:</span> ${opts}
+            ${r.remembered ? `<span class="hint">${escHtml(ct("RulingRemembered"))}</span>` : ""}
+            ${r.pending ? `<span class="wod-rr-cast-pending" style="color:#b8742a">${escHtml(ct("RulingPick"))}</span>` : ""}</div>`;
+        }).join("");
+        return `<div class="wod-rr-cast-rulings"><strong>⚖ ${escHtml(ct("Rulings"))}</strong>
+          <i class="fas fa-circle-info" data-tooltip="${escHtml(ct("RulingsHint"))}" data-tooltip-direction="UP" style="cursor:help; opacity:0.75"></i>${lines}
+          <label class="wod-rr-ruling-remember-label" title="${escHtml(ct("RememberHint"))}"><input type="checkbox" class="wod-rr-ruling-remember" ${d.rememberRulings ? "checked" : ""}> ${escHtml(ct("Remember"))}</label></div>`;
+      };
+      // PROP-016 (19-4): who the Mind Effect's targets are — the system only knows a mage from her Arete
+      const mindRow = (decl, d) => {
+        const e = decl.cast.effect;
+        if (e?.difficulty !== "targetWillpower") return "";
+        const others = (decl.cast.targets ?? []).filter(t => t.actorId !== decl.actorId);
+        if (!others.length && !decl.cast.area) return "";
+        const hd = e.procedures?.mindDifficulty === "hdydt";
+        const several = !!decl.cast.area || others.length > 1;
+        const tiers = ["", "ordinary", "mage", ...(hd && !several ? ["elder"] : [])];
+        const tier = d.mindTier ?? "";
+        return `<div class="wod-rr-cast-mind"><label title="${escHtml(ct("MindTierHint"))}">${escHtml(ct("MindTier"))}
+            <select class="wod-rr-mind-tier">${tiers.map(v => `<option value="${v}" ${v === tier ? "selected" : ""}>${escHtml(ct(`MindTierName.${v || "auto"}`))}</option>`).join("")}</select></label>
+          ${hd && several ? `<label title="${escHtml(ct("MindBlatantHint"))}"><input type="checkbox" class="wod-rr-mind-blatant" ${d.blatant ? "checked" : ""}> ${escHtml(ct("MindBlatant"))}</label>` : ""}
+          <label title="${escHtml(ct("MindCompelHint"))}"><input type="checkbox" class="wod-rr-mind-compel" ${d.compel ? "checked" : ""}> ${escHtml(ct("MindCompel"))}</label>
+        </div>`;
+      };
+      // PROP-016: HDYDT martial-arts feats need the training (Deep Techniques, p.59) — a warning for the GM,
+      // since the rule only applies when the Effect is focused through martial arts
+      const trainingRow = (decl) => {
+        const e = decl.cast.effect;
+        if (!e?.martialPart) return "";
+        const actor = combat.combatants?.get(decl.combatantId)?.actor;
+        let check;
+        try {
+          const sys = CombatSnapshot.from(actor).system ?? {};
+          const highest = Math.max(0, ...Object.values(decl.cast.spheres ?? {}).map(Number).filter(Number.isFinite));
+          check = martialRequirement({ part: e.martialPart, rule: e.procedures?.martialMinimum ?? "deep",
+            abilities: sys.abilities, attributes: sys.attributes, highest });
+        } catch { return ""; }
+        if (check.ok) return "";
+        return `<div class="wod-rr-cast-training" style="color:#b8742a" title="${escHtml(ct("TrainingHint"))}">⚠ ${escHtml(ct("Training", { reason: check.reason }))}</div>`;
+      };
+      const castDetails = (rawDecl) => {
+        const { d, vulgarity, built, cast } = castInfo(rawDecl);
+        const decl = { ...rawDecl, cast };
+        const needed = d.needed ?? decl.cast.needed ?? 1;
+        const kind = decl.cast.result?.kind ?? "other";
+        const strengthText = (kind === "hinder" || kind === "help")
+          ? ct("Strength", { what: describeResult({ ...decl.cast.result, strength: 0 }).replace(/ [+−]0.*/, "") }) : "";
+        const approved = d.approved !== false;
+        return `
+          <div class="wod-rr-cast-class">
+            ${CLASSIFICATIONS.map(v => `<button type="button" class="wod-rr-cast-v ${vulgarity === v ? "active" : ""}" data-v="${v}" title="${escHtml(ct(`Class.${v}`))}" style="width:auto; padding:0 8px; line-height:1.6; ${vulgarity === v ? "font-weight:bold; border-width:2px" : ""}">${ct(`ClassShort.${v}`)}</button>`).join("")}
+            <span class="${vulgarity ? "" : "wod-rr-cast-pending"}" style="${vulgarity ? "" : "color:#b8742a"}">${vulgarity ? "" : ct("NotClassified")}</span>
+            <i class="fas fa-circle-info wod-rr-cast-rules" data-tooltip="${escHtml(ct("ClassRules"))}" data-tooltip-direction="UP" style="cursor:help; opacity:0.75"></i>
+          </div>
+          ${decl.cast.effect?.vulgarity ? `<div class="wod-rr-cast-vhint hint">${escHtml(ct("ClassHint", { v: ct(`ClassName.${decl.cast.effect.vulgarity}`), note: decl.cast.effect.vulgarityNote ?? "" }))}</div>` : ""}
+          ${rulingsRow(decl, d)}
+          ${mindRow(decl, d)}
+          ${trainingRow(decl)}
+          ${fastCastRow(decl, d)}
+          ${spiritRow(decl, d)}
+          ${illusionRow(decl, d)}
+          <div class="wod-rr-cast-diffline hint">${escHtml(built ? stepsLine(built.steps, "difficulty") : "")}</div>
+          ${effectLine(decl, d)}
+          ${decl.cast.effect?.resist === "willpower" && (decl.cast.targets ?? []).some(t => t.actorId !== decl.actorId) ? `<div class="wod-rr-cast-aware"><label title="${escHtml(ct("AwareHint"))}"><input type="checkbox" class="wod-rr-cast-aware-box" ${d.aware !== false ? "checked" : ""}> ${ct("Aware")}</label></div>` : ""}
+          <div class="wod-rr-cast-needs">${ct("Needs")} <a class="wod-rr-cast-step" data-step="needed" data-d="-1">−</a> <strong>${needed}</strong> <a class="wod-rr-cast-step" data-step="needed" data-d="1">+</a>
+            ${extrasNeeded(decl) ? `<span>${escHtml(ct("NeedsTotal", { extra: extrasNeeded(decl), total: needed + extrasNeeded(decl) }))}</span>` : ""}
+            <span class="hint">${ct("NeedsHint")}</span></div>
+          <div class="wod-rr-cast-result">${ct("OnSuccess")} <strong>${escHtml(describeResult(decl.cast.result))}</strong>
+            ${strengthText ? `<span class="hint">${escHtml(strengthText)}</span>
+            <label>${ct("StrengthOverride")} <input type="number" class="wod-rr-cast-strength" min="0" value="${d.strength ?? ""}" placeholder="${escHtml(ct("Auto"))}" style="width:4em"></label>` : ""}
+            <a class="wod-rr-cast-approve" data-ok="1" title="${escHtml(ct("Approve"))}" style="${approved ? "font-weight:bold" : "opacity:0.5"}">✓</a>
+            <a class="wod-rr-cast-approve" data-ok="0" title="${escHtml(ct("Deny"))}" style="${approved ? "opacity:0.5" : "font-weight:bold"}">✗</a>
+          </div>`;
+      };
+      const castSpheres = (decl) => {
+        const actor = combat.combatants?.get(decl.combatantId)?.actor;
+        return Object.entries(ruledCast(decl).spheres ?? {}).map(([k, v]) => `${sphereName(actor?.system, k)} ${v}`).join(", ");
+      };
+      const castRow = (decl) => {
+        const { built } = castInfo(decl);
+        const sph = castSpheres(decl);
+        const extras = [
+          decl.cast.quintessence ? `${decl.cast.quintessence} Quintessence` : "",
+          decl.cast.willpower ? "Willpower" : "",
+          decl.cast.extraDuration ? ct("ExtraDuration", { n: decl.cast.extraDuration }) : "",
+        ].filter(Boolean).join(" · ");
+        return `
+          <div class="wod-rr-row wod-rr-cast" data-decl-id="${decl.id}">
+            <div class="wod-rr-who">
+              <strong>${escHtml(decl.attackerName ?? "?")}</strong> ✦ → <strong>${escHtml((decl.cast.targets ?? []).map(t => t.name).join(", ") || "—")}</strong>
+              <span class="wod-rr-action">${escHtml(sph)}</span>
+              ${decl.cast.note ? `<em>“${escHtml(decl.cast.note)}”</em>` : ""}
+            </div>
+            <div class="wod-rr-details">
+              <label>Pool <input type="number" class="wod-rr-pool" value="${Number(decl.pool) || 0}"></label>
+              <label>Diff <input type="number" class="wod-rr-diff" value="${built?.difficulty ?? decl.difficulty ?? 6}" min="3" max="10"></label>
+              ${extras ? `<span class="hint">${escHtml(extras)}</span>` : ""}
+            </div>
+            <div class="wod-rr-cast-body">${castDetails(decl)}</div>
+            <div class="wod-rr-controls">
+              <label class="wod-rr-pause-label" title="Stop just before this cast rolls, after everything before it has resolved."><input type="checkbox" class="wod-rr-pause"> Pause</label>
+              <button class="wod-rr-remove">✕</button>
+            </div>
+          </div>`;
       };
 
       // Build grouped HTML
       const groupsHtml = groups.map((group, gIdx) => {
         const rowsHtml = group.declarations.map(decl => {
+          if (decl.actionId === "cast-effect" && decl.cast) return castRow(decl);
           let targetName = "—";
           try { targetName = combat.combatants?.get(decl.targetCombatantId)?.name ?? "—"; } catch { /* invalid id */ }
           const defense = defenseMap.get(decl.targetCombatantId);
@@ -357,6 +592,117 @@ export class WodRoundReviewDialog {
             removed.add(declId);
             row.style.display = "none";
           });
+
+          // PROP-009: cast classification / needs / result
+          if (row.classList.contains("wod-rr-cast")) {
+            const decl = sorted.find(d => d.id === declId);
+            const redraw = () => {
+              row.querySelector(".wod-rr-cast-body").innerHTML = castDetails(decl);
+              const sphEl = row.querySelector(".wod-rr-who .wod-rr-action");
+              if (sphEl) sphEl.textContent = castSpheres(decl); // a book pick can change the Spheres
+              // The difficulty follows the classification unless the GM typed one
+              if (adjustments.get(declId)?.difficulty == null) {
+                const diff = castInfo(decl).built?.difficulty;
+                const input = row.querySelector(".wod-rr-diff");
+                if (input && diff != null) input.value = diff;
+              }
+            };
+            row.addEventListener("click", (ev) => {
+              const cur = castDecisions.get(declId) ?? {};
+              const v = ev.target.closest(".wod-rr-cast-v");
+              if (v) {
+                castDecisions.set(declId, { ...cur, vulgarity: v.dataset.v });
+                const existing = adjustments.get(declId);
+                if (existing?.difficulty != null) { const { difficulty, ...rest } = existing; adjustments.set(declId, rest); }
+                redraw();
+                return;
+              }
+              const step = ev.target.closest(".wod-rr-cast-step");
+              if (step) {
+                const needed = Math.max(1, (cur.needed ?? ruledCast(decl).needed ?? 1) + Number(step.dataset.d));
+                castDecisions.set(declId, { ...cur, needed });
+                redraw();
+                return;
+              }
+              const ok = ev.target.closest(".wod-rr-cast-approve");
+              if (ok) {
+                castDecisions.set(declId, { ...cur, approved: ok.dataset.ok === "1" });
+                redraw();
+              }
+            });
+            row.addEventListener("change", (ev) => {
+              if (["wod-rr-mind-tier", "wod-rr-mind-blatant", "wod-rr-mind-compel"].some(c => ev.target.classList.contains(c))) {
+                const cur = castDecisions.get(declId) ?? {};
+                const next = ev.target.classList.contains("wod-rr-mind-tier") ? { ...cur, mindTier: ev.target.value || null }
+                  : ev.target.classList.contains("wod-rr-mind-blatant") ? { ...cur, blatant: !!ev.target.checked }
+                  : { ...cur, compel: !!ev.target.checked };
+                castDecisions.set(declId, next);
+                const existing = adjustments.get(declId);
+                if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
+                redraw();
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-disbelief-level") || ev.target.classList.contains("wod-rr-disbelief-method")) {
+                const cur = castDecisions.get(declId) ?? {};
+                const key = ev.target.classList.contains("wod-rr-disbelief-level") ? "level" : "method";
+                castDecisions.set(declId, { ...cur, disbelief: { ...(cur.disbelief ?? {}), [key]: ev.target.value || null } });
+                redraw();
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-cast-nofast")) {
+                castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), noFastCast: !!ev.target.checked });
+                const existing = adjustments.get(declId);
+                if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
+                redraw();
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-cast-spirit-box")) {
+                const on = !!ev.target.checked;
+                castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), bitOfSpirit: on });
+                const decl = sorted.find(x => x.id === declId);
+                combat.combatants?.get(decl?.combatantId)?.actor?.setFlag?.("wodsystem", "bitOfSpirit", on);
+                const existing = adjustments.get(declId);
+                if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
+                redraw();
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-ruling-remember")) {
+                castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), rememberRulings: !!ev.target.checked });
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-ruling")) {
+                // PROP-016: a book pick rebuilds the Effect — successes and difficulty follow it again
+                const cur = castDecisions.get(declId) ?? {};
+                const { needed, ...rest } = cur;
+                castDecisions.set(declId, { ...rest, rulingPicks: { ...(cur.rulingPicks ?? {}), [ev.target.dataset.ruling]: ev.target.value } });
+                const existing = adjustments.get(declId);
+                if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
+                redraw();
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-cast-aware-box")) {
+                castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), aware: !!ev.target.checked });
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-cast-chart")) {
+                const cur = castDecisions.get(declId) ?? {};
+                const i = Number(ev.target.value) || 0;
+                const e = decl.cast.effect;
+                const rowData = e?.chartRows?.[i];
+                const next = { ...cur, chartPick: i };
+                if (rowData && e.chart && e.chartBy === "gm") next.needed = rowData.value;
+                castDecisions.set(declId, next);
+                const existing = adjustments.get(declId);
+                if (existing?.difficulty != null) { const { difficulty, ...rest } = existing; adjustments.set(declId, rest); }
+                redraw();
+                return;
+              }
+              if (!ev.target.classList.contains("wod-rr-cast-strength")) return;
+              const cur = castDecisions.get(declId) ?? {};
+              const n = parseInt(ev.target.value, 10);
+              castDecisions.set(declId, { ...cur, strength: Number.isFinite(n) ? Math.max(0, n) : null });
+            });
+          }
 
           // Veto detail button
           row.querySelector(".wod-rr-veto")?.addEventListener("click", async () => {

@@ -14,6 +14,7 @@ import { woundsIgnoredThisRound } from "../domain/willpower-wounds.js";
 import { weaponOptions, selectWeapon } from "../domain/weapon-profiles.js";
 import { compatibleAmmo, roundEffects } from "../../items/ammunition.js";
 import { strengthPenalty } from "../../items/item-effects.js";
+import { WodCastDialog } from "./wod-cast-dialog.js"; // PROP-009
 
 /** Actor flag: the weapon / profile the player picked for each kind of attack. */
 const WEAPON_CHOICE_FLAG = "weaponChoice";
@@ -375,6 +376,24 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
       const maxActionCount = Math.max(1, bestPool);
       if (this._paletteState.declaredActionCount > maxActionCount) this._paletteState.declaredActionCount = maxActionCount;
 
+      // PROP-009: quick casts under Magic — the last cast and each saved one, 1 click
+      const castAction = enrichedGroups.flatMap(g => g.actions).find(a => a.actionId === "cast-effect");
+      if (castAction?.isValid) {
+        const group = enrichedGroups.find(g => g.actions.includes(castAction));
+        const actor = paletteCombatant.actor;
+        const quick = [];
+        // K-4: the last failed cast — try again (+1) or continue a partial success
+        const attempt = actor.getFlag?.("wodsystem", "castAttempt");
+        if (attempt && (!attempt.combatId || attempt.combatId === game.combat?.id)) {
+          quick.push({ ...castAction, quickCast: "retry",
+            label: game.i18n.format(attempt.carried ? "WODSYSTEM.Combat.Cast.Continue" : "WODSYSTEM.Combat.Cast.TryAgain", { n: attempt.failures }),
+            hint: game.i18n.format("WODSYSTEM.Combat.Cast.TryAgainHint", { name: attempt.name ?? "", carried: attempt.carried ?? 0 }), displayPool: null });
+        }
+        if (WodCastDialog.lastCast(actor)) quick.push({ ...castAction, quickCast: "last", label: game.i18n.localize("WODSYSTEM.Combat.Cast.LastCast"), hint: WodCastDialog.autoName(actor, WodCastDialog.lastCast(actor)), displayPool: null });
+        for (const sc of WodCastDialog.savedCasts(actor)) quick.push({ ...castAction, quickCast: sc.id, label: `★ ${sc.name}`, hint: game.i18n.localize("WODSYSTEM.Combat.Cast.QuickHint"), displayPool: null });
+        group.actions.splice(group.actions.indexOf(castAction) + 1, 0, ...quick);
+      }
+
       const attackGroups = enrichedGroups.filter(g => g.id !== "defense");
       const defenseGroup = enrichedGroups.find(g => g.id === "defense");
 
@@ -540,6 +559,23 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
     el.querySelectorAll(".wod-btn:not([disabled]):not(.wod-btn-react)").forEach(btn => {
       btn.addEventListener("click", this._onDeclareAction.bind(this));
     });
+    // PROP-009: right-click a saved quick cast to remove it
+    el.querySelectorAll(".wod-btn[data-quick-cast]:not([data-quick-cast='last'])").forEach(btn => {
+      btn.addEventListener("contextmenu", async (ev) => {
+        ev.preventDefault();
+        const combatant = game.combat?.combatants?.get(el.querySelector(".wod-palette")?.dataset?.paletteCombatantId);
+        const actor = combatant?.actor;
+        if (!actor) return;
+        const ok = await foundry.applications?.api?.DialogV2?.confirm?.({
+          window: { title: game.i18n.localize("WODSYSTEM.Combat.Cast.RemoveTitle") },
+          content: `<p>${game.i18n.format("WODSYSTEM.Combat.Cast.RemoveQuestion", { name: foundry.utils.escapeHTML?.(btn.textContent.trim()) ?? "" })}</p>`,
+        }).catch(() => false);
+        if (!ok) return;
+        if (btn.dataset.quickCast === "retry") await actor.unsetFlag?.("wodsystem", "castAttempt"); // give up the failed cast
+        else await WodCastDialog.forget(actor, btn.dataset.quickCast);
+        this.render();
+      });
+    });
 
     // --- Defense intent buttons ---
     el.querySelectorAll(".wod-btn-react:not([disabled])").forEach(btn => {
@@ -697,6 +733,12 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
       .filter(d => d.combatantId === combatant.id);
     if (WodActionPalettePanel.usedActionSlots(combat, combatant.id) >= this._paletteState.declaredActionCount) {
       ui.notifications?.warn?.("All actions declared. Click End Turn to proceed.");
+      return;
+    }
+
+    // PROP-009: Cast Effect — a quick cast (1 click) or the cast window (one window, ≤ 4 clicks)
+    if (actionId === "cast-effect") {
+      await this.#declareCast(combatant, btn.dataset.quickCast ?? null, myDeclarations.length);
       return;
     }
 
@@ -859,6 +901,43 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
     } else if (result?.error) {
       ui.notifications?.warn?.(result.error);
     }
+  }
+
+  /** PROP-009: declare a cast at the canvas targets (or self). */
+  async #declareCast(combatant, quickCastId, actionIndex) {
+    const actor = combatant.actor;
+    const targets = [...(game.user?.targets ?? [])].map(t => t.actor).filter(Boolean);
+    let cast;
+    let picked = null;
+    if (quickCastId === "retry") cast = { continueAttempt: true };
+    else if (quickCastId === "last") cast = WodCastDialog.lastCast(actor);
+    else if (quickCastId) cast = WodCastDialog.savedCasts(actor).find(c => c.id === quickCastId)?.cast ?? null;
+    if (!cast) {
+      picked = await WodCastDialog.prompt(actor, { targetNames: targets.map(t => t.name), targetIds: targets.map(t => t.id) });
+      if (!picked) return; // closed: nothing declared
+      cast = picked.cast;
+    }
+    // PROP-014: a remembered catalog Effect is rebuilt for these targets
+    if (!picked && !cast.continueAttempt) cast = await WodCastDialog.rebuild(actor, cast, targets.map(t => t.id));
+    const result = await WodCombatManager.queueAction(combatant, {
+      actionId: "cast-effect",
+      target: targets[0] ?? null,
+      cast: { ...cast, targets },
+      position: "normal",
+      numOpponents: 1,
+      declaredActionCount: this._paletteState.declaredActionCount,
+      fullPool: this._paletteState.fullPool,
+      actionIndex,
+    });
+    if (result?.error) {
+      ui.notifications?.warn?.(result.error);
+      return;
+    }
+    if (!cast.continueAttempt) await WodCastDialog.remember(actor, cast, { save: !!picked?.save, name: picked?.saveName || null });
+    ui.notifications?.info?.(game.i18n.format("WODSYSTEM.Combat.Cast.Declared", {
+      name: result?.maneuverLabel ?? "Cast", targets: (result?.cast?.targets ?? []).map(t => t.name).join(", "),
+    }));
+    this.render();
   }
 
   /**

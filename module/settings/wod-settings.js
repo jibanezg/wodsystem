@@ -6,6 +6,8 @@
  * STORY-046: All optional-rule settings consolidated here.
  * Organized by section: Core, Damage & Soak, Combat Actions, Recovery, Magick, Spatial, Narrative.
  */
+import { setRememberedRulings } from "../combat/domain/effect-catalog.js";
+
 export class WodSettings {
   static register() {
     // --- Core ---
@@ -47,6 +49,13 @@ export class WodSettings {
     WodSettings.#reg("hollywoodReality", Boolean, false);
     WodSettings.#reg("advancedCountermagickEnabled", Boolean, false);
     WodSettings.#reg("magickDodgeEnabled", Boolean, false);
+    // HDYDT optional rule "A Bit of Spirit?" — spirit-rooted practices add Spirit 2 (the GM ticks it per cast)
+    WodSettings.#reg("bitOfSpirit", Boolean, false);
+    // PROP-016 (19-3): book picks the GM chose to remember for this world (rulingId → { pick, label, optionLabel })
+    game.settings.register("wodsystem", "bookRulings", {
+      scope: "world", config: false, type: Object, default: {},
+      onChange: (v) => setRememberedRulings(v),
+    });
 
     // --- Spatial Awareness ---
     WodSettings.#reg("spatialAwarenessEnabled", Boolean, true);
@@ -109,6 +118,12 @@ export class WodSettings {
   }
 
   // --- Roll Record ---
+  // --- Book rulings (PROP-016) ---
+  static get bookRulings() { return game.settings.get("wodsystem", "bookRulings") ?? {}; }
+  static async setBookRulings(map) { return game.settings.set("wodsystem", "bookRulings", map ?? {}); }
+  /** Load the remembered picks into the catalog (on ready; the setting's onChange keeps them in sync). */
+  static syncBookRulings() { try { setRememberedRulings(WodSettings.bookRulings); } catch { /* settings not ready */ } }
+
   static get recordRolls() { return game.settings.get("wodsystem", "recordRolls") !== false; }
 
   // --- Core ---
@@ -140,6 +155,7 @@ export class WodSettings {
   static get hollywoodReality() { return game.settings.get("wodsystem", "hollywoodReality"); }
   static get advancedCountermagickEnabled() { return game.settings.get("wodsystem", "advancedCountermagickEnabled"); }
   static get magickDodgeEnabled() { return game.settings.get("wodsystem", "magickDodgeEnabled"); }
+  static get bitOfSpirit() { return game.settings.get("wodsystem", "bitOfSpirit"); }
 
   // --- Spatial Awareness ---
   static get spatialAwarenessEnabled() { return game.settings.get("wodsystem", "spatialAwarenessEnabled"); }

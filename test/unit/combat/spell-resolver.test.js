@@ -94,7 +94,7 @@ describe('SpellResolver', () => {
         spheres: ["Forces"], vulgarity: "vulgar", difficulty: 7,
       });
       expect(result.paradoxAdded).toBe(1);
-      expect(ParadoxTracker.accumulate).toHaveBeenCalledWith(expect.anything(), 1, "vulgar-cast");
+      expect(ParadoxTracker.accumulate).toHaveBeenCalledWith(expect.anything(), 1, "vulgar-cast", { noBacklash: false });
     });
 
     it('vulgar-witnessed success: +1 Paradox (same as vulgar for successes)', async () => {

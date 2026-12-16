@@ -1,0 +1,498 @@
+/**
+ * PROP-009 Phase 1 — Cast Effect through the public entry points (queueAction / resolveRound).
+ * Characters use the real sheet data layout (Enlightenment, Sphere { rating }, Primal Energy,
+ * advantages.paradox, Avatar background).
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { WodCombatManager } from '../../module/combat/wod-combat-manager.js';
+import { WodCombatActionRegistry } from '../../module/combat/wod-combat-action-registry.js';
+import { registerActions } from '../../module/combat/actions/register-actions.js';
+import { ManeuverRegistry, registerManeuvers } from '../../module/combat/domain/maneuver-registry.js';
+import { CombatSnapshot } from '../../module/combat/combat-snapshot.js';
+import { CastResultApplier } from '../../module/combat/domain/cast-result-applier.js';
+import { SoakCalculator } from '../../module/combat/domain/soak-calculator.js';
+import { WodActiveEffectProvider } from '../../module/effects/wod-active-effect-provider.js';
+import { RollRecord } from '../../module/record/roll-record.js';
+
+vi.mock('../../module/settings/wod-settings.js', () => ({
+  WodSettings: {
+    get swiftMode() { return false; },
+    get cinematicDamage() { return false; },
+    get defenseTimeout() { return 30; },
+    get reverseDeclarationOrder() { return false; },
+  },
+}));
+
+// Dice: each roll takes the next queued outcome (default 2 successes)
+const rollCalls = [];
+let outcomes = [];
+const mockDicePool = {
+  roll: vi.fn(async (ctx) => {
+    rollCalls.push({ ...ctx });
+    const o = outcomes.shift() ?? { successes: 2 };
+    const wp = (ctx.extraModifiers ?? []).filter((m) => m.type === "willpower").reduce((n, m) => n + m.value, 0);
+    return { successes: (o.successes ?? 0) + (o.botch ? 0 : wp), botch: !!o.botch, ones: 0, dice: [], finalPool: ctx.pool, finalDifficulty: ctx.difficulty };
+  }),
+};
+
+const sphere = (rating) => ({ name: "x", rating: String(rating) });
+function makeMage({ id, name, spheres = {}, enlightenment = 3, quint = 5, wp = 5, avatar = 3, type = "Mage", items = [] }) {
+  const flags = { wodsystem: {} };
+  const levels = Array.from({ length: 7 }, (_, i) => ({ index: i, name: `L${i}`, penalty: 0, damageType: null, marked: false }));
+  const effects = [];
+  const actor = {
+    id, name, type,
+    system: {
+      attributes: { strength: 2, dexterity: 3, stamina: 2, wits: 3, perception: 3 },
+      abilities: { brawl: 1, athletics: 1 },
+      spheres: Object.fromEntries(["correspondence", "entropy", "forces", "life", "matter", "mind", "prime", "spirit", "time"].map((k) => [k, sphere(spheres[k] ?? 0)])),
+      advantages: {
+        enlightenment: { current: String(enlightenment), maximum: 10 },
+        primalEnergy: { current: String(quint), maximum: 3, spent: 0 },
+        paradox: { current: "0", maximum: 10, permanent: "0" },
+      },
+      combat: {},
+      miscellaneous: {
+        health: { maximum: 7, levels, derived: { currentPenalty: 0, totalDamage: 0, isIncapacitated: false, isDead: false } },
+        willpower: { permanent: 5, temporary: String(wp) },
+        backgrounds: [{ name: "Avatar/ Genius", value: avatar }],
+      },
+    },
+    items, effects,
+    update: vi.fn(async (data) => {
+      for (const [path, value] of Object.entries(data)) foundry.utils.setProperty(actor, path, value);
+    }),
+    createEmbeddedDocuments: vi.fn(async (_type, docs) => {
+      const made = docs.map((d, i) => ({ ...d, id: `ae-${effects.length + i}`, disabled: false }));
+      effects.push(...made);
+      return made;
+    }),
+    deleteEmbeddedDocuments: vi.fn(async (_type, ids) => {
+      for (const id of ids) { const i = effects.findIndex((e) => e.id === id); if (i >= 0) effects.splice(i, 1); }
+    }),
+    testUserPermission: vi.fn(() => true),
+    getFlag: vi.fn((s, k) => flags[s]?.[k] ?? null),
+    setFlag: vi.fn(async (s, k, v) => { flags[s] ??= {}; flags[s][k] = v; }),
+    unsetFlag: vi.fn(async (s, k) => { delete flags[s]?.[k]; }),
+  };
+  effects.get = (eid) => effects.find((e) => e.id === eid);
+  items.get = (iid) => items.find((x) => x.id === iid);
+  return actor;
+}
+const makeCombatant = (actor, init) => ({ id: `cbt-${actor.id}`, actor, name: actor.name, initiative: init, flags: { wodsystem: {} },
+  getFlag: vi.fn(() => null), setFlag: vi.fn(async () => {}), unsetFlag: vi.fn(async () => {}) });
+function makeCombat(combatants) {
+  const flags = { wodsystem: { actionQueue: [], defenseIntents: [] } };
+  const map = new Map(combatants.map((c) => [c.id, c]));
+  return {
+    id: "combat-1", round: 1,
+    combatants: { get: (i) => map.get(i), find: (fn) => combatants.find(fn), forEach: (fn) => combatants.forEach(fn), some: (fn) => combatants.some(fn) },
+    getFlag: vi.fn((s, k) => flags[s]?.[k] ?? null), setFlag: vi.fn(async (s, k, v) => { flags[s] ??= {}; flags[s][k] = v; }), unsetFlag: vi.fn(async () => {}),
+    system: { swiftMode: false, gmIntercept: false },
+  };
+}
+
+let enableCore;
+beforeEach(() => {
+  vi.clearAllMocks();
+  rollCalls.length = 0;
+  outcomes = [];
+  RollRecord._reset();
+  RollRecord.io.writeChunk = vi.fn(async () => true);
+  global.WodDicePool = mockDicePool;
+  const actions = new WodCombatActionRegistry();
+  registerActions(actions);
+  const maneuvers = new ManeuverRegistry();
+  registerManeuvers(maneuvers);
+  enableCore = vi.fn(async () => {});
+  game.wod = {
+    effects: { getModifiers: vi.fn(() => []), getOpponentModifiers: vi.fn(() => []) },
+    coreEffectsManager: { enableCoreEffect: enableCore, disableCoreEffect: vi.fn(async () => {}), isCoreEffectEnabled: vi.fn(() => false), dropCoreEffectSource: vi.fn(async () => {}) },
+    actions, maneuvers, combat: WodCombatManager, record: RollRecord,
+  };
+  game.user = { id: "gm", name: "GM", isGM: true };
+});
+
+/** Ana's mage casts at the thug; the round resolves with the GM's decisions. */
+async function cast({ result = { kind: "hinder", on: "difficulty" }, spheres = { forces: 2, prime: 1 }, decision = {}, extra = {},
+  targets = null, thugSpheres = {}, thugDefense = null, casterOpts = {}, preRunning = null } = {}) {
+  const ana = makeMage({ id: "ana", name: "Ana", spheres: { forces: 3, prime: 2, mind: 1 }, ...casterOpts });
+  if (preRunning) await ana.setFlag("wodsystem", "runningEffects", preRunning);
+  const thug = makeMage({ id: "thug", name: "Thug", spheres: thugSpheres, enlightenment: Object.keys(thugSpheres).length ? 2 : 0 });
+  const thug2 = makeMage({ id: "thug2", name: "Thug 2", enlightenment: 0 });
+  const cA = makeCombatant(ana, 9);
+  const cT = makeCombatant(thug, 5);
+  const cT2 = makeCombatant(thug2, 4);
+  const combat = makeCombat([cA, cT, cT2]);
+  game.combat = combat;
+  if (thugDefense) await WodCombatManager.queueDefense(cT, thugDefense);
+  const tlist = targets ? targets({ ana, thug, thug2 }) : [thug];
+  const declared = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: tlist[0] ?? null,
+    cast: { spheres, result, targets: tlist, ...extra } });
+  const updatesBefore = ana.update.mock.calls.length;
+  const decl = WodCombatManager.getActionQueue(combat).find((d) => d.actionId === "cast-effect");
+  const round = await WodCombatManager.resolveRound(combat, { castDecisions: new Map(decl ? [[decl.id, decision]] : []) });
+  return { ana, thug, thug2, combat, declared, decl, round, res: round.resolutions.find((r) => r.actionId === "cast-effect"), updatesBefore };
+}
+const areteRolls = () => rollCalls.filter((r) => r.rollType === "arete");
+
+describe("Cast Effect — difficulty (R02–R04)", () => {
+  it("highest Sphere + 3 / 4 / 5 by the GM's classification, +1 fast-casting", async () => {
+    for (const [vulgarity, diff] of [["coincidental", 6], ["vulgar", 7], ["vulgar-witnessed", 8]]) {
+      rollCalls.length = 0;
+      await cast({ decision: { vulgarity } });
+      expect(areteRolls()[0].difficulty).toBe(diff); // Forces 2 + class + 1 fast-cast
+    }
+  });
+
+  it("unclassified counts as coincidental; pool is Arete (Enlightenment from the sheet)", async () => {
+    const { decl } = await cast();
+    expect(decl.difficulty).toBe(6);
+    expect(areteRolls()[0]).toMatchObject({ pool: 3, difficulty: 6 });
+  });
+
+  it("Quintessence lowers it, the modifiers stop at −3 net, and the floor is 3", async () => {
+    await cast({ spheres: { forces: 1 }, extra: { quintessence: 3 }, decision: { vulgarity: "coincidental" } });
+    expect(areteRolls()[0].difficulty).toBe(3); // 1 + 3 − 3 + 1 = 2 → minimum 3
+  });
+
+  it("can't use a Sphere above the character's rating, or spend more Quintessence than the Avatar allows", async () => {
+    expect((await cast({ spheres: { forces: 4 } })).declared.error).toMatch(/forces 3, not 4/);
+    expect((await cast({ extra: { quintessence: 3 }, casterOpts: { avatar: 2 } })).declared.error).toMatch(/Avatar 2/);
+  });
+
+  it("an Enlightened Scientist needs an instrument; a personalized one is −1", async () => {
+    expect((await cast({ casterOpts: { type: "Technocrat" } })).declared.error).toMatch(/instrument/);
+    const device = { id: "dev", name: "Device", type: "gear", system: { instrument: { isInstrument: true, isPersonalized: true } } };
+    const { declared } = await cast({ casterOpts: { type: "Technocrat", items: [device] }, extra: { instrumentIds: ["dev"] } });
+    expect(declared.error).toBeUndefined();
+    expect(areteRolls()[0].difficulty).toBe(5);
+  });
+});
+
+describe("Cast Effect — resolution", () => {
+  it("Quintessence and Willpower are spent when it resolves, not when declared; Willpower is +1 success", async () => {
+    outcomes = [{ successes: 1 }];
+    const { ana, updatesBefore, res } = await cast({ extra: { quintessence: 1, willpower: true } });
+    expect(updatesBefore).toBe(0);
+    expect(ana.system.advantages.primalEnergy.current).toBe(4);
+    expect(ana.system.miscellaneous.willpower.temporary).toBe(4);
+    expect(res.cast.successes).toBe(2); // 1 rolled + 1 Willpower
+  });
+
+  it("a hinder lands on the target and changes their next roll: +strength difficulty", async () => {
+    outcomes = [{ successes: 3 }];
+    const { thug, res } = await cast({ result: { kind: "hinder", on: "difficulty" } });
+    expect(res.cast).toMatchObject({ success: true, successes: 3, needed: 2 }); // M20: on someone else at least two
+    const mods = new WodActiveEffectProvider().getModifiers(CombatSnapshot.from(thug), { rollType: "attack" });
+    expect(mods).toEqual([expect.objectContaining({ type: "difficulty", value: 3 })]); // all 3 successes, no cap
+    expect(res.cast.resultText).toBe("Hinder +3 difficulty, until next turn"); // divided successes: no default duration
+  });
+
+  it("help on yourself: needs 1, extra dice on your rolls for 1 turn, then it comes off", async () => {
+    outcomes = [{ successes: 2 }];
+    const { ana, combat, res } = await cast({ result: { kind: "help", on: "dice" }, targets: () => [] });
+    expect(res.cast).toMatchObject({ needed: 1, success: true });
+    expect(new WodActiveEffectProvider().getModifiers(CombatSnapshot.from(ana), {})).toEqual([expect.objectContaining({ type: "dice", value: 2 })]);
+    combat.round = 2;
+    await CastResultApplier.expire(combat);
+    expect(ana.effects).toHaveLength(0);
+  });
+
+  it("a condition is put on the target from the status library", async () => {
+    outcomes = [{ successes: 2 }];
+    await cast({ result: { kind: "condition", condition: "stunned" }, spheres: { mind: 1 } });
+    expect(enableCore).toHaveBeenCalledWith(expect.objectContaining({ id: "thug" }), "stunned", expect.stringMatching(/^cast-/), null);
+  });
+
+  it("a failed cast applies nothing; fewer successes than needed fails too", async () => {
+    outcomes = [{ successes: 1 }];
+    const { thug, res } = await cast({ decision: { needed: 2 } }); // the GM: this Effect needs 2
+    expect(res.cast.success).toBe(false);
+    expect(thug.effects).toHaveLength(0);
+  });
+
+  it("the GM can deny the result or change its strength in the Round Review", async () => {
+    outcomes = [{ successes: 3 }];
+    expect((await cast({ decision: { approved: false } })).thug.effects).toHaveLength(0);
+    outcomes = [{ successes: 3 }];
+    const { thug } = await cast({ decision: { strength: 1 } });
+    expect(thug.effects[0].changes[0].value).toBe("1");
+  });
+
+  it("an immune target (location reliquary) ignores it", async () => {
+    vi.spyOn(SoakCalculator, "isImmune").mockReturnValue(true);
+    outcomes = [{ successes: 3 }];
+    const { thug, res } = await cast();
+    expect(thug.effects).toHaveLength(0);
+    expect(res.cast.applied[0]).toMatchObject({ immune: true });
+    vi.restoreAllMocks();
+  });
+});
+
+describe("Cast Effect — countermagick (R08)", () => {
+  it("the target's countermagick successes come off; at too few the Effect fails", async () => {
+    outcomes = [{ successes: 2 }, { successes: 3 }]; // countermagick 2, then the cast 3 → 1 left < 2 needed
+    const { res, thug } = await cast({ thugSpheres: { forces: 1 }, thugDefense: "countermagick", decision: { needed: 2 } });
+    const cm = rollCalls.find((r) => r.rollType === "countermagick");
+    expect(cm).toMatchObject({ difficulty: 7 });
+    expect(res.cast).toMatchObject({ rolled: 3, successes: 1, success: false });
+    expect(thug.effects).toHaveLength(0);
+  });
+
+  it("no countermagick without a dot in a Sphere the cast uses", async () => {
+    outcomes = [{ successes: 3 }];
+    const { res } = await cast({ thugSpheres: { life: 1 }, thugDefense: "countermagick" });
+    expect(rollCalls.some((r) => r.rollType === "countermagick")).toBe(false);
+    expect(res.cast.success).toBe(true);
+  });
+});
+
+describe("Cast Effect — Paradox (R09)", () => {
+  const paradox = (a) => Number(a.system.advantages.paradox.current);
+  it("successful vulgar +1 on the sheet's Paradox; coincidental none", async () => {
+    outcomes = [{ successes: 2 }];
+    expect(paradox((await cast({ decision: { vulgarity: "vulgar" } })).ana)).toBe(1);
+    outcomes = [{ successes: 2 }];
+    expect(paradox((await cast({ decision: { vulgarity: "coincidental" } })).ana)).toBe(0);
+  });
+
+  it("botches: coincidental = Sphere, vulgar = 1 + Sphere, witnessed = 2 + 2 × Sphere", async () => {
+    for (const [vulgarity, p] of [["coincidental", 2], ["vulgar", 3], ["vulgar-witnessed", 6]]) {
+      outcomes = [{ successes: 0, botch: true }];
+      expect(paradox((await cast({ decision: { vulgarity } })).ana)).toBe(p);
+    }
+  });
+});
+
+describe("Cast Effect — Dividing Successes (Table 9)", () => {
+  it("each success beyond those needed buys another target; the rest is strength", async () => {
+    outcomes = [{ successes: 4 }];
+    const { thug, thug2, res } = await cast({ targets: ({ thug, thug2 }) => [thug, thug2] });
+    expect(res.cast.division).toMatchObject({ targetsReached: 2, strength: 3 });
+    expect(thug.effects[0].changes[0].value).toBe("3");
+    expect(thug2.effects[0].changes[0].value).toBe("3");
+  });
+
+  it("each extra target is added to what the Effect needs, before the roll: too few and it fails for everyone", async () => {
+    outcomes = [{ successes: 2 }];
+    let r = await cast({ targets: ({ thug, thug2 }) => [thug, thug2], decision: { needed: 2 } });
+    expect(r.res.cast).toMatchObject({ success: false, neededTotal: 3 });
+    expect(r.thug.effects).toHaveLength(0);
+    outcomes = [{ successes: 3 }];
+    r = await cast({ targets: ({ thug, thug2 }) => [thug, thug2], decision: { needed: 2 } });
+    expect(r.thug.effects).toHaveLength(1);
+    expect(r.thug2.effects).toHaveLength(1);
+  });
+
+  it("extra duration: 1 success buys the scene, 2 a day — a day outlasts the combat", async () => {
+    outcomes = [{ successes: 4 }];
+    const { thug, combat, res } = await cast({ extra: { extraDuration: 2 } });
+    expect(res.cast.resultText).toBe("Hinder +2 difficulty, 1 day");
+    await CastResultApplier.endCombat(combat);
+    expect(thug.effects).toHaveLength(1);
+  });
+
+  it("a scene-long cast comes off when the combat ends", async () => {
+    outcomes = [{ successes: 3 }];
+    const { thug, combat, res } = await cast({ extra: { extraDuration: 1 } });
+    expect(res.cast.resultText).toBe("Hinder +2 difficulty, the scene");
+    await CastResultApplier.endCombat(combat);
+    expect(thug.effects).toHaveLength(0);
+  });
+
+  it("without successes on duration it lasts until the next turn", async () => {
+    outcomes = [{ successes: 2 }];
+    const { thug, combat } = await cast();
+    combat.round = 2;
+    await CastResultApplier.expire(combat);
+    expect(thug.effects).toHaveLength(0);
+  });
+});
+
+describe("Cast Effect — how many Effects at once (M20)", () => {
+  it("one Effect per turn: a second cast in the same round is refused", async () => {
+    const ana = makeMage({ id: "ana", name: "Ana", spheres: { forces: 3, prime: 2 } });
+    const thug = makeMage({ id: "thug", name: "Thug", enlightenment: 0 });
+    const cA = makeCombatant(ana, 9);
+    const combat = makeCombat([cA, makeCombatant(thug, 5)]);
+    game.combat = combat;
+    const first = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: thug, cast: { spheres: { forces: 2 }, result: { kind: "hinder" }, targets: [thug] } });
+    expect(first?.error).toBeUndefined();
+    const second = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: thug, cast: { spheres: { forces: 2 }, result: { kind: "hinder" }, targets: [thug] } });
+    expect(second.error).toMatch(/OnePerTurn|one Effect/i);
+  });
+
+  it("kept running: no timer — it stays past its turn and is listed on the caster", async () => {
+    outcomes = [{ successes: 3 }];
+    const { ana, thug, combat, res } = await cast({ extra: { concentrate: true } });
+    expect(res.cast.resultText).toContain("while concentrating");
+    expect(CastResultApplier.running(ana)).toHaveLength(1);
+    combat.round = 5;
+    await CastResultApplier.expire(combat);
+    expect(thug.effects).toHaveLength(1);
+  });
+
+  it("the caster lets it go: it comes off at the end of the round", async () => {
+    outcomes = [{ successes: 3 }];
+    const { ana, thug, combat } = await cast({ extra: { concentrate: true } });
+    await CastResultApplier.dropRunning(ana, CastResultApplier.running(ana)[0].id);
+    await CastResultApplier.expire(combat);
+    expect(thug.effects).toHaveLength(0);
+  });
+
+  it("concentration ends with the combat", async () => {
+    outcomes = [{ successes: 3 }];
+    const { ana, thug, combat } = await cast({ extra: { concentrate: true } });
+    await CastResultApplier.endCombat(combat);
+    expect(thug.effects).toHaveLength(0);
+    expect(CastResultApplier.running(ana)).toHaveLength(0);
+  });
+
+  it("+1 difficulty for every two Effects kept running (Effects lasting out their duration don't count)", async () => {
+    const run = (n) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `E${i}` }));
+    for (const [n, diff] of [[0, 6], [1, 6], [2, 7], [4, 8]]) {
+      rollCalls.length = 0;
+      await cast({ decision: { vulgarity: "coincidental" }, preRunning: run(n) });
+      expect(areteRolls()[0].difficulty).toBe(diff);
+    }
+  });
+});
+
+describe("Cast Effect — corrections K-1…K-5 (PROP-014)", () => {
+  const run = (n) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, name: `E${i}` }));
+
+  it("K-1: past difficulty 10 the Effect needs one more success per point instead", async () => {
+    // Forces 3 vulgar with witnesses = 8; +1 fast-casting +3 running (6 Effects) → net capped +3 → 11
+    outcomes = [{ successes: 1 }];
+    let r = await cast({ spheres: { forces: 3 }, decision: { vulgarity: "vulgar-witnessed" }, preRunning: run(6) });
+    expect(areteRolls()[0].difficulty).toBe(10);
+    expect(r.res.cast?.resultText ?? null).toBeNull(); // on the target: 2 needed + 1 past 10
+    rollCalls.length = 0;
+    outcomes = [{ successes: 2 }];
+    r = await cast({ spheres: { forces: 3 }, decision: { vulgarity: "vulgar-witnessed" }, preRunning: run(6) });
+    expect(r.res.cast?.resultText ?? null).toBeNull(); // 2 < 3
+    rollCalls.length = 0;
+    outcomes = [{ successes: 3 }];
+    r = await cast({ spheres: { forces: 3 }, decision: { vulgarity: "vulgar-witnessed" }, preRunning: run(6) });
+    expect(r.res.cast.resultText).toBeTruthy();
+  });
+
+  it("K-2: Quintessence past 3 cancels penalties first (Avatar 5: +2 penalty, 5 points → net −3)", async () => {
+    outcomes = [{ successes: 3 }];
+    const { ana } = await cast({ spheres: { forces: 3 }, decision: { vulgarity: "vulgar" }, preRunning: run(2),
+      casterOpts: { avatar: 5, quint: 6 }, extra: { quintessence: 5 } });
+    expect(areteRolls()[0].difficulty).toBe(4); // 7 +1 fast +1 running −5 → net −3
+    expect(Number(ana.system.advantages.primalEnergy.current)).toBe(1);
+  });
+
+  it("K-2: only the points that change the difficulty are spent", async () => {
+    outcomes = [{ successes: 3 }];
+    const { ana } = await cast({ spheres: { forces: 3 }, decision: { vulgarity: "vulgar" },
+      casterOpts: { avatar: 5, quint: 6 }, extra: { quintessence: 5 } });
+    expect(areteRolls()[0].difficulty).toBe(4); // 7, +1 fast −5 → net capped −3; the 5th point does nothing
+    expect(Number(ana.system.advantages.primalEnergy.current)).toBe(2);
+  });
+
+  it("K-2: still no more than the Avatar a turn", async () => {
+    const ana = makeMage({ id: "ana", name: "Ana", spheres: { forces: 3 }, avatar: 2, quint: 6 });
+    const thug = makeMage({ id: "thug", name: "Thug", enlightenment: 0 });
+    const cA = makeCombatant(ana, 9);
+    game.combat = makeCombat([cA, makeCombatant(thug, 5)]);
+    const r = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: thug, cast: { spheres: { forces: 2 }, result: { kind: "hinder" }, targets: [thug], quintessence: 3 } });
+    expect(r.error).toMatch(/Avatar 2/);
+  });
+
+  it("K-3: Willpower is declared with the cast, one point a turn (one cast a turn)", async () => {
+    outcomes = [{ successes: 1 }];
+    const { res } = await cast({ extra: { willpower: true } });
+    expect(res.cast.resultText).toBeTruthy(); // 1 + 1 automatic = 2
+  });
+
+  async function retryRound(combat, extraOutcome) {
+    combat.round = (combat.round ?? 1) + 1;
+    const cA = combat.combatants.get("cbt-ana");
+    const declared = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", cast: { continueAttempt: true } });
+    outcomes = [extraOutcome];
+    const decl = WodCombatManager.getActionQueue(combat).find((d) => d.actionId === "cast-effect");
+    const round = await WodCombatManager.resolveRound(combat, { castDecisions: new Map(decl ? [[decl.id, { vulgarity: "coincidental" }]] : []) });
+    return { declared, res: round.resolutions.find((r) => r.actionId === "cast-effect") };
+  }
+
+  it("K-4: a partial success (half of what it needs) continues next turn at +1, keeping its successes", async () => {
+    outcomes = [{ successes: 1 }];
+    const { ana, thug, combat } = await cast({ decision: { vulgarity: "coincidental", needed: 2 } });
+    expect(ana.getFlag("wodsystem", "castAttempt")).toMatchObject({ failures: 1, carried: 1 });
+    rollCalls.length = 0;
+    const { res } = await retryRound(combat, { successes: 1 });
+    expect(areteRolls()[0].difficulty).toBe(7); // 6 +1 trying again
+    expect(res.cast.resultText).toBeTruthy(); // 1 carried + 1 = 2
+    expect(thug.effects).toHaveLength(1);
+    expect(ana.getFlag("wodsystem", "castAttempt")).toBeNull();
+  });
+
+  it("K-4: a total failure can be tried again at +1, from scratch; each failure adds +1", async () => {
+    outcomes = [{ successes: 0 }];
+    const { ana, combat } = await cast({ decision: { vulgarity: "coincidental", needed: 2 } });
+    expect(ana.getFlag("wodsystem", "castAttempt")).toMatchObject({ failures: 1, carried: 0 });
+    rollCalls.length = 0;
+    await retryRound(combat, { successes: 1 });
+    expect(areteRolls()[0].difficulty).toBe(7);
+    expect(ana.getFlag("wodsystem", "castAttempt")).toMatchObject({ failures: 2, carried: 1 }); // 1 of 2 = half → partial now
+  });
+
+  it("K-4: +1 per failed attempt — +1, +2, +3; at +4 it can't be retried", async () => {
+    outcomes = [{ successes: 0 }];
+    const { ana, combat } = await cast({ decision: { vulgarity: "coincidental" } });
+    const diffs = [];
+    for (let i = 0; i < 3; i++) {
+      rollCalls.length = 0;
+      await retryRound(combat, { successes: 0 });
+      diffs.push(areteRolls()[0].difficulty);
+    }
+    expect(diffs).toEqual([7, 8, 9]);
+    expect(ana.getFlag("wodsystem", "castAttempt")).toBeNull(); // the 4th failure: no retry at +4
+    const again = await WodCombatManager.queueAction(combat.combatants.get("cbt-ana"), { actionId: "cast-effect", cast: { continueAttempt: true } });
+    expect(again.error).toMatch(/no failed cast/i);
+  });
+
+  it("a cast on someone else needs at least two successes — one does nothing to another (M20 p. 504/539)", async () => {
+    outcomes = [{ successes: 1 }];
+    let r = await cast();
+    expect(r.res.cast).toMatchObject({ needed: 2, success: false });
+    expect(r.thug.effects).toHaveLength(0);
+    rollCalls.length = 0;
+    outcomes = [{ successes: 2 }];
+    r = await cast();
+    expect(r.res.cast).toMatchObject({ needed: 2, success: true });
+    expect(r.thug.effects).toHaveLength(1);
+  });
+
+  it("K-4: a botch wastes it — nothing to try again", async () => {
+    outcomes = [{ botch: true }];
+    const { ana } = await cast({ decision: { vulgarity: "coincidental" } });
+    expect(ana.getFlag("wodsystem", "castAttempt")).toBeNull();
+  });
+
+  it("K-5: countermagick is a full action — not with other actions, and nothing after it", async () => {
+    const ana = makeMage({ id: "ana", name: "Ana", spheres: { forces: 3, prime: 2 } });
+    const thug = makeMage({ id: "thug", name: "Thug", enlightenment: 0 });
+    const cA = makeCombatant(ana, 9);
+    game.combat = makeCombat([cA, makeCombatant(thug, 5)]);
+    expect((await WodCombatManager.queueDefense(cA, "countermagick"))?.error).toBeUndefined();
+    const act = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: thug, cast: { spheres: { forces: 2 }, result: { kind: "hinder" }, targets: [thug] } });
+    expect(act.error).toMatch(/CountermagickFullAction|whole turn/);
+    const dodge = await WodCombatManager.queueDefense(cA, "dodge");
+    expect(dodge.error).toMatch(/CountermagickFullAction|whole turn/);
+  });
+
+  it("K-5: no countermagick once an action is declared", async () => {
+    const ana = makeMage({ id: "ana", name: "Ana", spheres: { forces: 3, prime: 2 } });
+    const thug = makeMage({ id: "thug", name: "Thug", enlightenment: 0 });
+    const cA = makeCombatant(ana, 9);
+    game.combat = makeCombat([cA, makeCombatant(thug, 5)]);
+    await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: thug, cast: { spheres: { forces: 2 }, result: { kind: "hinder" }, targets: [thug] } });
+    const cm = await WodCombatManager.queueDefense(cA, "countermagick");
+    expect(cm.error).toMatch(/CountermagickAlone|full action/);
+  });
+});

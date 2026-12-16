@@ -1,5 +1,6 @@
 import { WOD_HOOKS, WodHooks } from "../../hooks/wod-hooks.js";
 import { CombatSnapshot } from "../combat-snapshot.js";
+import { paradoxOf, paradoxPath } from "./mage-traits.js";
 
 /**
  * ParadoxTracker — Accumulates and discharges Paradox on Mage/Technocrat actors.
@@ -17,21 +18,23 @@ export class ParadoxTracker {
    * @param {Actor} actor
    * @param {number} amount - Points to add
    * @param {string} source - Reason ("vulgar-cast", "botch-coincidental", etc.)
+   * @param {Object} [opts] — { noBacklash } (PROP-016: a ward's Paradox goes onto the Wheel only — HDYDT p.98)
    * @returns {Promise<ParadoxResult>}
    */
-  static async accumulate(actor, amount, source = "unknown") {
+  static async accumulate(actor, amount, source = "unknown", { noBacklash = false } = {}) {
     // ADR-019: capability-based gate
     const snapshot = CombatSnapshot.from(actor);
     if (!snapshot.capabilities?.canAccumulateParadox) {
       return { previousParadox: 0, addedAmount: 0, newParadox: 0, backlashTriggered: false };
     }
 
-    const previous = actor.system?.paradox ?? 0;
+    // The pool the sheet shows (advantages.paradox.current) — PROP-009 data fix
+    const previous = paradoxOf(actor.system);
     const newParadox = previous + amount;
-    await actor.update({ "system.paradox": newParadox });
+    await actor.update({ [paradoxPath(actor.system)]: newParadox });
 
     // M20: "more than five points" → strictly > 5
-    const backlashTriggered = amount > ParadoxTracker.SINGLE_EVENT_BACKLASH_THRESHOLD;
+    const backlashTriggered = !noBacklash && amount > ParadoxTracker.SINGLE_EVENT_BACKLASH_THRESHOLD;
 
     await WodHooks.callSequential(WOD_HOOKS.PARADOX_ACCUMULATED, { actor, amount, source, newParadox });
 
@@ -55,9 +58,9 @@ export class ParadoxTracker {
       return { previousParadox: 0, dischargedAmount: 0, newParadox: 0 };
     }
 
-    const previous = actor.system?.paradox ?? 0;
+    const previous = paradoxOf(actor.system);
     const newParadox = Math.max(0, previous - amount);
-    await actor.update({ "system.paradox": newParadox });
+    await actor.update({ [paradoxPath(actor.system)]: newParadox });
 
     await WodHooks.callSequential(WOD_HOOKS.PARADOX_DISCHARGED, { actor, amount, newParadox });
     return { previousParadox: previous, dischargedAmount: amount, newParadox };

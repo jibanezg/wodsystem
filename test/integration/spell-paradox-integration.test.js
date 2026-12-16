@@ -81,7 +81,7 @@ describe('SpellResolver — coincidental path', () => {
     expect(caster.update).not.toHaveBeenCalled(); // paradox not updated
   });
 
-  it('SP2: coincidental botch → no Paradox (botch on coincidental has no Paradox)', async () => {
+  it('SP2: coincidental botch → Paradox = highest Sphere dots (R09, M20 p. 226–228)', async () => {
     const caster = makeActor({ arete: 3 });
     queueRolls(roll(0, { botch: true }));
 
@@ -92,11 +92,9 @@ describe('SpellResolver — coincidental path', () => {
       difficulty: 6,
     });
 
-    // coincidental → Paradox branch skipped entirely
-    expect(result.paradoxAdded).toBe(0);
+    expect(result.paradoxAdded).toBe(2);
     expect(result.backlashTriggered).toBe(false);
-  });
-});
+  });});
 
 describe('SpellResolver — vulgar path (success)', () => {
   it('SP3: vulgar success → accumulate +1 Paradox (always, regardless of witnesses)', async () => {

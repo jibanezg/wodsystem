@@ -1,0 +1,23 @@
+/* PROP-009 — Cast window and Round Review cast block */
+.application.wod-cast-dialog .wod-cast-form { display: flex; flex-direction: column; gap: 6px; }
+.application.wod-cast-dialog .wod-cast-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.application.wod-cast-dialog .wod-cast-line > strong { min-width: 84px; }
+.application.wod-cast-dialog .wod-cast-sphere { display: inline-flex; align-items: center; gap: 1px; padding: 1px 6px; border: 1px solid var(--color-border-light-tertiary, #8886); border-radius: 10px; }
+.application.wod-cast-dialog .wod-cast-sphere-name { margin-right: 4px; font-size: 0.9em; }
+.application.wod-cast-dialog .wod-cast-dot { cursor: pointer; opacity: 0.25; font-size: 1.05em; line-height: 1; }
+.application.wod-cast-dialog .wod-cast-dot.on { opacity: 1; color: var(--wod-accent, #8a6fd1); }
+.application.wod-cast-dialog .wod-cast-kind, .application.wod-cast-dialog .wod-cast-on { width: auto; flex: 0 0 auto; padding: 0 10px; line-height: 1.8; opacity: 0.65; }
+.application.wod-cast-dialog .wod-cast-kind.on, .application.wod-cast-dialog .wod-cast-on.on { opacity: 1; font-weight: bold; border-width: 2px; }
+.application.wod-cast-dialog .wod-cast-step, .round-review-dialog .wod-rr-cast-step { cursor: pointer; padding: 0 4px; font-weight: bold; }
+.application.wod-cast-dialog .wod-cast-inst { white-space: nowrap; }
+.application.wod-cast-dialog .hint, .round-review-dialog .wod-rr-cast .hint { opacity: 0.7; font-size: 0.85em; }
+.round-review-dialog .wod-rr-cast-class { display: flex; gap: 4px; align-items: center; margin: 2px 0; }
+.round-review-dialog .wod-rr-cast-result a { cursor: pointer; padding: 0 3px; }
+.application.wod-cast-dialog .wod-cast-form button.wod-cast-kind,
+.application.wod-cast-dialog .wod-cast-form button.wod-cast-on { flex: 0 0 auto; width: auto; min-width: 0; height: auto; }
+.application.wod-cast-dialog .wod-cast-form label { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+.application.wod-cast-dialog .wod-cast-form input[type="text"] { flex: 1 1 200px; }
+.application.wod-cast-dialog .wod-cast-form .wod-cast-sub { padding-left: 90px; }
+.application.wod-cast-dialog .wod-cast-run { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 10px; background: rgba(120, 90, 200, 0.18); }
+.application.wod-cast-dialog .wod-cast-drop { cursor: pointer; font-weight: bold; opacity: 0.7; }
+.application.wod-cast-dialog .wod-cast-drop:hover { opacity: 1; color: #c0392b; }

@@ -29,6 +29,7 @@ import { WodTokenManager } from "./module/services/wod-token-manager.js"; // Tok
 import { canvasEffectIndicators } from "./module/ui/canvas-effect-indicators.js"; // Canvas effect indicators
 import { loginVideoSplash } from "./module/ui/login-video-splash.js"; // Login video splash screen
 import { WodSettings } from "./module/settings/wod-settings.js"; // Centralized settings (PROP-004)
+import { WodBookRulingsDialog } from "./module/apps/wod-book-rulings-dialog.js"; // PROP-016
 import { WodCombat } from "./module/combat/wod-combat.js"; // Combat document (STORY-007)
 import { WodCombatant } from "./module/combat/wod-combatant.js"; // Combatant document (STORY-007)
 import { WodCombatTracker } from "./module/combat/wod-combat-tracker.js"; // Combat tracker UI (STORY-007)
@@ -216,6 +217,16 @@ Hooks.once("init", async function() {
             style: { fillColor: '#333333', strokeColor: '#ffffff', strokeWidth: 2 },
             markers: []
         }
+    });
+
+    // PROP-016 (19-3): the book rulings the GM chose to remember, with Forget
+    game.settings.registerMenu('wodsystem', 'bookRulingsMenu', {
+        name: game.i18n.localize('WODSYSTEM.Settings.bookRulingsMenu.Name'),
+        label: game.i18n.localize('WODSYSTEM.Settings.bookRulingsMenu.Label'),
+        hint: game.i18n.localize('WODSYSTEM.Settings.bookRulingsMenu.Hint'),
+        icon: 'fas fa-scale-balanced',
+        type: WodBookRulingsDialog,
+        restricted: true
     });
 
     // Settings menu button — opens the minimap config dialog from Configure Settings
@@ -515,6 +526,7 @@ Hooks.on("ready", async () => {
         vetos: reviewResult.vetos,
         rollAdjustments: reviewResult.rollAdjustments,
         massDamage: reviewResult.massDamage,
+        castDecisions: reviewResult.castDecisions,
         onPause: (info) => WodRoundReviewDialog.pauseBeforeRoll(info),
       });
       if (!roundResult.skipped) {
@@ -590,6 +602,8 @@ Hooks.on("ready", async () => {
         try { await CombatMemory.clearAll(combat); } catch { /* actors may be gone */ }
         // Code review 2026-12-12: timed item statuses come off and lingering damage stops
         try { await WodCombatManager.endItemEffects(combat); } catch { /* actors may be gone */ }
+        // PROP-009: casts lasting a turn or the scene end with the combat
+        try { const { CastResultApplier } = await import("./module/combat/domain/cast-result-applier.js"); await CastResultApplier.endCombat(combat); } catch { /* actors may be gone */ }
 
         // Prompt GM to clear all combat status effects from combatants
         const actors = [];
@@ -1459,6 +1473,9 @@ for (const hookName of ['updateWall', 'updateTile', 'updateRegion', 'updateScene
 }
 
 // Also check when an actor is loaded (ready hook)
+// PROP-016 (19-3): the GM's remembered book picks, into the Effect catalog
+Hooks.once("ready", () => WodSettings.syncBookRulings());
+
 Hooks.on("ready", async () => {
     // Single writer: only the active GM reconciles core effects on world load
     if (!game.users.activeGM?.isSelf) return;
