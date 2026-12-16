@@ -61,7 +61,7 @@ export class CombatSnapshot {
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
         if (entry?.name && entry.value != null) {
-          const key = entry.name.toLowerCase();
+          const key = String(entry.name).trim().toLowerCase();
           const val = Number(entry.value);
           if (!isNaN(val) && val > 0) {
             flatAbils[key] = val;
@@ -191,6 +191,16 @@ export class CombatSnapshot {
    * Keys are lowercased for consistent access (Dexterity → dexterity).
    * Object values like {current: 5, maximum: 10} are preserved as-is.
    */
+  /**
+   * Does the free-text Practices field list a martial practice? "Martial Arts" / "Kung Fu" anywhere; "Do"
+   * only as a practice of its own in the list ("Do", "the Do", "Akashic Do") — not the word in a sentence.
+   */
+  static #isMartialPractice(text) {
+    const s = String(text ?? "");
+    if (/martial[\s-]*arts?|kung[\s-]*fu/i.test(s)) return true;
+    return s.split(/[,;/\n]+|\band\b/i).map((e) => e.trim()).some((e) => /^(the\s+)?([a-z'-]+\s+)?do\b\.?(\s*\(.*\))?$/i.test(e));
+  }
+
   static #flatten(nested) {
     const flat = {};
     if (!nested || typeof nested !== "object") return flat;
@@ -303,7 +313,7 @@ export class CombatSnapshot {
 
       // Martial arts (or Do) as a practice: no fast-casting penalty in a fight (core C 2214–2216).
       // Read from the focus' free-text practices — the GM can override per cast in the Round Review.
-      martialPractice: /martial[\s-]*arts?|\bdo\b|kung[\s-]*fu/i.test(String(actor.system?.biography?.focus?.practices ?? ""))
+      martialPractice: CombatSnapshot.#isMartialPractice(actor.system?.biography?.focus?.practices)
         || hasEffectFlag("martialPractice"),
 
       // Weapon as instrument

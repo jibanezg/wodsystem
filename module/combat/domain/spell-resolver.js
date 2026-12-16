@@ -77,8 +77,8 @@ export class SpellResolver {
     const division = divideSuccesses({ successes, needed, targets: config.targetCount ?? 1, extraDuration: config.extraDuration ?? 0 });
     const success = !botch && division.ok;
 
-    // Paradox (R09) — from the roll itself (countermagick doesn't change a botch or a success's Paradox)
-    const paradoxResult = await SpellResolver.#accumulateParadox(caster, config, areteRoll);
+    // Paradox (R09): a vulgar Effect costs it whether it succeeds or fails; a botch costs more
+    const paradoxResult = await SpellResolver.#accumulateParadox(caster, config, areteRoll, success);
 
     return {
       areteRoll,
@@ -245,12 +245,12 @@ export class SpellResolver {
    * Accumulate Paradox based on vulgarity and roll result.
    * R09: Successful vulgar = +1, coincidental = 0. Witnesses only affect botch amounts.
    */
-  static async #accumulateParadox(caster, config, areteRoll) {
+  static async #accumulateParadox(caster, config, areteRoll, success = (areteRoll?.successes ?? 0) > 0) {
     const vulgarity = config.vulgarity || "coincidental";
-    const highest = config.highest ?? highestSphere(
-      config.sphereLevels ?? Object.fromEntries((config.spheres ?? []).map((k) => [k, 0]))).level;
+    const legacy = Array.isArray(config.spheres) ? Object.fromEntries(config.spheres.map((k) => [k, 0])) : (config.spheres ?? {});
+    const highest = config.highest ?? highestSphere(config.sphereLevels ?? legacy).level;
     const botch = !!areteRoll?.botch;
-    const amount = paradoxFor({ vulgarity, success: (areteRoll?.successes ?? 0) > 0, botch, highest,
+    const amount = paradoxFor({ vulgarity, success, botch, highest,
       rule: config.paradoxRule ?? null, min: config.paradoxMin ?? null });
     if (amount <= 0) return { addedAmount: 0, backlashTriggered: false };
     const source = botch ? `botch-${vulgarity}` : (config.paradoxRule === "ward" ? "ward" : "vulgar-cast");

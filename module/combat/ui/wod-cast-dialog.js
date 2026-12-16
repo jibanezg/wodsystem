@@ -11,6 +11,7 @@ import { difficultyRange, describeResult } from "../domain/cast-effect.js";
 import { castDifficultyArgs, castInstruments } from "../actions/cast-effect-action.js";
 import { CAST_CONDITIONS, CastResultApplier } from "../domain/cast-result-applier.js";
 import { runningPenalty } from "../domain/cast-effect.js";
+import { castText } from "../domain/cast-text.js";
 import { loadEffectCatalog, availableEffects, findEffect, effectNeeds, castFromEffect, durationsFor, spheresFor, sphereOptions, subjectsFor, chartRows, isProposed, MECHANICS_BUILT, DELAY_LABELS } from "../domain/effect-catalog.js";
 
 const t = (k, data) => (data ? game.i18n.format(`WODSYSTEM.Combat.Cast.${k}`, data) : game.i18n.localize(`WODSYSTEM.Combat.Cast.${k}`));
@@ -117,7 +118,7 @@ export class WodCastDialog {
     }).join("");
     const kindBtn = (k) => `<button type="button" class="wod-cast-kind ${result.kind === k ? "on" : ""}" data-kind="${k}">${t(`Kind.${k}`)}</button>`;
     const onBtn = (o) => `<button type="button" class="wod-cast-on ${result.on === o || (!result.on && o === "difficulty") ? "on" : ""}" data-on="${o}">${t(`On.${o}`)}</button>`;
-    const condOptions = CAST_CONDITIONS.map((c) => `<option value="${c.id}" ${result.condition === c.id ? "selected" : ""}>${esc(c.label)}</option>`).join("");
+    const condOptions = CAST_CONDITIONS.map((c) => `<option value="${c.id}" ${result.condition === c.id ? "selected" : ""}>${esc(castText(`Conditions.${c.id}`, c.label))}</option>`).join("");
     const instRows = instruments.length
       ? instruments.map((i) => `<label class="wod-cast-inst"><input type="checkbox" name="inst" value="${esc(i.id)}" ${lastInst.has(i.id) || (!lastInst.size && instruments.length === 1) ? "checked" : ""}> ${esc(i.name)}</label>`).join(" ")
       : `<span class="hint">${t(technocrat ? "NoInstrumentsTechnocrat" : "NoInstruments")}</span>`;
@@ -126,7 +127,7 @@ export class WodCastDialog {
     const running = CastResultApplier.running(actor);
     const runningRow = running.length
       ? `<div class="wod-cast-line wod-cast-running"><strong>${t("Running")}</strong> ${running.map((e) => `<span class="wod-cast-run" data-run="${esc(e.id)}">${esc(e.name)}${e.targets?.length ? ` <span class="hint">(${esc(e.targets.join(", "))})</span>` : ""} <a class="wod-cast-drop" data-run="${esc(e.id)}" title="${esc(t("DropRunning"))}">×</a></span>`).join(" ")}
-          ${runningPenalty(running.length) ? `<span class="hint">${t("RunningPenalty", { n: runningPenalty(running.length) })}</span>` : ""}</div>`
+          <span class="hint wod-cast-run-penalty">${runningPenalty(running.length) ? t("RunningPenalty", { n: runningPenalty(running.length) }) : ""}</span></div>`
       : "";
     // PROP-014: the Effect catalog — what the caster's Spheres allow, grouped by Sphere
     const effects = availableEffects(ratings);
@@ -320,9 +321,16 @@ export class WodCastDialog {
           }
           const drop = ev.target.closest(".wod-cast-drop");
           if (drop) {
-            CastResultApplier.dropRunning(actor, drop.dataset.run);
+            // the drop is saved before anything else reads the running list (the penalty, the declaration)
             drop.closest(".wod-cast-run")?.remove();
             snapshot.runningEffects = Math.max(0, (snapshot.runningEffects ?? 1) - 1);
+            const left = form.querySelectorAll(".wod-cast-run").length;
+            const hint = form.querySelector(".wod-cast-run-penalty");
+            if (hint) hint.textContent = runningPenalty(left) ? t("RunningPenalty", { n: runningPenalty(left) }) : "";
+            CastResultApplier.dropRunning(actor, drop.dataset.run)
+              .catch((err) => console.error("WodCastDialog drop", err))
+              .finally(() => refresh(form));
+            return;
           }
           refresh(form);
         });

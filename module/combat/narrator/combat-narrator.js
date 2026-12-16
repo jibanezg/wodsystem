@@ -1,4 +1,5 @@
 import { WOD_HOOKS, WodHooks } from "../../hooks/wod-hooks.js";
+import { castText as tx } from "../domain/cast-text.js";
 
 /**
  * CombatNarrator — Creates styled ChatMessages for combat results.
@@ -96,14 +97,21 @@ export class CombatNarrator {
 
     if (result.areteRoll) parts.push(CombatNarrator.#roll("Arete", result.areteRoll));
 
+    const esc = (v) => foundry.utils?.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/</g, "&lt;");
+    // PROP-009: a cast's classification
+    if (result.vulgarity) parts.push(`<p class="wod-cc-note">${esc(tx(`Class.${result.vulgarity}`, result.vulgarity))}</p>`);
     if (result.botch) {
       parts.push(`<p class="wod-cc-botch">BOTCH!</p>`);
+    } else if (result.success && result.approved === false) {
+      parts.push(`<p class="wod-cc-fail">${esc(tx("Chat.Denied", "Succeeds — result denied by the GM."))}</p>`);
     } else if (result.success) {
-      parts.push(`<p class="wod-cc-ok">Spell succeeds (${result.successes ?? 0} successes)${result.resultText ? ` — ${foundry.utils?.escapeHTML?.(result.resultText) ?? result.resultText}` : ""}</p>`);
+      parts.push(`<p class="wod-cc-ok">${esc(tx("Chat.Succeeds", "Spell succeeds ({n} successes)", { n: result.successes ?? 0 }))}${result.resultText ? ` — ${esc(result.resultText)}` : ""}</p>`);
+      const who = CombatNarrator.#castWho(result.applied, esc);
+      if (who) parts.push(`<p class="wod-cc-note">→ ${who}</p>`);
     } else if (result.countered > 0) {
-      parts.push(`<p class="wod-cc-fail">Countered (−${result.countered}) — the Effect fails</p>`);
+      parts.push(`<p class="wod-cc-fail">${esc(tx("Chat.Countered", "Countered (−{n}) — the Effect fails", { n: result.countered }))}</p>`);
     } else {
-      parts.push(`<p class="wod-cc-fail">Spell fails</p>`);
+      parts.push(`<p class="wod-cc-fail">${esc(tx("Chat.Fails", "Spell fails"))}</p>`);
     }
 
     if (result.paradoxGained > 0) {
@@ -115,32 +123,53 @@ export class CombatNarrator {
     return CombatNarrator.#send(caster, parts.join(""), result);
   }
 
+  /** Who a cast reached, with why it didn't land on someone. */
+  static #castWho(applied, esc) {
+    const why = (a) => (a.gone ? tx("Who.gone", "not in the combat") : a.immune ? tx("Who.immune", "immune") : a.countered ? tx("Who.countered", "countered")
+      : a.resisted ? tx("Who.resisted", "resisted") : a.already ? tx("Who.already", "already") : a.applied ? "" : tx("Who.none", "no effect"));
+    return (applied ?? []).map(a => `${esc(a.name)}${why(a) ? ` (${esc(why(a))})` : ""}`).join(", ");
+  }
+
   static #castEntry(res, attackerName) {
     const esc = (v) => foundry.utils?.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/</g, "&lt;");
     const c = res.cast;
-    const cls = { coincidental: "coincidental", vulgar: "vulgar", "vulgar-witnessed": "vulgar, witnessed" }[c.vulgarity] ?? c.vulgarity;
+    const cls = tx(`Class.${c.vulgarity}`, { coincidental: "coincidental", vulgar: "vulgar", "vulgar-witnessed": "vulgar, witnessed" }[c.vulgarity] ?? String(c.vulgarity ?? ""));
     const parts = [`<div class="wod-rs-who"><strong>${esc(attackerName)}</strong> ✦ → <strong>${esc((res.targetNames ?? []).join(", ") || "—")}</strong> <span class="wod-rs-maneuver">${esc(res.maneuverLabel ?? "Cast")}</span></div>`];
     if (res.areteRoll) parts.push(CombatNarrator.#roundRoll("Arete", res.areteRoll));
     const cm = Object.values(c.countered ?? {}).reduce((a, b) => a + b, 0);
-    parts.push(`<div class="wod-rs-line">${esc(cls)} · diff ${c.difficulty} · ${c.successes} success${c.successes === 1 ? "" : "es"}${cm ? ` (countermagick −${cm})` : ""} · needs ${c.neededTotal ?? c.needed}</div>`);
+    parts.push(`<div class="wod-rs-line">${esc(cls)} · ${esc(tx("Chat.Line", "diff {d} · {n} successes", { d: c.difficulty, n: c.successes }))}${cm ? ` ${esc(tx("Chat.Cm", "(countermagick −{n})", { n: cm }))}` : ""} · ${esc(tx("Chat.Needs", "needs {n}", { n: c.neededTotal ?? c.needed }))}</div>`);
     // PROP-016 Q5: which book's rule was used where the books disagree
     if (c.books?.length) parts.push(`<div class="wod-rs-line wod-rs-note">⚖ ${esc(c.books.map(b => `${b.label}: ${b.source}`).join(" · "))}</div>`);
     for (const r of c.resisted ?? []) {
-      if (r.kind === "disbelieve") {
-        parts.push(`<div class="wod-rs-line">${esc(r.name)} tries to see through the illusion (${esc(r.method)}, difficulty ${r.difficulty}): ${r.successes} success${r.successes === 1 ? "" : "es"} — ${r.beats ? "sees through it" : "fooled"}</div>`);
+      if (r.kind === "binding") {
+        const key = r.bound ? "Chat.BindingYes" : r.tie ? "Chat.BindingTie" : "Chat.BindingNo";
+        const en = r.bound ? "{name} fights the binding ({book}): {n} successes against {mine} — bound"
+          : r.tie ? "{name} fights the binding ({book}): {n} successes against {mine} — no winner yet (the struggle goes on)"
+          : "{name} fights the binding ({book}): {n} successes against {mine} — breaks free";
+        parts.push(`<div class="wod-rs-line">${esc(tx(key, en, { name: r.name, book: r.book, n: r.successes, mine: r.casterSuccesses }))}</div>`);
         continue;
       }
-      parts.push(`<div class="wod-rs-line">${esc(r.name)} resists with Willpower: ${r.successes} success${r.successes === 1 ? "" : "es"}${r.kind === "dodge" ? (r.successes ? ` (−${r.successes})` : "") : (r.beats ? (r.what === "mind" ? " — shrugs it off" : " — stays awake") : " — not enough")}</div>`);
+      if (r.kind === "disbelieve") {
+        parts.push(`<div class="wod-rs-line">${esc(tx(r.beats ? "Chat.DisbeliefYes" : "Chat.DisbeliefNo", r.beats
+          ? "{name} tries to see through the illusion ({method}, difficulty {d}): {n} successes — sees through it"
+          : "{name} tries to see through the illusion ({method}, difficulty {d}): {n} successes — fooled", { name: r.name, method: r.method, d: r.difficulty, n: r.successes }))}</div>`);
+        continue;
+      }
+      const tail = r.kind === "dodge" ? (r.successes ? ` (−${r.successes})` : "")
+        : ` — ${r.beats ? (r.what === "mind" ? tx("Chat.ShrugsOff", "shrugs it off") : tx("Chat.StaysAwake", "stays awake")) : tx("Chat.NotEnough", "not enough")}`;
+      parts.push(`<div class="wod-rs-line">${esc(tx("Chat.Resists", "{name} resists with Willpower: {n} successes", { name: r.name, n: r.successes }) + tail)}</div>`);
     }
     if (c.botch) parts.push(`<div class="wod-rs-line wod-cc-botch">BOTCH!</div>`);
-    else if (!c.success) parts.push(`<div class="wod-rs-line wod-cc-fail">The Effect fails.</div>`);
-    else if (!c.approved) parts.push(`<div class="wod-rs-line">Succeeds — result denied by the GM.</div>`);
-    else if (c.kind === "other") parts.push(`<div class="wod-rs-line wod-cc-ok">Succeeds — the Storyteller describes what happens.</div>`);
-    else {
-      const who = (c.applied ?? []).map(a => `${esc(a.name)}${a.immune ? " (immune)" : a.countered ? " (countered)" : a.resisted ? " (resisted)" : a.already ? " (already)" : a.applied ? "" : " (no effect)"}`).join(", ");
+    else if (!c.success) parts.push(`<div class="wod-rs-line wod-cc-fail">${esc(tx("Chat.EffectFails", "The Effect fails."))}</div>`);
+    else if (!c.approved) parts.push(`<div class="wod-rs-line">${esc(tx("Chat.Denied", "Succeeds — result denied by the GM."))}</div>`);
+    else if (c.kind === "other") {
+      const who = CombatNarrator.#castWho((c.applied ?? []).filter(a => !a.applied), esc);
+      parts.push(`<div class="wod-rs-line wod-cc-ok">${esc(tx("Chat.Storyteller", "Succeeds — the Storyteller describes what happens."))}${who ? ` — ${who}` : ""}</div>`);
+    } else {
+      const who = CombatNarrator.#castWho(c.applied, esc);
       parts.push(`<div class="wod-rs-line wod-cc-ok">${esc(c.resultText ?? "")}${who ? ` → ${who}` : ""}</div>`);
     }
-    if (c.paradox > 0) parts.push(`<div class="wod-rs-line wod-cc-paradox">+${c.paradox} Paradox${c.backlash ? " — backlash may follow" : ""}</div>`);
+    if (c.paradox > 0) parts.push(`<div class="wod-rs-line wod-cc-paradox">+${c.paradox} Paradox${c.backlash ? ` — ${esc(tx("Chat.Backlash", "backlash may follow"))}` : ""}</div>`);
     return `<div class="wod-rs-entry wod-rs-cast">${parts.join("")}</div>`;
   }
 

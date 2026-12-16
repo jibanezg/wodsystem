@@ -163,7 +163,7 @@ describe('SpellResolver — vulgar botch Paradox amounts', () => {
 });
 
 describe('SpellResolver — failure (not botch)', () => {
-  it('SP7: failed roll (0 successes, no botch) → no Paradox', async () => {
+  it('SP7: failed vulgar roll (0 successes, no botch) → 1 Paradox (M 224 "Did you fail? … (Take Paradox.)", Project Lead 2026-12-16)', async () => {
     const caster = makeActor({ arete: 3, paradox: 0 });
     queueRolls(roll(0, { botch: false })); // failure, not botch
 
@@ -174,6 +174,15 @@ describe('SpellResolver — failure (not botch)', () => {
       difficulty: 6,
     });
 
+    expect(result.paradoxAdded).toBe(1);
+  });
+
+  it('SP7b: failed coincidental roll → no Paradox', async () => {
+    const caster = makeActor({ arete: 3, paradox: 0 });
+    queueRolls(roll(0, { botch: false }));
+    const result = await SpellResolver.resolveEffect(caster, {
+      spheres: ["forces"], sphereLevels: { forces: 2 }, vulgarity: "coincidental", difficulty: 6,
+    });
     expect(result.paradoxAdded).toBe(0);
     expect(caster.update).not.toHaveBeenCalled();
   });

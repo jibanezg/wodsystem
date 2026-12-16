@@ -20,6 +20,7 @@
  * change it in the Round Review.
  */
 import { newSteps, stepBase, stepAdd, stepSet, stepClamp, replay } from "../../record/roll-steps.js";
+import { castText as tx } from "./cast-text.js";
 
 export const CLASSIFICATION_BONUS = { coincidental: 3, vulgar: 4, "vulgar-witnessed": 5 };
 export const CLASSIFICATIONS = Object.keys(CLASSIFICATION_BONUS);
@@ -46,7 +47,8 @@ export function highestSphere(spheres = {}) {
 
 /**
  * Instrument difficulty bonus (R03): personalized −1, unique −1, specialized (its Sphere is used) −1;
- * unique + specialized −2. Never more than −3 in all.
+ * they stack (unique + specialized −2; Project Lead 2026-12-16: personalized stacks too). Never more
+ * than −3 in all.
  */
 export function instrumentBonus(instruments = [], sphereKeys = []) {
   let bonus = 0;
@@ -54,10 +56,7 @@ export function instrumentBonus(instruments = [], sphereKeys = []) {
   for (const inst of instruments) {
     const affinity = String(inst.sphereAffinity ?? "").toLowerCase();
     const specialized = !!affinity && sphereKeys.map((k) => k.toLowerCase()).includes(affinity);
-    let b = 0;
-    if (inst.isUnique && specialized) b = -2;
-    else if (inst.isUnique || specialized) b = -1;
-    else if (inst.isPersonalized) b = -1;
+    const b = (inst.isPersonalized ? -1 : 0) + (inst.isUnique ? -1 : 0) + (specialized ? -1 : 0);
     if (b) parts.push({ label: inst.name, value: b });
     bonus += b;
   }
@@ -76,7 +75,7 @@ export function castDifficulty({ spheres = {}, vulgarity = null, modifiers = [],
   const top = highestSphere(spheres);
   const cls = CLASSIFICATIONS.includes(vulgarity) ? vulgarity : "coincidental";
   const steps = newSteps();
-  if (baseOverride && Number.isFinite(Number(baseOverride.value))) {
+  if (baseOverride && baseOverride.value != null && Number(baseOverride.value) > 0) {
     // An Effect's own base instead of Sphere + classification (PROP-014): an offensive Mind Effect
     // on one unwilling target uses their Willpower (S 507–514); Spirit uses the Gauntlet (M 2382–2389)
     stepBase(steps, "difficulty", baseOverride.label ?? "Effect's base", Number(baseOverride.value));
@@ -187,8 +186,9 @@ export const RETRY_LIMIT = 3;
  * successes you would need, declare them to the Storyteller, and then roll the total amount";
  * Project Lead, 2026-12-16). Each target past the first and each Duration level adds a success to
  * what the Effect needs. Without Duration it lasts until the next turn; levels: 1 = scene, 2 = day,
- * 3 = story, 4 = six months, 5 = ST's option, 6+ = permanent. Successes past the total are the
- * Effect's strength, on top of its base.
+ * 3 = story, 4 = six months, 5 = ST's option, 6+ = permanent. Strength = every success left after
+ * paying for the extra targets and Duration — the ones the Effect needs to work count too
+ * (2 needed, 3 rolled → +3; Project Lead 2026-12-16).
  * @returns {{ ok, total, targetsReached, durationLevel, duration, strength, spentOnTargets, spentOnDuration }}
  */
 export function divideSuccesses({ successes = 0, needed = 1, targets = 1, extraDuration = 0 } = {}) {
@@ -229,9 +229,11 @@ export function paradoxFor({ vulgarity = "coincidental", success = false, botch 
     if (vulgarity === "vulgar-witnessed") amount = 2 + 2 * hs;
     else if (vulgarity === "vulgar") amount = 1 + hs;
     else amount = hs;
-  } else if (success && vulgar) {
-    // PROP-016: a ward (HDYDT p.98 L7884–7891) — one point per dot of the highest Sphere, +1 if witnessed
-    amount = rule === "ward" ? hs + (vulgarity === "vulgar-witnessed" ? 1 : 0) : 1;
+  } else if (vulgar) {
+    // R09 / M 222–224: a vulgar Effect costs a point whether it succeeds or fails ("Did you fail? If so,
+    // Effect fizzles. (Take Paradox.)" — the rule over the worked example; Project Lead 2026-12-16).
+    // PROP-016: a successful ward (HDYDT p.98 L7884–7891) — one point per dot of the highest Sphere, +1 if witnessed
+    amount = success && rule === "ward" ? hs + (vulgarity === "vulgar-witnessed" ? 1 : 0) : 1;
   }
   // PROP-016: master feats that earn "at least" so much Paradox (HDYDT p.80, 82–83) — vulgar only
   if (min && vulgar) {
@@ -260,16 +262,22 @@ export function describeResult(result = {}, division = null) {
   const parts = [];
   if (kind === "hinder" || kind === "help") {
     const mod = resultModifier(kind, result.on, division?.strength ?? result.strength ?? 0);
+    const name = kind === "help" ? tx("Help", "Help") : tx("Hinder", "Hinder");
     if (mod) {
       const v = mod.value;
-      parts.push(`${kind === "help" ? "Help" : "Hinder"} ${v > 0 ? "+" : "−"}${Math.abs(v)} ${mod.key.endsWith("pool") ? "dice" : "difficulty"}`);
-    } else parts.push(kind === "help" ? "Help" : "Hinder");
-  } else if (kind === "condition") parts.push(result.conditionLabel ?? result.condition ?? "Condition");
-  else parts.push(result.effectName ? `${result.effectName} — ${result.successes != null ? `${result.successes} successes, ` : ""}the GM applies it` : "Narrative (GM applies)");
+      const amount = `${v > 0 ? "+" : "−"}${Math.abs(v)}`;
+      parts.push(mod.key.endsWith("pool") ? tx("ModDice", "{name} {amount} dice", { name, amount }) : tx("ModDifficulty", "{name} {amount} difficulty", { name, amount }));
+    } else parts.push(name);
+  } else if (kind === "condition") parts.push(result.conditionLabel ?? result.condition ?? tx("Condition", "Condition"));
+  else parts.push(result.effectName
+    ? (result.successes != null ? tx("NarrativeNamedN", "{name} — {n} successes, the GM applies it", { name: result.effectName, n: result.successes })
+      : tx("NarrativeNamed", "{name} — the GM applies it", { name: result.effectName }))
+    : tx("Narrative", "Narrative (GM applies)"));
   if (division?.ok) {
-    if (result.area) parts.push("everyone in the area");
-    else if (division.targetsReached > 1) parts.push(`${division.targetsReached} targets`);
-    parts.push({ turn: "until next turn", scene: "the scene", day: "1 day", story: "1 story", sixMonths: "6 months", storyteller: "Storyteller's option", permanent: "permanent", running: "while concentrating" }[division.duration]);
+    if (result.area) parts.push(tx("Area", "everyone in the area"));
+    else if (division.targetsReached > 1) parts.push(tx("Targets", "{n} targets", { n: division.targetsReached }));
+    const DUR = { turn: "until next turn", scene: "the scene", day: "1 day", story: "1 story", sixMonths: "6 months", storyteller: "Storyteller's option", permanent: "permanent", running: "while concentrating" };
+    if (DUR[division.duration]) parts.push(tx(`Duration.${division.duration}`, DUR[division.duration]));
   }
   return parts.join(", ");
 }
@@ -289,7 +297,9 @@ export function describeResult(result = {}, division = null) {
  * @param {Object} o
  * @param {Array<{name, wp, mage}>} o.foes — the unwilling targets (allies already left out)
  * @param {boolean} o.several — more than one target, or an area
- * @param {"core"|"hdydt"} o.rule — the mindDifficulty procedure's pick
+ * @param {"core"|"hdydt"|"plain"} o.rule — the mindDifficulty procedure's pick; "plain" for an Effect that
+ *   isn't under the Mind rule but whose book sets the target's Willpower as the difficulty (Binding a
+ *   Spirit, HDYDT p.100: "the spirit's Willpower") — just that, no minimum, no additions
  * @param {null|"ordinary"|"mage"|"elder"} o.tier — the GM's call on who they are (null: a mage counts, others ordinary)
  * @param {boolean} o.blatant — HDYDT groups: blatant (+5) rather than subtle (+3)
  * @param {boolean} o.compel — forcing an unwilling target into a drastic act:
@@ -301,23 +311,30 @@ export function describeResult(result = {}, division = null) {
 export function mindDifficulty({ foes = [], several = false, rule = "core", tier = null, blatant = false, compel = false } = {}) {
   const list = foes.filter(Boolean);
   if (!list.length) return null;
+  if (rule === "plain") {
+    const top = list.reduce((m, f) => (Number(f.wp) || 0) > (Number(m.wp) || 0) ? f : m, list[0]);
+    const wp = Math.max(0, Number(top.wp) || 0);
+    return { value: wp, label: tx("Mind.Plain", "{name}'s Willpower {wp}", { name: top.name, wp }) };
+  }
   const hd = rule === "hdydt";
   const who = tier ?? (list.some((f) => f.mage) ? "mage" : "ordinary");
   if (!several && list.length === 1) {
     const f = list[0];
     const wp = Math.max(0, Number(f.wp) || 0);
     const add = who === "elder" && hd ? 5 : (who === "mage" || who === "elder") ? 3 : 0;
-    const why = add === 5 ? " +5 (elder / Dominate — HDYDT)" : add === 3 ? (f.mage && who === "mage" ? " +3 (a mage)" : " +3 (mage / Night-Folk)") : "";
+    const why = add === 5 ? tx("Mind.Elder", " +5 (elder / Dominate — HDYDT)") : add === 3 ? (f.mage && who === "mage" ? tx("Mind.Mage", " +3 (a mage)") : tx("Mind.NightFolk", " +3 (mage / Night-Folk)")) : "";
     const forced = !compel ? 0 : add === 0 ? 3 : hd ? 3 : 0;
-    const forcedWhy = forced ? (add === 0 ? " +3 (a drastic act)" : " +3 (compelling Night-Folk — HDYDT)") : "";
-    return { value: Math.max(4, wp) + add + forced, label: `${f.name}'s Willpower ${wp}${wp < 4 ? " (minimum 4)" : ""}${why}${forcedWhy}` };
+    const forcedWhy = forced ? (add === 0 ? tx("Mind.Drastic", " +3 (a drastic act)") : tx("Mind.CompelNightFolk", " +3 (compelling Night-Folk — HDYDT)")) : "";
+    return { value: Math.max(4, wp) + add + forced, label: `${tx("Mind.Plain", "{name}'s Willpower {wp}", { name: f.name, wp })}${wp < 4 ? tx("Mind.Min4", " (minimum 4)") : ""}${why}${forcedWhy}` };
   }
   if (!hd || who === "ordinary") return null;
   const top = list.reduce((m, f) => Math.max(m, Number(f.wp) || 0), 0);
   const base = top > 5 ? top : 5;
   const add = blatant ? 5 : 3;
   const forced = compel ? 3 : 0; // HDYDT p.116: "+6, +8, or highest Willpower + 6 or + 8"
-  return { value: base + add + forced, label: `a group of mages / Night-Folk: Willpower ${base}${top > 5 ? " (the strongest)" : ""} +${add} (${blatant ? "blatant" : "subtle"} — HDYDT)${forced ? " +3 (compelled)" : ""}` };
+  return { value: base + add + forced, label: tx(blatant ? "Mind.GroupBlatant" : "Mind.GroupSubtle",
+    blatant ? "a group of mages / Night-Folk: Willpower {wp}{strongest} +5 (blatant — HDYDT)" : "a group of mages / Night-Folk: Willpower {wp}{strongest} +3 (subtle — HDYDT)",
+    { wp: base, strongest: top > 5 ? tx("Mind.Strongest", " (the strongest)") : "" }) + (forced ? tx("Mind.Compelled", " +3 (compelled)") : "") };
 }
 
 /**
@@ -376,12 +393,12 @@ export function martialRequirement({ part = "deep", rule = "deep", abilities = {
   const art = Math.max(ma, dot("do"));
   const hs = Math.max(0, Number(highest) || 0);
   const deep = () => {
-    if (art < 3) return { ok: false, block: true, reason: `needs Martial Arts or Do 3+ (has ${art}) — HDYDT p.59` };
-    if (hs > art) return { ok: false, block: true, reason: `Sphere ${hs} is above Martial Arts / Do ${art} — HDYDT p.59` };
+    if (art < 3) return { ok: false, block: true, reason: tx("Martial.Deep", "needs Martial Arts or Do 3+ (has {art}) — HDYDT p.59", { art }) };
+    if (hs > art) return { ok: false, block: true, reason: tx("Martial.Above", "Sphere {hs} is above Martial Arts / Do {art} — HDYDT p.59", { hs, art }) };
     return { ok: true };
   };
   if (rule === "core") {
-    return hs > art ? { ok: false, block: true, reason: `Sphere ${hs} is above Martial Arts / Do ${art} — core optional rule (C 3063–3067)` } : { ok: true };
+    return hs > art ? { ok: false, block: true, reason: tx("Martial.Core", "Sphere {hs} is above Martial Arts / Do {art} — core optional rule (C 3063–3067)", { hs, art }) } : { ok: true };
   }
   if (rule !== "perFeat" || part === "deep") return deep();
   if (part === "defense") return { ok: true };
@@ -389,11 +406,11 @@ export function martialRequirement({ part = "deep", rule = "deep", abilities = {
     const fight = Math.max(dot("brawl"), dot("do"), dot("melee"), ma);
     const wits = Number(attributes?.wits) || 0;
     return wits >= 2 && fight >= 2 ? { ok: true }
-      : { ok: false, block: true, reason: `needs Wits 2 and Brawl, Do, Melee or Martial Arts 2 — HDYDT p.62` };
+      : { ok: false, block: true, reason: tx("Martial.Reading", "needs Wits 2 and Brawl, Do, Melee or Martial Arts 2 — HDYDT p.62") };
   }
   if (part === "chi") {
     return Math.max(art, dot("esoterica")) >= 1 ? { ok: true }
-      : { ok: false, block: false, reason: "no Do, Martial Arts or Esoterica — HDYDT allows \"other Abilities\": the GM decides (p.64)" };
+      : { ok: false, block: false, reason: tx("Martial.Chi", "no Do, Martial Arts or Esoterica — HDYDT allows \"other Abilities\": the GM decides (p.64)") };
   }
   return deep();
 }

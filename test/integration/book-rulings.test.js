@@ -8,7 +8,7 @@ import { WodCombatActionRegistry } from '../../module/combat/wod-combat-action-r
 import { registerActions } from '../../module/combat/actions/register-actions.js';
 import { ManeuverRegistry, registerManeuvers } from '../../module/combat/domain/maneuver-registry.js';
 import { RollRecord } from '../../module/record/roll-record.js';
-import { setEffectCatalog, castFromEffect, findEffect, reruleCast, rulingSources, sanitizeEffectChoices, setRememberedRulings } from '../../module/combat/domain/effect-catalog.js';
+import { setEffectCatalog, castFromEffect, findEffect, setRememberedRulings } from '../../module/combat/domain/effect-catalog.js';
 
 vi.mock('../../module/settings/wod-settings.js', () => ({
   WodSettings: {
@@ -53,6 +53,23 @@ const CATALOG = {
     // illusions (HDYDT "I Disbelieve!")
     { id: "phantasm", name: "Mental Illusion", spheres: { mind: 3 }, who: ["targets"], base: { others: 2 }, mechanic: "narrative", illusion: "mental" },
     { id: "hologram", name: "Physical Illusion", spheres: { prime: 2 }, who: ["targets"], base: { others: 2 }, mechanic: "narrative", illusion: "physical" },
+    // code review Group 2: a master feat — HDYDT's Paradox minimum, none under core
+    { id: "feat", name: "Spatial Warp", spheres: { correspondence: 3 }, who: ["self"], base: { self: 1 }, mechanic: "narrative",
+      paradoxMin: { success: 5, botch: 6 },
+      rulings: [{ id: "feat-paradox", label: "Master feat Paradox", options: [
+        { source: "HDYDT", patch: { paradoxMin: { success: 5, botch: 6 } }, cite: "HDYDT p.110" },
+        { source: "core", patch: { paradoxMin: null }, cite: "M 222" },
+      ] }] },
+    // a narrative Mind Effect the target resists
+    { id: "nudge", name: "Nudge", spheres: { mind: 2 }, who: ["targets"], base: { others: 2 }, mechanic: "narrative",
+      difficulty: "targetWillpower", resist: "willpower", procedures: ["mind-resist", "mind-difficulty"] },
+    // Binding a Spirit: HDYDT the spirit's Willpower (and it rolls back at the mage's), core the usual scale + Willpower vs Willpower
+    { id: "bind", name: "Bind Spirit", spheres: { spirit: 4 }, who: ["targets"], base: { others: 2 }, mechanic: "narrative",
+      difficulty: "targetWillpower", resist: "spiritBinding",
+      rulings: [{ id: "bind-diff", label: "Binding difficulty", options: [
+        { source: "HDYDT", patch: { difficulty: "targetWillpower" }, cite: "HDYDT p.100" },
+        { source: "core", patch: { difficulty: null }, cite: "S 804" },
+      ] }] },
     // a fixed difficulty under one book only
     { id: "locus", name: "Refuel a Locus", spheres: { prime: 2 }, who: ["self"], base: { self: 1 }, mechanic: "narrative",
       rulings: [{ id: "locus-diff", label: "Difficulty", options: [
@@ -146,7 +163,7 @@ async function castEffect(effectId, { onTarget = true, two = false, choices = {}
   const combat = makeCombat([cA, makeCombatant(thug, 5), makeCombatant(thug2, 4)]);
   game.combat = combat;
   const targets = onTarget ? (two ? [thug, thug2] : [thug]) : [];
-  const cast = castFromEffect(findEffect(effectId), RATINGS, { onSelf: !onTarget, ...choices });
+  const cast = castFromEffect(findEffect(effectId), anaOpts.spheres ?? RATINGS, { onSelf: !onTarget, ...choices });
   const declared = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: targets[0] ?? null,
     cast: { ...cast, effectChoices: { ...choices }, targets, ...castExtra } });
   const decl = WodCombatManager.getActionQueue(combat).find((d) => d.actionId === "cast-effect");
@@ -158,7 +175,6 @@ describe("19-2 — the GM's book picks reach the roll", () => {
   it("the declaration keeps the cast window's choices, cleaned", async () => {
     const { decl } = await castEffect("laptop", { choices: { durationLevel: "2", subject: "x".repeat(100), junk: 1 } });
     expect(decl.cast.effectChoices).toEqual({ area: false, durationLevel: 2, chartPick: null, kind: null, on: null, subject: "x".repeat(40), delayLevel: 0 });
-    expect(sanitizeEffectChoices({ durationLevel: -3 }).durationLevel).toBe(0);
   });
 
   it("by default HDYDT applies: Matter 4 sets the difficulty (4 + 3, +1 fast-casting = 8); chat records the book", async () => {
@@ -200,26 +216,6 @@ describe("19-2 — the GM's book picks reach the roll", () => {
     const log = vi.spyOn(RollRecord, "log");
     await castEffect("laptop", { decision: { rulingPicks: { "laptop-matter": "house" } } });
     expect(log).toHaveBeenCalledWith("magick", "book-rulings", expect.objectContaining({ picks: [expect.objectContaining({ source: "House ruling" })], pending: false }));
-  });
-});
-
-describe("19-2 — reruleCast (shared by the Round Review and the resolution)", () => {
-  it("leaves a cast without rulings alone", () => {
-    const cast = { effect: { id: "nope" }, spheres: { forces: 1 } };
-    expect(reruleCast(cast, null, {})).toBe(cast);
-  });
-
-  it("an undecided HDYDT self-contradiction stays pending, and is not listed as a book used", () => {
-    const cast = { ...castFromEffect(findEffect("extent"), RATINGS, { onSelf: false }), onSelf: false };
-    const r = reruleCast(cast, null, RATINGS);
-    expect(r.effect.rulingsPending).toBe(true);
-    expect(rulingSources(r.effect)).toEqual([]);
-    expect(reruleCast(cast, { "extent-cost": "chart" }, RATINGS).effect.rulingsPending).toBe(false);
-  });
-
-  it("a retry keeps the successes it carried", () => {
-    const cast = { ...castFromEffect(findEffect("extent"), RATINGS, { onSelf: false }), onSelf: false, attempt: { failures: 1 }, needed: 5 };
-    expect(reruleCast(cast, { "extent-cost": "chart" }, RATINGS).needed).toBe(5);
   });
 });
 
@@ -388,7 +384,7 @@ describe("HDYDT \"I Disbelieve!\" (p.129–131)", () => {
     outcomes = [{ successes: 2 }, { successes: 2 }];
     const { res } = await castEffect("phantasm", { decision: { disbelief: { level: "possible" } } });
     expect(disbelief()).toMatchObject({ pool: 5, difficulty: 6 });
-    expect(JSON.stringify(res)).toMatch(/"kind":"disbelieve".*"beats":true/);
+    expect(res.cast.resisted).toEqual([expect.objectContaining({ kind: "disbelieve", name: "Thug", beats: true })]);
   });
 
   it("fewer successes than the caster: fooled; more: sees through it ", async () => {
@@ -453,5 +449,75 @@ describe("Fast-casting exemption (core C 2214–2216; HDYDT p.58)", () => {
   it("'do' inside another word isn't a practice", async () => {
     await castEffect("sense", { onTarget: false, anaOpts: { practices: "Voodoo, Dominion" } });
     expect(areteRoll().difficulty).toBe(5);
+  });
+});
+
+describe("Code review Group 2 (2026-12-16)", () => {
+  it("a caster may declare an Effect under any book she can cast: Matter 3 → the house ruling, difficulty 7", async () => {
+    const { declared, res } = await castEffect("laptop", { anaOpts: { spheres: { ...RATINGS, matter: 3 } } });
+    expect(declared?.error).toBeFalsy();
+    expect(areteRoll().difficulty).toBe(7); // Matter 3 + 3, +1 fast-casting
+    expect(res.cast.books[0].source).toBe("House ruling");
+  });
+
+  it("…but if the GM picks a book whose Spheres she lacks, the cast waits — no roll", async () => {
+    const { res } = await castEffect("laptop", { anaOpts: { spheres: { ...RATINGS, matter: 3 } }, decision: { rulingPicks: { "laptop-matter": "HDYDT" } } });
+    expect(areteRoll()).toBeUndefined();
+    expect(res).toMatchObject({ skipped: true });
+    expect(res.skipReason).toMatch(/Spheres/);
+  });
+
+  it("an unpicked HDYDT self-contradiction doesn't roll, even when the Round Review was skipped", async () => {
+    const { res } = await castEffect("extent");
+    expect(areteRoll()).toBeUndefined();
+    expect(res).toMatchObject({ skipped: true });
+  });
+
+  it("picking core drops HDYDT's Paradox minimum on a master feat", async () => {
+    outcomes = [{ successes: 3 }];
+    let { res } = await castEffect("feat", { onTarget: false, decision: { vulgarity: "vulgar" } });
+    expect(res.cast.paradox).toBe(5);
+    outcomes = [{ successes: 3 }];
+    ({ res } = await castEffect("feat", { onTarget: false, decision: { vulgarity: "vulgar", rulingPicks: { "feat-paradox": "core" } } }));
+    expect(res.cast.paradox).toBe(1);
+  });
+
+  it("fields the player adds to her copy of the Effect are ignored (ADR-017)", async () => {
+    outcomes = [{ successes: 3 }];
+    const forged = { ...castFromEffect(findEffect("sense"), RATINGS, { onSelf: true }).effect, paradoxMin: { success: 0 }, isWard: true, rulingsPending: true, procedures: { wardParadox: "ward" } };
+    const { res } = await castEffect("sense", { onTarget: false, decision: { vulgarity: "vulgar" }, castExtra: { effect: forged } });
+    expect(res.cast).toMatchObject({ success: true, paradox: 1 });
+  });
+
+  it("HDYDT all or nothing: the target of a narrative Mind Effect resists too", async () => {
+    outcomes = [{ successes: 3 }, { successes: 4 }]; // Arete, then her Willpower
+    const { res } = await castEffect("nudge");
+    expect(res.cast.resisted).toEqual([expect.objectContaining({ kind: "contest", beats: true })]);
+    expect(res.cast.applied).toEqual([expect.objectContaining({ name: "Thug", applied: false, resisted: true })]);
+  });
+
+  it("Binding a Spirit (HDYDT): difficulty is the spirit's Willpower — no Mind minimum, no +3 — and it rolls back at the mage's Willpower", async () => {
+    outcomes = [{ successes: 3 }, { successes: 2 }]; // Arete, then the spirit
+    const { res } = await castEffect("bind", { anaOpts: { spheres: { spirit: 4 } }, thugOpts: { wp: 3, enlightenment: 2 } });
+    expect(areteRoll().difficulty).toBe(4); // Willpower 3 (not 4, not +3), +1 fast-casting
+    expect(rollCalls.find((r) => r.rollType === "resist-magick")).toMatchObject({ pool: 3, difficulty: 5 });
+    expect(res.cast.resisted).toEqual([expect.objectContaining({ kind: "binding", book: "HDYDT", bound: true })]);
+  });
+
+  it("Binding a Spirit (core): the usual difficulty, then Willpower against Willpower; the spirit wins → it breaks free", async () => {
+    outcomes = [{ successes: 3 }, { successes: 3 }, { successes: 1 }]; // Arete, the spirit, the mage's Willpower
+    const { res } = await castEffect("bind", { anaOpts: { spheres: { spirit: 4 } }, thugOpts: { wp: 3 }, decision: { rulingPicks: { "bind-diff": "core" } } });
+    expect(areteRoll().difficulty).toBe(8); // Spirit 4 + 3, +1 fast-casting: the spirit's Willpower base is gone
+    expect(rollCalls.find((r) => r.rollType === "resist-magick")).toMatchObject({ pool: 3, difficulty: 6 });
+    expect(res.cast.resisted).toEqual([expect.objectContaining({ kind: "binding", book: "core", bound: false })]);
+    expect(res.cast.applied).toEqual([expect.objectContaining({ applied: false, resisted: true })]);
+  });
+
+  it("fast-casting: the word \"do\" in a sentence isn't the Do practice", async () => {
+    await castEffect("sense", { onTarget: false, anaOpts: { practices: "rituals I do at dawn" } });
+    expect(areteRoll().difficulty).toBe(5); // Prime 1 + 3, +1 fast-casting still applies
+    rollCalls.length = 0;
+    await castEffect("sense", { onTarget: false, anaOpts: { practices: "Hypertech, Do" } });
+    expect(areteRoll().difficulty).toBe(4);
   });
 });

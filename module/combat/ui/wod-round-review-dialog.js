@@ -46,7 +46,7 @@ export class WodRoundReviewDialog {
     WodRoundReviewDialog._isOpen = true;
     ensureCastStyles();
     // PROP-016: casts where the books disagree are rebuilt from the catalog with the GM's picks
-    if (queue.some(d => d.cast?.effect?.rulings?.length)) await loadEffectCatalog();
+    if (queue.some(d => d.cast?.effect?.id)) await loadEffectCatalog(); // ADR-017: catalog casts are rebuilt from it
 
     // Sort by initiative descending (resolution order)
     const sorted = [...queue].sort((a, b) => (b.initiative ?? 0) - (a.initiative ?? 0));
@@ -91,11 +91,13 @@ export class WodRoundReviewDialog {
       const castDecisions = new Map(); // declarationId → { vulgarity, needed, strength, approved, chartPick, aware }
       // PROP-016: the cast under the GM's book picks (HDYDT by default) — the same rebuild the resolution uses
       const ruledCast = (decl, d = castDecisions.get(decl.id) ?? {}) => {
-        if (!decl.cast?.effect?.rulings?.length) return decl.cast;
+        if (!decl.cast?.effect?.id) return decl.cast;
         const actor = combat.combatants?.get(decl.combatantId)?.actor;
         try { return reruleCast(decl.cast, d.rulingPicks ?? null, sphereRatings(actor?.system)); } catch { return decl.cast; }
       };
       const rulingsPending = (decl) => !!ruledCast(decl).effect?.rulingsPending;
+      // PROP-016 (Project Lead 2026-12-16): the picked book needs Spheres the caster lacks
+      const spheresUnmet = (decl) => !!ruledCast(decl).effect?.spheresUnmet;
       // HDYDT optional "A Bit of Spirit?" — on for this cast? (the GM's tick, else this mage's last choice)
       const bitOfSpirit = (decl, d = castDecisions.get(decl.id) ?? {}) => {
         if (!WodSettings.bitOfSpirit) return false;
@@ -146,7 +148,11 @@ export class WodRoundReviewDialog {
         if (mindBase !== undefined) { cast = { ...cast }; if (mindBase) cast.difficultyBase = mindBase; else delete cast.difficultyBase; }
         const rows = cast.effect?.chartRows;
         if (rows?.length && d.chartPick != null && cast.effect.difficulty === "gauntlet" && rows[d.chartPick]) {
-          cast = { ...cast, difficultyBase: { value: rows[d.chartPick].difficulty, label: `Gauntlet: ${rows[d.chartPick].label}` } };
+          cast = { ...cast, difficultyBase: { value: rows[d.chartPick].difficulty, label: ct("Gauntlet", { label: rows[d.chartPick].label }) } };
+        }
+        // a GM-placed chart row sets what it needs (as the resolution does), unless the GM typed a number
+        if (rows?.length && d.chartPick != null && rows[d.chartPick] && cast.effect?.chart && cast.effect.chartBy === "gm" && d.needed == null) {
+          cast = { ...cast, needed: rows[d.chartPick].value };
         }
         try {
           const actor = combat.combatants?.get(decl.combatantId)?.actor;
@@ -187,13 +193,11 @@ export class WodRoundReviewDialog {
             ui.notifications?.warn?.(game.i18n.format("WODSYSTEM.Combat.Cast.Review.RulingsPending", { n: undecided.length }));
             return;
           }
-          // 19-3: "Remember for this world" — save these casts' picks before rolling (they then apply to this round too)
-          const toRemember = sorted.filter(d => d.actionId === "cast-effect" && d.cast?.effect?.rulings?.length && !removed.has(d.id) && castDecisions.get(d.id)?.rememberRulings);
-          if (toRemember.length) {
-            let map = rememberedRulings();
-            for (const d of toRemember) map = rememberPicks(ruledCast(d).effect, map);
-            setRememberedRulings(map);
-            try { await WodSettings.setBookRulings(map); } catch (err) { console.warn("WoD | could not save book rulings", err); }
+          // …and a book whose Spheres the caster lacks can't be cast: pick another book, or remove the cast
+          const unmet = sorted.filter(d => d.actionId === "cast-effect" && d.cast && !removed.has(d.id) && spheresUnmet(d));
+          if (unmet.length) {
+            ui.notifications?.warn?.(game.i18n.format("WODSYSTEM.Combat.Cast.Review.SpheresUnmetBlock", { n: unmet.length }));
+            return;
           }
           // Undecided requests are approved on Resolve All: say so once before rolling
           const pending = totalPending();
@@ -204,6 +208,21 @@ export class WodRoundReviewDialog {
               yes: () => true, no: () => false, defaultYes: true,
             }).catch(() => false);
             if (!ok || resolved) return; // back to the review (or it was closed meanwhile)
+          }
+          // 19-3: "Remember for this world" — save these casts' picks once the GM has committed to rolling
+          // (they then apply to this round too)
+          const toRemember = sorted.filter(d => d.actionId === "cast-effect" && d.cast && ruledCast(d).effect?.rulings?.length && !removed.has(d.id) && castDecisions.get(d.id)?.rememberRulings);
+          if (toRemember.length) {
+            let map = rememberedRulings();
+            for (const d of toRemember) map = rememberPicks(ruledCast(d).effect, map);
+            setRememberedRulings(map);
+            try { await WodSettings.setBookRulings(map); } catch (err) { console.warn("WoD | could not save book rulings", err); }
+          }
+          // "A Bit of Spirit?": the character keeps the GM's tick for her later casts
+          for (const d of sorted) {
+            const tick = castDecisions.get(d.id)?.bitOfSpirit;
+            if (d.actionId !== "cast-effect" || removed.has(d.id) || tick == null) continue;
+            try { await combat.combatants?.get(d.combatantId)?.actor?.setFlag?.("wodsystem", "bitOfSpirit", !!tick); } catch (err) { console.warn("WoD | could not save A Bit of Spirit?", err); }
           }
           const unclassified = sorted.filter(d => d.actionId === "cast-effect" && d.cast && !removed.has(d.id) && !castDecisions.get(d.id)?.vulgarity);
           if (unclassified.length) {
@@ -249,6 +268,8 @@ export class WodRoundReviewDialog {
       const rulingsRow = (decl, d) => {
         const rulings = decl.cast.effect?.rulings ?? [];
         if (!rulings.length) return "";
+        const unmet = decl.cast.effect?.spheresUnmet
+          ? `<div class="wod-rr-cast-pending" style="color:#b8742a">⚠ ${escHtml(ct("SpheresUnmet"))}</div>` : "";
         const lines = rulings.map(r => {
           const opts = r.options.map(o => {
             const tip = [o.cite, o.quote ? `“${o.quote}”` : ""].filter(Boolean).join(" — ");
@@ -262,13 +283,15 @@ export class WodRoundReviewDialog {
             ${r.pending ? `<span class="wod-rr-cast-pending" style="color:#b8742a">${escHtml(ct("RulingPick"))}</span>` : ""}</div>`;
         }).join("");
         return `<div class="wod-rr-cast-rulings"><strong>⚖ ${escHtml(ct("Rulings"))}</strong>
-          <i class="fas fa-circle-info" data-tooltip="${escHtml(ct("RulingsHint"))}" data-tooltip-direction="UP" style="cursor:help; opacity:0.75"></i>${lines}
+          <i class="fas fa-circle-info" data-tooltip="${escHtml(ct("RulingsHint"))}" data-tooltip-direction="UP" style="cursor:help; opacity:0.75"></i>${lines}${unmet}
           <label class="wod-rr-ruling-remember-label" title="${escHtml(ct("RememberHint"))}"><input type="checkbox" class="wod-rr-ruling-remember" ${d.rememberRulings ? "checked" : ""}> ${escHtml(ct("Remember"))}</label></div>`;
       };
       // PROP-016 (19-4): who the Mind Effect's targets are — the system only knows a mage from her Arete
       const mindRow = (decl, d) => {
         const e = decl.cast.effect;
         if (e?.difficulty !== "targetWillpower") return "";
+        // not under the Mind rule (Binding a Spirit: just the spirit's Willpower)
+        if (!(e.procedures && "mindDifficulty" in e.procedures) && !((Number(decl.cast.spheres?.mind) || 0) > 0)) return "";
         const others = (decl.cast.targets ?? []).filter(t => t.actorId !== decl.actorId);
         if (!others.length && !decl.cast.area) return "";
         const hd = e.procedures?.mindDifficulty === "hdydt";
@@ -339,8 +362,8 @@ export class WodRoundReviewDialog {
         const { built } = castInfo(decl);
         const sph = castSpheres(decl);
         const extras = [
-          decl.cast.quintessence ? `${decl.cast.quintessence} Quintessence` : "",
-          decl.cast.willpower ? "Willpower" : "",
+          decl.cast.quintessence ? ct("QuintessenceN", { n: decl.cast.quintessence }) : "",
+          decl.cast.willpower ? ct("Willpower") : "",
           decl.cast.extraDuration ? ct("ExtraDuration", { n: decl.cast.extraDuration }) : "",
         ].filter(Boolean).join(" · ");
         return `
@@ -351,13 +374,13 @@ export class WodRoundReviewDialog {
               ${decl.cast.note ? `<em>“${escHtml(decl.cast.note)}”</em>` : ""}
             </div>
             <div class="wod-rr-details">
-              <label>Pool <input type="number" class="wod-rr-pool" value="${Number(decl.pool) || 0}"></label>
-              <label>Diff <input type="number" class="wod-rr-diff" value="${built?.difficulty ?? decl.difficulty ?? 6}" min="3" max="10"></label>
+              <label>${escHtml(ct("Pool"))} <input type="number" class="wod-rr-pool" value="${Number(decl.pool) || 0}"></label>
+              <label>${escHtml(ct("Diff"))} <input type="number" class="wod-rr-diff" value="${built?.difficulty ?? decl.difficulty ?? 6}" min="3" max="10"></label>
               ${extras ? `<span class="hint">${escHtml(extras)}</span>` : ""}
             </div>
             <div class="wod-rr-cast-body">${castDetails(decl)}</div>
             <div class="wod-rr-controls">
-              <label class="wod-rr-pause-label" title="Stop just before this cast rolls, after everything before it has resolved."><input type="checkbox" class="wod-rr-pause"> Pause</label>
+              <label class="wod-rr-pause-label" title="${escHtml(ct("PauseHint"))}"><input type="checkbox" class="wod-rr-pause"> ${escHtml(ct("Pause"))}</label>
               <button class="wod-rr-remove">✕</button>
             </div>
           </div>`;
@@ -571,11 +594,13 @@ export class WodRoundReviewDialog {
 
           row.querySelector(".wod-rr-pool")?.addEventListener("change", (e) => {
             const existing = adjustments.get(declId) ?? {};
-            adjustments.set(declId, { ...existing, pool: parseInt(e.target.value) });
+            const n = parseInt(e.target.value, 10); // a cleared box: back to the system's number
+            adjustments.set(declId, { ...existing, pool: Number.isFinite(n) ? n : null });
           });
 
           row.querySelector(".wod-rr-diff")?.addEventListener("change", (e) => {
-            adjustments.set(declId, { ...(adjustments.get(declId) ?? {}), difficulty: parseInt(e.target.value) });
+            const n = parseInt(e.target.value, 10);
+            adjustments.set(declId, { ...(adjustments.get(declId) ?? {}), difficulty: Number.isFinite(n) ? n : null });
           });
 
           row.querySelector(".wod-rr-mass")?.addEventListener("change", (e) => {
@@ -658,9 +683,8 @@ export class WodRoundReviewDialog {
               }
               if (ev.target.classList.contains("wod-rr-cast-spirit-box")) {
                 const on = !!ev.target.checked;
+                // the character keeps the choice for later casts — saved on Resolve, not on the tick
                 castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), bitOfSpirit: on });
-                const decl = sorted.find(x => x.id === declId);
-                combat.combatants?.get(decl?.combatantId)?.actor?.setFlag?.("wodsystem", "bitOfSpirit", on);
                 const existing = adjustments.get(declId);
                 if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
                 redraw();
@@ -673,7 +697,8 @@ export class WodRoundReviewDialog {
               if (ev.target.classList.contains("wod-rr-ruling")) {
                 // PROP-016: a book pick rebuilds the Effect — successes and difficulty follow it again
                 const cur = castDecisions.get(declId) ?? {};
-                const { needed, ...rest } = cur;
+                // successes needed and the Mind tier follow the new book again (a tier one book lacks would linger unseen)
+                const { needed, mindTier, ...rest } = cur;
                 castDecisions.set(declId, { ...rest, rulingPicks: { ...(cur.rulingPicks ?? {}), [ev.target.dataset.ruling]: ev.target.value } });
                 const existing = adjustments.get(declId);
                 if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }

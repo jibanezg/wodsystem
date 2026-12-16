@@ -41,8 +41,9 @@ import { castDifficulty, defaultNeeded, RESULT_KINDS, describeResult, highestSph
 import { castDifficultyArgs, castInstruments } from "./actions/cast-effect-action.js";
 const CAST_ATTEMPT_FLAG = "castAttempt";
 import { CastResultApplier, CAST_CONDITIONS } from "./domain/cast-result-applier.js";
-import { quintessenceOf, quintessencePath, sphereRatings, willpowerOf } from "./domain/mage-traits.js";
-import { loadEffectCatalog, reruleCast, rulingSources, sanitizeEffectChoices } from "./domain/effect-catalog.js"; // PROP-016
+import { castText as tx } from "./domain/cast-text.js";
+import { quintessenceOf, quintessencePath, sphereRatings, sphereName, willpowerOf } from "./domain/mage-traits.js";
+import { loadEffectCatalog, reruleCast, rulingSources, sanitizeEffectChoices, procedureValue } from "./domain/effect-catalog.js"; // PROP-016
 
 /**
  * WodCombatManager — Orchestrator for all combat operations.
@@ -798,7 +799,8 @@ export class WodCombatManager {
 
       // Context modifiers
       position: context.position ?? "normal",
-      numOpponents: context.numOpponents ?? 1,
+      // a maneuver whose difficulty already counts the attackers (BoS Lightning Parry) skips R10
+      numOpponents: context.ownOpponentPenalty ? 1 : (context.numOpponents ?? 1),
       fireMode: context.fireMode ?? "single",
       // The weapon / weapon profile chosen on the palette ("itemId" or "itemId:profileId")
       weaponKey: context.weaponKey ?? attackCtx.weaponKey ?? null,
@@ -2433,12 +2435,17 @@ export class WodCombatManager {
   static async #castInRound({ combat, combatant, actor, declaration, options, adjustments, defensesLeft, useDefense }) {
     const decision = options.castDecisions?.get?.(declaration.id) ?? {};
     // PROP-016: where the books disagree, the GM's picks (HDYDT by default) rebuild the Effect
+    // ADR-017: a catalog Effect is rebuilt from the catalog — the player's copy is never trusted
     let cast = declaration.cast;
-    if (cast?.effect?.rulings?.length) {
+    if (cast?.effect?.id) {
       await loadEffectCatalog();
       cast = reruleCast(cast, decision.rulingPicks ?? null, sphereRatings(actor.system));
-      RollRecord.log("magick", "book-rulings", { declarationId: declaration.id, effect: cast.effect?.name, picks: rulingSources(cast.effect),
+      if (cast.effect?.rulings?.length) RollRecord.log("magick", "book-rulings", { declarationId: declaration.id, effect: cast.effect?.name, picks: rulingSources(cast.effect),
         pending: !!cast.effect?.rulingsPending });
+      // PROP-016: a ruling the books leave open is the GM's to pick, and a mage can't cast without the
+      // picked book's Spheres — the cast waits rather than roll on a guess (the Round Review blocks too)
+      if (cast.effect?.rulingsPending) return WodCombatManager.#skipResolution(declaration, tx("Err.RulingsPending", "{name}: a book ruling still needs the GM's pick.", { name: cast.effect.name }));
+      if (cast.effect?.spheresUnmet) return WodCombatManager.#skipResolution(declaration, tx("Err.SpheresUnmet", "{name}: {caster} lacks the Spheres the picked book needs.", { name: cast.effect.name, caster: actor.name }));
     }
     // Fast-casting exemption (C 2214–2216): the GM's call overrides what the system detected
     if (decision.noFastCast != null) cast = { ...cast, weaponInstrument: !!decision.noFastCast };
@@ -2454,14 +2461,37 @@ export class WodCombatManager {
       if (mindBase) cast.difficultyBase = mindBase; else delete cast.difficultyBase;
     }
     const adj = adjustments.get(declaration.id) ?? {};
-    const targetActors = (cast.targets ?? []).map(t => combat.combatants?.get(t.combatantId)?.actor ?? null).filter(Boolean);
+    // Targets by combatant (unlinked tokens of one actor share its id); targets that left the combat are noted
+    const entries = (cast.targets ?? []).map(t => ({ combatantId: t.combatantId, name: t.name, actor: combat.combatants?.get(t.combatantId)?.actor ?? null }));
+    const castTargets = entries.filter(e => e.actor);
+    const gone = entries.filter(e => !e.actor).map(e => e.name);
+    const targetActors = castTargets.map(e => e.actor);
+
+    let poolOverride = adj.pool;
+    let difficultyOverride = adj.difficulty;
+    // ADR-017 "Pause": a last look right before the cast rolls (before countermagick is used up)
+    if (options.pauseOn?.has?.(declaration.id) && typeof options.onPause === "function") {
+      const { built } = WodCombatManager.#castBuild(actor, CombatSnapshot.from(actor), cast, decision);
+      const shownPool = poolOverride ?? declaration.pool;
+      const shownDiff = difficultyOverride ?? built.difficulty;
+      const paused = await options.onPause({
+        declaration, attackerName: declaration.attackerName ?? actor.name, targetName: targetActors.map(t => t.name).join(", "),
+        label: declaration.maneuverLabel ?? "Cast",
+        pool: shownPool, difficulty: shownDiff, damageType: null,
+      });
+      RollRecord.log("resolution", "gm-pause", { declarationId: declaration.id, skipped: paused === null });
+      if (paused === null) return WodCombatManager.#skipResolution(declaration, "Skipped by GM");
+      // only what the GM actually changed counts as an override
+      if (Number(paused.pool) !== Number(shownPool)) poolOverride = paused.pool;
+      if (Number(paused.difficulty) !== Number(shownDiff)) difficultyOverride = paused.difficulty;
+    }
 
     // R08 countermagick: a target who declared it (and has a dot in a Sphere the cast uses)
     // rolls Arete at difficulty 7 when the cast comes; each success takes one off
-    const countermagick = new Map();
+    const countermagick = new Map(); // combatantId → successes
     if (cast.result?.kind !== "help") {
       for (const t of cast.targets ?? []) {
-        if (t.actorId === actor.id) continue;
+        if (t.combatantId === declaration.combatantId) continue;
         const tActor = combat.combatants?.get(t.combatantId)?.actor;
         if (!tActor) continue;
         const intent = defensesLeft(t.combatantId).find(d => d.defenseActionId === "countermagick");
@@ -2477,24 +2507,8 @@ export class WodCombatManager {
           pool: intent.allocatedPool ?? intent.pool ?? CombatSnapshot.from(tActor).capabilities?.aretePool ?? 0,
           difficulty: 7, steps: [{ on: "difficulty", op: "base", label: "countermagick (M20)", value: 7 }],
         });
-        countermagick.set(tActor.id, roll?.successes ?? 0);
+        countermagick.set(t.combatantId, roll?.successes ?? 0);
       }
-    }
-
-    let poolOverride = adj.pool;
-    let difficultyOverride = adj.difficulty;
-    // ADR-017 "Pause": a last look right before the cast rolls
-    if (options.pauseOn?.has?.(declaration.id) && typeof options.onPause === "function") {
-      const built = castDifficulty({ ...castDifficultyArgs(CombatSnapshot.from(actor), cast), vulgarity: decision.vulgarity ?? "coincidental" });
-      const paused = await options.onPause({
-        declaration, attackerName: declaration.attackerName ?? actor.name, targetName: targetActors.map(t => t.name).join(", "),
-        label: declaration.maneuverLabel ?? "Cast",
-        pool: poolOverride ?? declaration.pool, difficulty: difficultyOverride ?? built.difficulty, damageType: null,
-      });
-      RollRecord.log("resolution", "gm-pause", { declarationId: declaration.id, skipped: paused === null });
-      if (paused === null) return WodCombatManager.#skipResolution(declaration, "Skipped by GM");
-      poolOverride = paused.pool;
-      difficultyOverride = paused.difficulty;
     }
 
     const result = await WodCombatManager.resolveAction(combatant, {
@@ -2502,6 +2516,10 @@ export class WodCombatManager {
       cast,
       castDecision: decision,
       castTargetActors: targetActors,
+      castTargets,
+      castGone: gone,
+      casterCombatantId: declaration.combatantId,
+      declaredCast: declaration.cast, // a retry starts again from what was declared
       countermagick,
       target: targetActors[0] ?? null,
       targetActor: targetActors[0] ?? null,
@@ -2552,7 +2570,7 @@ export class WodCombatManager {
     let attempt = null;
     if (cast.continueAttempt) {
       attempt = actor.getFlag?.("wodsystem", CAST_ATTEMPT_FLAG) ?? null;
-      if (!attempt || (attempt.combatId && attempt.combatId !== combat.id)) return "There is no failed cast to try again.";
+      if (!attempt || (attempt.combatId && attempt.combatId !== combat.id)) return tx("Err.NoAttempt", "There is no failed cast to try again.");
       const again = (attempt.targets ?? []).map(t => combat.combatants?.get?.(t.combatantId)?.actor).filter(Boolean);
       cast = { ...attempt.cast, targets: cast.targets?.length ? cast.targets : again };
     }
@@ -2561,45 +2579,51 @@ export class WodCombatManager {
     for (const [key, level] of Object.entries(cast.spheres ?? {})) {
       const n = Math.trunc(Number(level) || 0);
       if (n <= 0) continue;
-      if (n > (ratings[key] ?? 0)) return `${actor.name} has ${key} ${ratings[key] ?? 0}, not ${n}.`;
+      if (n > (ratings[key] ?? 0)) return tx("Err.Sphere", "{name} has {sphere} {has}, not {n}.", { name: actor.name, sphere: sphereName(actor.system, key), has: ratings[key] ?? 0, n });
       spheres[key] = n;
     }
-    if (!Object.keys(spheres).length) return "Pick at least one Sphere for the cast.";
+    if (!Object.keys(spheres).length) return tx("Err.NoSphere", "Pick at least one Sphere for the cast.");
     const kind = RESULT_KINDS.includes(cast.result?.kind) ? cast.result.kind : "other";
     const condition = kind === "condition" ? (CAST_CONDITIONS.find(c => c.id === cast.result?.condition)?.id ?? null) : null;
-    if (kind === "condition" && !condition) return "Pick the condition the cast puts on the target.";
+    if (kind === "condition" && !condition) return tx("Err.NoCondition", "Pick the condition the cast puts on the target.");
     // R03: an Enlightened Scientist can't cast without instruments
     const owned = new Set(castInstruments(snapshot).map(i => i.id));
     const instrumentIds = (cast.instrumentIds ?? []).filter(id => owned.has(id));
     if (snapshot.capabilities?.requiresInstrumentsToCast && !instrumentIds.length) {
-      return `${actor.name} needs an instrument (device, procedure, tool) to cast.`;
+      return tx("Err.Instrument", "{name} needs an instrument (device, procedure, tool) to cast.", { name: actor.name });
     }
-    // R11: Quintessence — at most 3 for difficulty, no more than the Avatar allows per turn
+    // R11: Quintessence — no more than the Avatar allows per turn (the −3 net limit caps what it does to difficulty)
     const quintessence = Math.max(0, Math.trunc(Number(cast.quintessence) || 0));
     if (quintessence > 0) {
       const perTurn = snapshot.capabilities?.quintessencePerTurn ?? 0;
-      if (quintessence > perTurn) return `${actor.name} can spend ${perTurn} Quintessence a turn (Avatar ${perTurn}).`;
-      if (quintessence > quintessenceOf(actor.system)) return `${actor.name} has only ${quintessenceOf(actor.system)} Quintessence.`;
+      if (quintessence > perTurn) return tx("Err.QuintessenceTurn", "{name} can spend {n} Quintessence a turn (Avatar {n}).", { name: actor.name, n: perTurn });
+      if (quintessence > quintessenceOf(actor.system)) return tx("Err.QuintessenceHave", "{name} has only {n} Quintessence.", { name: actor.name, n: quintessenceOf(actor.system) });
     }
     const willpower = !!cast.willpower;
-    if (willpower && (getSpendableWillpower(actor)?.current ?? 0) < 1) return `${actor.name} has no Willpower left to spend.`;
+    if (willpower && (getSpendableWillpower(actor)?.current ?? 0) < 1) return tx("Err.Willpower", "{name} has no Willpower left to spend.", { name: actor.name });
 
     // Targets: the targeted tokens in order (more than one costs successes — Dividing Successes),
     // or the caster when nothing is targeted
     const seen = new Set();
     const targets = [];
+    const missing = [];
     for (const t of cast.targets ?? []) {
-      const c = t ? findCombatantForActor(combat, t) : null;
-      if (!c || seen.has(c.id)) continue;
+      if (!t) continue;
+      const c = findCombatantForActor(combat, t);
+      if (!c) { missing.push(t.name ?? "?"); continue; }
+      if (seen.has(c.id)) continue;
       seen.add(c.id);
       targets.push({ combatantId: c.id, actorId: t.id, name: c.name ?? t.name, _actor: t, _combatant: c });
     }
+    // A targeted token outside the encounter: say so (falling back to the caster would turn the cast on her)
+    if (missing.length) return tx("Err.NotInCombat", "Not in this combat: {names}. Add them to the encounter first.", { names: missing.join(", ") });
     // PROP-014: an Effect says who it can affect (only the caster / targets / an area)
     const effect = cast.effect ?? null;
     const who = Array.isArray(effect?.who) ? effect.who : null;
     if (effect && who && !who.includes("targets") && !who.includes("area")) targets.length = 0; // self only
     if (effect && who && !who.includes("self") && !targets.filter(t => t.actorId !== actor.id).length) {
-      return `${effect.name}: target ${who.includes("area") ? "everyone in the area" : "who it affects"} first.`;
+      return who.includes("area") ? tx("Err.TargetArea", "{name}: target everyone in the area first.", { name: effect.name })
+        : tx("Err.TargetWho", "{name}: target who it affects first.", { name: effect.name });
     }
     const onSelf = !targets.length || (targets.length === 1 && targets[0].actorId === actor.id);
     if (!targets.length) targets.push({ combatantId: declaration.combatantId, actorId: actor.id, name: actor.name });
@@ -2617,13 +2641,13 @@ export class WodCombatManager {
         return !(casterDisp != null && d != null && casterDisp === d);
       }).map(t => WodCombatManager.#mindFoe(t._actor, t.name));
       difficultyBase = mindDifficulty({ foes, several: area || targets.filter(t => t.actorId !== actor.id).length > 1,
-        rule: effect.procedures?.mindDifficulty ?? "core" });
+        rule: WodCombatManager.#mindRule(effect, spheres) });
     }
     // Spirit: the Gauntlet of the place (the GM picks it in the Round Review; Most Urban until then)
     const gauntletRows = effect?.chartRows ?? null;
     if (effect?.difficulty === "gauntlet" && gauntletRows?.length) {
       const row = gauntletRows[effect.chartPick ?? Math.max(0, gauntletRows.findIndex(r => r.default))] ?? gauntletRows[0];
-      difficultyBase = { value: row.difficulty, label: `Gauntlet: ${row.label}` };
+      difficultyBase = { value: row.difficulty, label: tx("Gauntlet", "Gauntlet: {label}", { label: row.label }) };
     }
     // A difficulty the book fixes for the Effect (Refuel a Locus 6, Break Blood Bond 8…); modifiers still apply
     const fixedDiff = Number(effect?.difficulty?.fixed);
@@ -2679,12 +2703,33 @@ export class WodCombatManager {
     if (cast?.effect?.difficulty !== "targetWillpower") return undefined;
     const caster = combat?.combatants?.get?.(declaration.combatantId);
     const casterActor = caster?.actor;
-    const others = (cast.targets ?? []).filter(t => t.actorId !== casterActor?.id);
-    const foes = others.map(t => combat.combatants?.get?.(t.combatantId)?.actor ?? null)
-      .filter(a => a && !WodCombatManager.#sameSide(combat, casterActor, a))
-      .map(a => WodCombatManager.#mindFoe(a));
-    return mindDifficulty({ foes, several: !!cast.area || others.length > 1, rule: cast.effect.procedures?.mindDifficulty ?? "core",
+    const others = (cast.targets ?? []).filter(t => t.combatantId !== declaration.combatantId && t.actorId !== casterActor?.id);
+    // by combatant, as at the declaration (unlinked tokens of one actor can stand on different sides)
+    const foes = others.map(t => ({ combatantId: t.combatantId, actor: combat.combatants?.get?.(t.combatantId)?.actor ?? null }))
+      .filter(e => e.actor && !WodCombatManager.#allied(combat, casterActor, declaration.combatantId, e))
+      .map(e => WodCombatManager.#mindFoe(e.actor));
+    return mindDifficulty({ foes, several: !!cast.area || others.length > 1, rule: WodCombatManager.#mindRule(cast.effect, cast.spheres),
       tier: decision.mindTier ?? null, blatant: !!decision.blatant, compel: !!decision.compel });
+  }
+
+  /**
+   * Which book's Mind difficulty: the Effect's pick, else the book order's default (HDYDT). An Effect
+   * that isn't a Mind Effect and doesn't name the rule, but whose book sets the target's Willpower as
+   * the difficulty (Binding a Spirit: "the spirit's Willpower", HDYDT p.100) → "plain".
+   */
+  static #mindRule(effect, spheres = {}) {
+    if (effect?.procedures && "mindDifficulty" in effect.procedures) return effect.procedures.mindDifficulty ?? "hdydt";
+    return (Number(spheres?.mind) || 0) > 0 ? procedureValue(effect, "mindDifficulty", "hdydt") : "plain";
+  }
+
+  /** Is this target on the caster's side? By combatant when known (unlinked tokens share an actor id). */
+  static #allied(combat, actor, casterCid, entry) {
+    if (casterCid && entry?.combatantId) {
+      const disp = (cid) => combat?.combatants?.get?.(cid)?.token?.disposition ?? null;
+      const da = disp(casterCid), db = disp(entry.combatantId);
+      return da != null && db != null && da === db;
+    }
+    return WodCombatManager.#sameSide(combat, actor, entry?.actor);
   }
 
   /** Same side of the fight (token disposition): an ally isn't an unwilling target. */
@@ -2692,6 +2737,40 @@ export class WodCombatManager {
     const disp = (actor) => (combat?.combatants?.find?.((c) => c.actor?.id === actor?.id)?.token?.disposition) ?? null;
     const da = disp(a), db = disp(b);
     return da != null && db != null && da === db;
+  }
+
+  /**
+   * Binding a Spirit — the spirit resists (Project Lead 2026-12-16):
+   * HDYDT p.100 (L8051–8052): "The player's difficulty is the spirit's Willpower, while the Storyteller's
+   *   difficulty is the mage's Willpower" — the spirit rolls its Willpower against the mage's Willpower;
+   *   she binds it with more successes on her casting roll than it gets.
+   * Core (S 804–805): "a series of resisted rolls against the spirit, pitting his Willpower against that
+   *   spirit's own" — both roll Willpower (difficulty 6); more successes wins this exchange, a tie settles
+   *   nothing (the GM carries the series on). The picked difficulty ruling says which book.
+   * @returns {{name, kind:"binding", book, bound, tie?, successes, casterSuccesses}|null} null: no Willpower to roll
+   */
+  static async #spiritBinding(caster, spirit, cast, result, effectName) {
+    const wpOf = (a) => Number(a?.system?.miscellaneous?.willpower?.permanent ?? a?.system?.willpower?.permanent ?? willpowerOf(a?.system)) || 0;
+    const swp = wpOf(spirit), cwp = wpOf(caster);
+    if (swp <= 0) return null;
+    const hd = cast.effect?.difficulty === "targetWillpower";
+    const theirs = await WodDicePool.roll({
+      actor: spirit, pool: swp, difficulty: hd ? Math.min(10, Math.max(3, cwp || 6)) : 6, rollType: "resist-magick",
+      label: `Resist ${effectName} (Willpower)`,
+      steps: [{ on: "pool", op: "base", label: "Willpower", value: swp },
+        { on: "difficulty", op: "base", label: hd ? `the mage's Willpower (HDYDT p.100)` : "Willpower vs Willpower (core)", value: hd ? Math.min(10, Math.max(3, cwp || 6)) : 6 }],
+    });
+    const s = Math.max(0, Number(theirs?.successes) || 0);
+    let mine = Math.max(0, Number(result?.successes) || 0);
+    if (!hd) {
+      if (cwp <= 0) return { name: spirit.name, kind: "binding", book: "core", bound: false, successes: s, casterSuccesses: 0 };
+      const own = await WodDicePool.roll({
+        actor: caster, pool: cwp, difficulty: 6, rollType: "willpower", label: `${effectName}: Willpower vs ${spirit.name}`,
+        steps: [{ on: "pool", op: "base", label: "Willpower", value: cwp }, { on: "difficulty", op: "base", label: "Willpower vs Willpower (core)", value: 6 }],
+      });
+      mine = Math.max(0, Number(own?.successes) || 0);
+    }
+    return { name: spirit.name, kind: "binding", book: hd ? "HDYDT" : "core", bound: mine > s, ...(mine === s && !hd ? { tie: true } : {}), successes: s, casterSuccesses: mine };
   }
 
   /** A Willpower roll at difficulty 6 against magick (M20 p. 545; BoS p. 102). null = no Willpower to roll. */
@@ -2706,15 +2785,18 @@ export class WodCombatManager {
   }
 
   /** HDYDT "I Disbelieve!" — the targets' rolls against an illusion. Returns the ids who saw through it. */
-  static async #disbelieve({ actor, cast, decision, result, targetActors, combat, effectName, resisted }) {
+  static async #disbelieve({ cast, decision, result, reached, isSelf, allied, key, effectName, resisted }) {
     const seen = new Set();
     const level = BELIEVABILITY.find(b => b.id === decision.disbelief?.level);
     const methods = disbeliefMethods(cast.effect?.illusion);
     if (!result?.success || !level || !methods.length) return seen;
     const method = methods.includes(decision.disbelief?.method) ? decision.disbelief.method : methods[0];
     const label = method === "perception" ? "Perception + Alertness" : "Willpower";
-    for (const t of targetActors) {
-      if (t.id === actor.id || WodCombatManager.#sameSide(combat, actor, t)) continue;
+    // "one success for every success that was rolled while casting" — countermagick doesn't lower it
+    const rolled = (Number(result.rolledSuccesses ?? result.successes) || 0) + (Number(cast.attempt?.carried) || 0);
+    for (const e of reached) {
+      const t = e.actor;
+      if (isSelf(e) || allied(e)) continue;
       const snap = CombatSnapshot.from(t);
       const willpower = Number(t?.system?.miscellaneous?.willpower?.permanent ?? willpowerOf(t?.system)) || 0;
       const pool = disbeliefPool(method, { willpower, attributes: snap.system?.attributes, abilities: snap.system?.abilities });
@@ -2725,9 +2807,9 @@ export class WodCombatManager {
           { on: "difficulty", op: "base", label: `believability (HDYDT p.129)`, value: level.difficulty }],
       });
       const successes = Math.max(0, Number(roll?.successes) || 0);
-      const beats = successes >= result.successes;
+      const beats = successes >= rolled;
       resisted.push({ name: t.name, successes, kind: "disbelieve", method: label, difficulty: level.difficulty, beats });
-      if (beats) seen.add(t.id);
+      if (beats) seen.add(key(e));
     }
     if (resisted.some(r => r.kind === "disbelieve")) RollRecord.log("magick", "disbelieve", { effect: effectName, level: level.id, method, rolls: resisted.filter(r => r.kind === "disbelieve") });
     return seen;
@@ -2738,61 +2820,76 @@ export class WodCombatManager {
    * the modifiers (R02–R04); Willpower and Quintessence are spent now (not when declared);
    * countermagick takes successes off (R08); on success the result is applied (Table 6 / 9).
    */
-  static async #resolveCast(actor, snapshot, context, combat) {
-    const cast = { ...context.cast };
-    const decision = context.castDecision ?? {};
+  /**
+   * The cast's difficulty as it will roll: Quintessence that's actually there, the GM's chart pick
+   * (the place's Gauntlet: its difficulty, and the successes for stepping sideways — PROP-014).
+   * Shared by Pause and the resolution so both show the same number.
+   */
+  static #castBuild(actor, snapshot, castIn, decision = {}) {
+    const cast = { ...castIn };
     const vulgarity = decision.vulgarity ?? cast.vulgarity ?? "coincidental";
-    // Quintessence: what's actually there now (spent on something else since?)
     const qHave = quintessenceOf(actor.system);
     if ((cast.quintessence ?? 0) > qHave) cast.quintessence = qHave;
-    const wp = getSpendableWillpower(actor);
-    const willpowerSpent = !!cast.willpower && (wp?.current ?? 0) >= 1;
-    // PROP-014: the GM's pick on the Effect's chart (the place's Gauntlet: its difficulty, and the
-    // successes for stepping sideways)
     const rows = cast.effect?.chartRows;
     if (rows?.length && decision.chartPick != null && rows[decision.chartPick]) {
       const row = rows[decision.chartPick];
-      if (cast.effect.difficulty === "gauntlet") cast.difficultyBase = { value: row.difficulty, label: `Gauntlet: ${row.label}` };
+      if (cast.effect.difficulty === "gauntlet") cast.difficultyBase = { value: row.difficulty, label: tx("Gauntlet", "Gauntlet: {label}", { label: row.label }) };
       if (cast.effect.chart && cast.effect.chartBy === "gm" && decision.needed == null) cast.needed = row.value;
     }
     const args = castDifficultyArgs(snapshot, cast);
-    const built = castDifficulty({ ...args, vulgarity });
+    return { cast, args, built: castDifficulty({ ...args, vulgarity }), vulgarity, qHave };
+  }
+
+  static async #resolveCast(actor, snapshot, context, combat) {
+    const decision = context.castDecision ?? {};
+    const { cast, args, built, vulgarity, qHave } = WodCombatManager.#castBuild(actor, snapshot, context.cast, decision);
+    const wp = getSpendableWillpower(actor);
+    const willpowerSpent = !!cast.willpower && (wp?.current ?? 0) >= 1;
     let difficulty = built.difficulty;
     const steps = [...built.steps];
     // K-1: past 10 the Effect needs more successes instead (none once the GM sets the difficulty)
     let overTen = built.extraSuccesses ?? 0;
-    if (context.difficultyOverride != null && Number(context.difficultyOverride) !== difficulty) {
-      difficulty = Math.max(3, Math.min(10, Number(context.difficultyOverride)));
+    const dOverride = context.difficultyOverride == null || context.difficultyOverride === "" ? NaN : Number(context.difficultyOverride);
+    if (Number.isFinite(dOverride) && dOverride !== difficulty) {
+      difficulty = Math.max(3, Math.min(10, dOverride));
       stepSet(steps, "difficulty", "GM changed the difficulty", difficulty);
       overTen = 0;
     }
     // K-2: only the Quintessence that changes the difficulty is spent
     const qSpent = quintessenceThatCounts(args, vulgarity);
     let pool = snapshot.capabilities?.aretePool ?? 0;
-    if (context.poolOverride != null && Number(context.poolOverride) !== pool) pool = Math.max(0, Number(context.poolOverride));
+    const pOverride = context.poolOverride == null || context.poolOverride === "" ? NaN : Number(context.poolOverride);
+    if (Number.isFinite(pOverride) && pOverride !== pool) pool = Math.max(0, pOverride);
 
-    const targetActors = (context.castTargetActors ?? []).filter(Boolean);
+    // Targets by combatant: unlinked tokens of one actor share its id (older callers pass actors only)
+    const entries = (context.castTargets ?? (context.castTargetActors ?? []).filter(Boolean).map(a => ({ combatantId: null, actor: a })))
+      .filter(e => e?.actor);
+    const targetActors = entries.map(e => e.actor);
+    const key = (e) => e.combatantId ?? e.actor.id;
+    const casterCid = context.casterCombatantId ?? null;
+    const isSelf = (e) => (e.combatantId && casterCid ? e.combatantId === casterCid : e.actor.id === actor.id);
+    const allied = (e) => WodCombatManager.#allied(combat, actor, casterCid, e);
     const needed = Math.max(1, Number(decision.needed ?? cast.needed) || 1) + overTen;
-    const single = targetActors.length <= 1;
-    const countered = new Map(context.countermagick ?? []); // actorId → successes taken off
+    const single = entries.length <= 1;
+    const countered = new Map(context.countermagick ?? []); // combatantId → successes taken off
     // Resisting Psychic Assaults (M20 p. 545): an unwilling target who knows she's under attack rolls
     // Willpower, difficulty 6, as a dodge — each success takes one off the caster's. Unaware, she
     // suffers the full Effect (the GM says, in the Round Review; default: she knows). Allies aren't unwilling.
     const effectName = cast.name ?? describeResult(cast.result);
     const resisted = [];
     // PROP-016 (19-4): which book's resistance — core: a dodge (subtract); HDYDT p.117: all or nothing
-    const mindResist = cast.effect?.resist === "willpower" ? (cast.effect?.procedures?.mindResist ?? "subtract") : null;
+    const mindResist = cast.effect?.resist === "willpower" ? procedureValue(cast.effect, "mindResist", "allOrNothing") : null;
     const contest = cast.effect?.resist === "willpowerContest" || (mindResist === "allOrNothing" && decision.aware !== false);
     if (mindResist === "subtract" && decision.aware !== false) {
-      for (const t of targetActors) {
-        if (t.id === actor.id || WodCombatManager.#sameSide(combat, actor, t)) continue;
-        const r = await WodCombatManager.#willpowerResist(t, effectName);
+      for (const e of entries) {
+        if (isSelf(e) || allied(e)) continue;
+        const r = await WodCombatManager.#willpowerResist(e.actor, effectName);
         if (!r) continue;
-        resisted.push({ name: t.name, successes: r.successes, kind: "dodge" });
-        if (r.successes) countered.set(t.id, (countered.get(t.id) ?? 0) + r.successes);
+        resisted.push({ name: e.actor.name, successes: r.successes, kind: "dodge" });
+        if (r.successes) countered.set(key(e), (countered.get(key(e)) ?? 0) + r.successes);
       }
     }
-    const firstCounter = single ? (countered.get(targetActors[0]?.id) ?? 0) : 0;
+    const firstCounter = single && entries[0] ? (countered.get(key(entries[0])) ?? 0) : 0;
 
     const result = await SpellResolver.resolveEffect(actor, {
       castDifficulty: difficulty,
@@ -2804,13 +2901,14 @@ export class WodCombatManager {
       spheres: Object.keys(cast.spheres ?? {}),
       countered: firstCounter,
       needed,
-      targetCount: cast.area ? 1 : Math.max(1, targetActors.length), // an area: everyone in it, no extra successes
+      // an area: everyone in it, no extra successes; otherwise as declared (a target who left still counted when it was paid for)
+      targetCount: cast.area ? 1 : Math.max(1, (cast.targets ?? []).length || entries.length),
       extraDuration: cast.extraDuration ?? 0,
       carried: cast.attempt?.carried ?? 0,
       target: targetActors[0] ?? null,
       effectName: cast.name ?? describeResult(cast.result),
       // PROP-016 (19-4): a ward's Paradox (HDYDT p.98) and master feats' minimums (HDYDT p.80, 82–83)
-      paradoxRule: cast.effect?.isWard && cast.effect?.procedures?.wardParadox === "ward" ? "ward" : null,
+      paradoxRule: cast.effect?.isWard && procedureValue(cast.effect, "wardParadox", "ward") === "ward" ? "ward" : null,
       paradoxMin: cast.effect?.paradoxMin ?? null,
     });
 
@@ -2824,7 +2922,8 @@ export class WodCombatManager {
       RollRecord.log("magick", "cast-no-more-retries", { actorName: actor.name, failures: (cast.attempt?.failures ?? 0) + 1 });
     } else {
       const partial = partialSuccess(result.successes, result.division?.total ?? needed);
-      const { attempt: _a, extraModifiers: _m, ...plain } = cast;
+      // the cast as declared — not the rebuilt one (Bit of Spirit, rulings, the GM's calls are applied again next time)
+      const { attempt: _a, extraModifiers: _m, ...plain } = context.declaredCast ?? cast;
       await actor.setFlag?.("wodsystem", CAST_ATTEMPT_FLAG, {
         cast: { ...plain, vulgarity: null },
         targets: (cast.targets ?? []).map(t => ({ combatantId: t.combatantId, name: t.name })),
@@ -2845,40 +2944,39 @@ export class WodCombatManager {
     // Apply the approved result
     let applied = [];
     const approved = decision.approved !== false;
-    // Kept running by concentration: no timer, it lasts until the caster lets it go
+    // Kept running by concentration: no timer, it lasts until the caster lets it go (started below,
+    // once something actually took it)
     const runningId = result.success && approved && cast.concentrate
       ? `run-${context.declarationId ?? globalThis.foundry?.utils?.randomID?.() ?? Date.now()}` : null;
-    if (runningId) {
-      await CastResultApplier.startRunning(actor, {
-        id: runningId,
-        name: cast.name ?? describeResult(cast.result),
-        targets: targetActors.slice(0, result.division?.targetsReached ?? 1).map(t => t.name),
-        combatId: combat?.id ?? null,
-        since: combat?.round ?? 0,
-      });
-    }
-    // HDYDT "I Disbelieve!" (p.131): the GM rated the illusion's believability — each unwilling target
-    // rolls (Willpower, or Perception + Alertness) and sees through it with as many successes as the caster
-    const disbelieved = await WodCombatManager.#disbelieve({ actor, cast, decision, result, targetActors, combat, effectName, resisted });
     // Delayed (Time 4 trigger): nothing happens now — it goes off when the time runs out (the GM)
     const delayed = !!cast.effect?.delay;
-    if (result.success && approved && cast.result?.kind !== "other" && !delayed) {
-      const division = { ...result.division };
-      if (decision.strength != null && Number.isFinite(Number(decision.strength))) division.strength = Math.max(0, Number(decision.strength));
-      // More than one target: each target's own countermagick takes successes off against them
-      if (cast.result?.max) division.strength = Math.min(cast.result.max, division.strength);
-      const reached = cast.area ? targetActors : targetActors.slice(0, division.targetsReached);
+    const lands = result.success && approved && !delayed;
+    // The Effect's strength: the GM's number, never past the Effect's limit (Spot Weakness: −3)
+    const division = { ...result.division };
+    if (decision.strength != null && Number.isFinite(Number(decision.strength))) division.strength = Math.max(0, Number(decision.strength));
+    if (cast.result?.max) division.strength = Math.min(cast.result.max, division.strength);
+    const reached = cast.area ? entries : entries.slice(0, division.targetsReached ?? 1);
+    // HDYDT "I Disbelieve!" (p.131): the GM rated the illusion's believability — each unwilling target it
+    // reached rolls (Willpower, or Perception + Alertness) and sees through it with as many successes as the caster rolled
+    const disbelieved = lands
+      ? await WodCombatManager.#disbelieve({ actor, cast, decision, result, reached, isSelf, allied, key, effectName, resisted })
+      : new Set();
+    for (const name of context.castGone ?? []) applied.push({ name, applied: false, gone: true });
+    if (lands) {
+      const narrative = cast.result?.kind === "other";
       const affected = [];
-      for (const t of reached) {
-        const cm = single ? 0 : (countered.get(t.id) ?? 0);
+      for (const e of reached) {
+        const t = e.actor;
+        // More than one target: each target's own countermagick takes successes off against them
+        const cm = single ? 0 : (countered.get(key(e)) ?? 0);
         if (cm > 0 && result.successes - cm < (division.total ?? needed)) { applied.push({ name: t.name, applied: false, countered: cm }); continue; }
-        if (disbelieved.has(t.id)) { applied.push({ name: t.name, applied: false, resisted: true }); continue; }
-        affected.push({ t, cm });
+        if (disbelieved.has(key(e))) { applied.push({ name: t.name, applied: false, resisted: true }); continue; }
+        affected.push({ e, t, cm });
       }
-      for (const { t, cm } of affected) {
+      for (const { e, t, cm } of affected) {
         // Life 3 sleep (BoS p. 102): Willpower, difficulty 6 — she stays awake only with more successes than the caster
         // HDYDT p.117 (all or nothing): she shrugs off a Mind Effect with more successes than the caster
-        if (contest && t.id !== actor.id && !WodCombatManager.#sameSide(combat, actor, t)) {
+        if (contest && !isSelf(e) && !allied(e)) {
           const r = await WodCombatManager.#willpowerResist(t, effectName);
           if (r) {
             const beats = r.successes > result.successes;
@@ -2886,13 +2984,31 @@ export class WodCombatManager {
             if (beats) { applied.push({ name: t.name, applied: false, resisted: true }); continue; }
           }
         }
+        // Binding a Spirit: the spirit fights it (Project Lead 2026-12-16)
+        if (cast.effect?.resist === "spiritBinding" && !isSelf(e) && !allied(e)) {
+          const b = await WodCombatManager.#spiritBinding(actor, t, cast, result, effectName);
+          if (b) {
+            resisted.push(b);
+            if (!b.bound) { applied.push({ name: t.name, applied: false, resisted: true }); continue; }
+          }
+        }
+        if (narrative) { applied.push({ name: t.name, applied: true }); continue; } // the Storyteller describes it
         const r = await CastResultApplier.apply({
           caster: actor, targets: [t], result: cast.result,
           division: { ...division, targetsReached: 1, strength: Math.max(0, division.strength - cm) },
-          combat, declarationId: context.declarationId ?? null, runningId,
+          combat, declarationId: context.declarationId ?? null, runningId, area: !!cast.area,
         });
         applied.push(...r.map(x => (cm ? { ...x, countered: cm } : x)));
       }
+    }
+    if (runningId && (cast.result?.kind === "other" || applied.some(a => a.applied))) {
+      await CastResultApplier.startRunning(actor, {
+        id: runningId,
+        name: cast.name ?? describeResult(cast.result),
+        targets: reached.map(e => e.actor.name),
+        combatId: combat?.id ?? null,
+        since: combat?.round ?? 0,
+      });
     }
     RollRecord.log("magick", "cast-resolved", {
       actorName: actor.name, vulgarity, difficulty, needed, rolled: result.rolledSuccesses, successes: result.successes,
@@ -2909,8 +3025,7 @@ export class WodCombatManager {
       applied,
       resultText: result.success && delayed ? `${cast.effect.name} hangs ${cast.effect.delayLabel ?? ""} — it goes off when that time runs out (the GM)`
         : result.success ? describeResult({ ...cast.result, area: !!cast.area, effectName: cast.effect?.name ?? null, successes: result.successes }, {
-        ...result.division,
-        ...(decision.strength != null ? { strength: Number(decision.strength) } : {}),
+        ...division,
         ...(runningId ? { duration: "running" } : {}),
       }) : null,
       runningId,

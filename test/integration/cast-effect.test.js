@@ -20,6 +20,7 @@ vi.mock('../../module/settings/wod-settings.js', () => ({
     get cinematicDamage() { return false; },
     get defenseTimeout() { return 30; },
     get reverseDeclarationOrder() { return false; },
+    get bitOfSpirit() { return false; },
   },
 }));
 
@@ -157,7 +158,7 @@ describe("Cast Effect — difficulty (R02–R04)", () => {
   });
 
   it("can't use a Sphere above the character's rating, or spend more Quintessence than the Avatar allows", async () => {
-    expect((await cast({ spheres: { forces: 4 } })).declared.error).toMatch(/forces 3, not 4/);
+    expect((await cast({ spheres: { forces: 4 } })).declared.error).toMatch(/has \S+ 3, not 4/i);
     expect((await cast({ extra: { quintessence: 3 }, casterOpts: { avatar: 2 } })).declared.error).toMatch(/Avatar 2/);
   });
 
@@ -167,6 +168,50 @@ describe("Cast Effect — difficulty (R02–R04)", () => {
     const { declared } = await cast({ casterOpts: { type: "Technocrat", items: [device] }, extra: { instrumentIds: ["dev"] } });
     expect(declared.error).toBeUndefined();
     expect(areteRolls()[0].difficulty).toBe(5);
+  });
+});
+
+describe("Cast Effect — code review Group 1 fixes", () => {
+  it("a target who isn't in the combat is refused, not swapped for the caster", async () => {
+    const outsider = makeMage({ id: "out", name: "Outsider" });
+    const { declared, thug } = await cast({ targets: ({ thug }) => [thug, outsider] });
+    expect(declared.error).toMatch(/Outsider/);
+    expect(thug.effects).toHaveLength(0);
+  });
+
+  it("a failed vulgar cast takes 1 Paradox (M 224)", async () => {
+    outcomes = [{ successes: 0 }];
+    const { res } = await cast({ decision: { vulgarity: "vulgar" } });
+    expect(res.cast).toMatchObject({ success: false, paradox: 1 });
+  });
+
+  it("a GM-denied success says so on the card and applies nothing", async () => {
+    outcomes = [{ successes: 3 }];
+    const { res, thug } = await cast({ decision: { approved: false } });
+    expect(res.cast).toMatchObject({ success: true, approved: false });
+    expect(thug.effects).toHaveLength(0);
+  });
+
+  it("the GM's strength is capped by the Effect's own limit, on the card too", async () => {
+    outcomes = [{ successes: 3 }];
+    const { res } = await cast({ result: { kind: "hinder", on: "difficulty", max: 3 }, decision: { strength: 99 } });
+    expect(res.cast.success).toBe(true);
+    expect(res.cast.resultText).toMatch(/\+3 difficulty/);
+  });
+
+  it("expire sweeps a cast's timer off a target removed from the encounter", async () => {
+    outcomes = [{ successes: 3 }];
+    const { thug, combat } = await cast();
+    expect(thug.effects).toHaveLength(1);
+    const prevActors = game.actors;
+    game.actors = { forEach: (fn) => [thug].forEach(fn) };
+    try {
+      const gone = { ...combat, round: 5, combatants: { forEach: () => {} } };
+      await CastResultApplier.expire(gone);
+      expect(thug.effects).toHaveLength(0);
+    } finally {
+      game.actors = prevActors;
+    }
   });
 });
 
@@ -220,13 +265,17 @@ describe("Cast Effect — resolution", () => {
     expect(thug.effects[0].changes[0].value).toBe("1");
   });
 
-  it("an immune target (location reliquary) ignores it", async () => {
-    vi.spyOn(SoakCalculator, "isImmune").mockReturnValue(true);
-    outcomes = [{ successes: 3 }];
-    const { thug, res } = await cast();
-    expect(thug.effects).toHaveLength(0);
-    expect(res.cast.applied[0]).toMatchObject({ immune: true });
-    vi.restoreAllMocks();
+  it("a location reliquary's immunity only stops damage: a Hinder still lands (Project Lead 2026-12-16)", async () => {
+    const spy = vi.spyOn(SoakCalculator, "isImmune").mockReturnValue(true);
+    try {
+      outcomes = [{ successes: 3 }];
+      const { thug, res } = await cast();
+      expect(thug.effects).toHaveLength(1);
+      expect(res.cast.applied[0]).toMatchObject({ applied: true });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

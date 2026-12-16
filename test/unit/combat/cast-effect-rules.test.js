@@ -17,6 +17,11 @@ describe("cast difficulty", () => {
     expect(instrumentBonus([{ name: "Staff", isUnique: true, sphereAffinity: "Forces" }], ["forces"]).bonus).toBe(-2);
     expect(instrumentBonus([{ name: "a", isUnique: true, sphereAffinity: "forces" }, { name: "b", isUnique: true, sphereAffinity: "forces" }], ["forces"]).bonus).toBe(-3);
   });
+
+  it("instruments: personalized, unique and specialized stack on one instrument (Project Lead 2026-12-16)", () => {
+    expect(instrumentBonus([{ name: "Wand", isPersonalized: true, isUnique: true, sphereAffinity: "forces" }], ["forces"]).bonus).toBe(-3);
+    expect(instrumentBonus([{ name: "Ring", isPersonalized: true, isUnique: true }], ["forces"]).bonus).toBe(-2);
+  });
 });
 
 describe("Dividing Successes and Table 6", () => {
@@ -44,6 +49,10 @@ describe("Dividing Successes and Table 6", () => {
 describe("Paradox (R09)", () => {
   it("vulgar success +1; botches by classification", () => {
     expect(paradoxFor({ vulgarity: "vulgar", success: true, highest: 3 })).toBe(1);
+    // M 222–224: "Did you fail? … (Take Paradox.)" — a failed vulgar cast still takes 1; coincidental doesn't
+    expect(paradoxFor({ vulgarity: "vulgar", success: false, highest: 3 })).toBe(1);
+    expect(paradoxFor({ vulgarity: "vulgar-witnessed", success: false, highest: 3 })).toBe(1);
+    expect(paradoxFor({ vulgarity: "coincidental", success: false, highest: 3 })).toBe(0);
     expect(paradoxFor({ vulgarity: "coincidental", success: true, highest: 3 })).toBe(0);
     expect(paradoxFor({ vulgarity: "coincidental", botch: true, highest: 3 })).toBe(3);
     expect(paradoxFor({ vulgarity: "vulgar", botch: true, highest: 3 })).toBe(4);

@@ -306,22 +306,34 @@ export class CoreEffectsManager {
      * @returns {Promise<void>}
      * @private
      */
+    /**
+     * The effect's changes for this condition result. Only the effect's own numeric pool/difficulty
+     * modifiers take the dynamic value (the wound penalty); behaviour flags (system.behaviors.*) keep
+     * theirs; a change aimed at the opponents (ADR-022 — vulnerability "others get −2 to hit her",
+     * stunned) keeps its own value, or the source's `modifier` (BoS Shiv −2), never the self penalty.
+     * @param {Object} effectConfig
+     * @param {Object} conditionResult — { penalty, level, modifier? }
+     * @returns {Object[]}
+     */
+    _changesFor(effectConfig, conditionResult = {}) {
+        return (effectConfig?.changes ?? []).map(change => {
+            if (change.key?.startsWith("system.behaviors.")) return { ...change };
+            if (change.direction === "opponent" && change.key?.startsWith("system.modifiers.")) {
+                const m = Number(conditionResult?.modifier);
+                return { ...change, value: conditionResult?.modifier != null && Number.isFinite(m) ? m : change.value };
+            }
+            if (conditionResult?.penalty !== undefined && change.key?.startsWith("system.modifiers.")) {
+                return { ...change, value: conditionResult.penalty };
+            }
+            return { ...change };
+        });
+    }
+
     async _applyCoreEffect(actor, effectConfig, conditionResult) {
         // First, remove any existing instances of this core effect to prevent duplicates
         await this._removeCoreEffect(actor, effectConfig.id);
         
-        // Create changes — only override value for numeric pool/difficulty modifiers (wounded penalty)
-        // Behavioral flags (system.behaviors.*) keep their original boolean values
-        const dynamicChanges = (effectConfig.changes ?? []).map(change => {
-            if (change.key?.startsWith("system.behaviors.")) {
-                return { ...change }; // Keep original boolean value
-            }
-            // For numeric modifiers, use conditionResult.penalty if available (wound-style dynamic value)
-            if (conditionResult.penalty !== undefined && change.key?.startsWith("system.modifiers.")) {
-                return { ...change, value: conditionResult.penalty };
-            }
-            return { ...change }; // Keep original value for everything else
-        });
+        const dynamicChanges = this._changesFor(effectConfig, conditionResult);
 
         // Only add level suffix if it's meaningful (not just the effect name repeated)
         const levelSuffix = conditionResult.level && conditionResult.level !== effectConfig.name
@@ -379,11 +391,7 @@ export class CoreEffectsManager {
             return; // No change needed
         }
         
-        // Create dynamic changes based on condition result
-        const dynamicChanges = effectConfig.changes.map(change => ({
-            ...change,
-            value: conditionResult.penalty // Use the actual penalty from health
-        }));
+        const dynamicChanges = this._changesFor(effectConfig, conditionResult);
 
         const updateData = {
             name: `${effectConfig.name} (${conditionResult.level})`,

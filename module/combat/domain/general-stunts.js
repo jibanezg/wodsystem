@@ -5,10 +5,19 @@
  * STORY-042: All for One, Alone in a Crowd, Hero Landing, Jackie Chan,
  * Parkour Master, Pulling the Wool, Surfing the Wave.
  */
-import { weaponAbilityDots, anyOfGates, melee3Gate, maWeaponFormsGate, fencingOrKenjutsuGate } from "./maneuver-gates.js";
+import { weaponAbility, weaponAbilityDots, anyOfGates, melee3Gate, maWeaponFormsGate, fencingOrKenjutsuGate } from "./maneuver-gates.js";
 
-// BoS p.106: the weapon techniques need Melee 3+, Martial Arts with a weapon specialty, or Fencing/Kenjutsu
-const weaponTechniqueGate = anyOfGates(melee3Gate(), maWeaponFormsGate(), fencingOrKenjutsuGate());
+// BoS p.106: the weapon techniques need Melee 3+, Martial Arts with a weapon specialty, or Fencing/Kenjutsu —
+// and a weapon in hand (ctx.weaponDifficulty is set when one is equipped)
+const weaponPaths = anyOfGates(melee3Gate(), maWeaponFormsGate(), fencingOrKenjutsuGate());
+const weaponTechniqueGate = (snap, ctx) => ctx?.weaponDifficulty != null && weaponPaths(snap, ctx);
+// Willpower rating, wherever the template keeps it (Spirits: willpower { current, maximum })
+const willpowerRating = (snap) => {
+  const w = snap.system?.miscellaneous?.willpower ?? snap.system?.willpower ?? snap.system?.attributes?.willpower;
+  return Number(typeof w === "object" && w ? (w.permanent ?? w.maximum ?? w.current) : w) || 0;
+};
+const sword = (snap, name) => Object.entries(snap.system?.abilities ?? {})
+  .filter(([k]) => String(k).trim().toLowerCase().startsWith(name)).reduce((m, [, v]) => Math.max(m, Number(v) || 0), 0);
 
 /**
  * Register all general stunts.
@@ -114,16 +123,18 @@ export function registerGeneralStunts(registry) {
     label: "Stillness Strike",
     description: "Zen trance, then a strike (BoS p.109–110). Needs 3+ in Martial Arts, Fencing/Kenjutsu or Do, and Willpower 5+. Entering the trance takes 1 action; she can stay still one hour per Willpower point and still answer any attack. Wits + Awareness (Meditation if higher), diff 6. A close attacker receives the strike; the first long-range attack is deflected automatically. Each success adds one automatic success to the weapon's damage, plus one per dot of the opponent's Willpower below 5 (no usual success bonus). Failure: misses. Botch: the bonus damage hits her instead. After a failure or botch the opponent gets -2 on his next attack against her.",
     group: "general-stunts",
-    actionIds: ["attack-cqc", "attack-melee"],
+    actionIds: ["attack-melee"], // BoS p.110: a hand-to-hand weapon technique
     gate: (snap, ctx) => ctx.stuntsEnabled === true
-      && Math.max(snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts ?? 0, snap.system?.abilities?.fencing ?? 0,
-        snap.system?.abilities?.kenjutsu ?? 0, snap.system?.abilities?.do ?? 0) >= 3
-      && (Number(snap.system?.miscellaneous?.willpower?.permanent ?? snap.system?.willpower?.permanent ?? snap.system?.attributes?.willpower?.permanent ?? snap.system?.attributes?.willpower) || 0) >= 5,
+      && ctx?.weaponDifficulty != null
+      && Math.max(Number(snap.system?.abilities?.["martial arts"] ?? snap.system?.abilities?.martialarts) || 0, sword(snap, "fencing"),
+        sword(snap, "kenjutsu"), Number(snap.system?.abilities?.do) || 0) >= 3
+      && willpowerRating(snap) >= 5,
     pool: (a, ab) => (a.wits ?? 0) + Math.max(ab.awareness ?? 0, ab.meditation ?? 0),
-    poolAbilities: ["wits", "awareness", "meditation"],
+    // the one rolled (Meditation if higher), for its specialty
+    poolAbilities: (snap) => ["wits", (Number(snap.system?.abilities?.meditation) || 0) > (Number(snap.system?.abilities?.awareness) || 0) ? "meditation" : "awareness"],
     difficulty: 6,
-    damagePool: (a, ab, ctx) => ctx?.weaponDamage ?? (a.strength ?? 0),
-    damageType: "L",
+    damagePool: (a, ab, ctx) => ctx?.weaponDamage ?? 0,
+    damageType: (ctx) => ctx?.weaponDamageType ?? "L",
     twoAction: true,
     specialEffects: ["stillness-trance", "auto-deflect-ranged", "counter-on-melee"],
   });
@@ -134,11 +145,14 @@ export function registerGeneralStunts(registry) {
     group: "general-stunts",
     actionIds: ["attack-melee"],
     gate: (snap, ctx) => ctx.stuntsEnabled === true && weaponTechniqueGate(snap, ctx),
-    pool: (a, ab, snap) => (a.dexterity ?? 0) + weaponAbilityDots(snap),
-    poolAbilities: ["dexterity", "melee", "martial arts", "fencing", "kenjutsu"],
+    pool: (a, ab, snap, ctx) => (a.dexterity ?? 0) + weaponAbilityDots(snap, ctx),
+    poolAbilities: (snap, ctx) => ["dexterity", weaponAbility(snap, ctx).key],
+    // its own count of attackers ("+2 for three attackers, +3 for four … and so on") — the general
+    // multiple-opponents penalty (R10) doesn't come on top (ownOpponentPenalty)
     difficulty: (ctx) => 6 + Math.max(0, (Number(ctx?.numOpponents) || 1) - 1),
+    ownOpponentPenalty: true,
     damagePool: () => 0,
     damageType: "B",
     specialEffects: ["parry-one-per-success", "break-weapons-on-5-successes"],
-  });;
+  });
 }

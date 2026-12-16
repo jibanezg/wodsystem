@@ -143,7 +143,7 @@ async function castEffect(effectId, { targets = (w) => [w.thug], choices = {}, d
   const tlist = targets({ ana, thug, thug2 });
   const onSelf = !tlist.length;
   const cast = castFromEffect(findEffect(effectId), RATINGS, { onSelf, ...choices });
-  const declared = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: tlist[0] ?? null, cast: { ...cast, targets: tlist } });
+  const declared = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: tlist[0] ?? null, cast: { ...cast, effectChoices: choices, targets: tlist } });
   if (declared?.error) return { declared, ana, thug, thug2 };
   const decl = WodCombatManager.getActionQueue(combat).find((d) => d.actionId === "cast-effect");
   const round = await WodCombatManager.resolveRound(combat, { castDecisions: new Map([[decl.id, { vulgarity: "coincidental", ...decision }]]) });
@@ -254,14 +254,15 @@ describe("Effect catalog — the rulebook first (2026-12-16)", () => {
     expect(machine.effect.subject).toEqual({ id: "complex-object", label: "A machine" });
   });
 
-  it("Mind: a target who knows she's under attack rolls Willpower (difficulty 6); each success takes one off", async () => {
-    outcomes = [{ successes: 2 }, { successes: 4 }]; // her Willpower, then the caster's Arete
-    const { res, thug } = await castEffect("scramble", { thugOpts: { wpPermanent: 6 } });
+  it("Mind: a target who knows she's under attack rolls Willpower (difficulty 6) — an Effect naming no book rule gets HDYDT's all-or-nothing (PROP-016 decision 1)", async () => {
+    outcomes = [{ successes: 4 }, { successes: 5 }]; // the caster's Arete, then her Willpower
+    const { res } = await castEffect("scramble", { thugOpts: { wpPermanent: 6 } });
     const resist = rollCalls.find((r) => r.rollType === "resist-magick");
     expect(resist).toMatchObject({ pool: 6, difficulty: 6 });
-    expect(res.cast).toMatchObject({ success: false }); // 4 − 2 = 2 < 3
-    expect(res.cast.resisted).toEqual([expect.objectContaining({ name: "Thug", successes: 2, kind: "dodge" })]);
-    expect(thug.effects).toHaveLength(0);
+    expect(res.cast).toMatchObject({ success: true });
+    // a narrative Effect is resisted too (code review Group 2): 5 > 4 — she shrugs it off
+    expect(res.cast.resisted).toEqual([expect.objectContaining({ name: "Thug", successes: 5, kind: "contest", beats: true })]);
+    expect(res.cast.applied).toEqual([expect.objectContaining({ name: "Thug", applied: false, resisted: true })]);
   });
 
   it("…if she doesn't know, she suffers the full Effect: no roll", async () => {

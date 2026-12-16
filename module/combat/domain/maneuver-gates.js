@@ -25,6 +25,42 @@ const readMA = (snap) =>
 const readSpecs = (snap, trait) =>
   snap?.system?.specialties?.[String(trait).toLowerCase()] ?? [];
 
+/**
+ * A secondary sword art by name, however the player wrote it ("Fencing", "fencing ", "Fencing (Rapier)"):
+ * the best-rated ability whose name starts with it. @returns {{ key: string|null, dots: number }}
+ */
+const readArt = (snap, name) => {
+  let best = { key: null, dots: 0 };
+  for (const [k, v] of Object.entries(snap?.system?.abilities ?? {})) {
+    if (!String(k).trim().toLowerCase().startsWith(name)) continue;
+    const dots = Number(v) || 0;
+    if (dots > best.dots) best = { key: k, dots };
+  }
+  return best;
+};
+
+// BoS p.106: Martial Arts counts "with an appropriate weapon specialty (chains, blades, staves, etc.)"
+const WEAPON_WORDS = {
+  "melee-blade": ["blade", "sword", "knife", "knives", "dagger", "katana", "sabre", "saber", "rapier", "machete", "tanto", "wakizashi"],
+  "melee-club": ["staff", "staves", "stave", "stick", "club", "baton", "cane", "tonfa", "bo"],
+  "melee-whip": ["chain", "whip", "rope", "nunchaku", "flail", "flexible"],
+  "melee-axe": ["axe"],
+};
+const NOT_WEAPON = /weaponless|unarmed|empty[\s-]*hand|anti[\s-]*weapon|disarm/i;
+
+/**
+ * Does a Martial Arts specialty fit the weapon? "Weapon(s)" / "Weapon Forms" fits any weapon; a weapon
+ * word fits its kind (any kind when the weapon isn't known). Unarmed specialties never do.
+ */
+export function maWeaponSpecialty(specs = [], category = null) {
+  const words = category ? (WEAPON_WORDS[category] ?? []) : Object.values(WEAPON_WORDS).flat();
+  return (specs ?? []).some((s) => {
+    const t = String(s ?? "").toLowerCase();
+    if (!t || NOT_WEAPON.test(t)) return false;
+    return /\bweapons?\b/.test(t) || words.some((w) => new RegExp(`\\b${w}`).test(t));
+  });
+}
+
 // ── Combinators ─────────────────────────────────────────────────────────────
 
 /**
@@ -91,8 +127,8 @@ export function maEitherStyleGate() {
  * @returns {(snap) => boolean}
  */
 export function maWeaponFormsGate() {
-  return (snap) =>
-    readMA(snap) >= 2 && hasSpecialty(readSpecs(snap, "martial arts"), "Weapon");
+  return (snap, ctx) =>
+    readMA(snap) >= 2 && maWeaponSpecialty(readSpecs(snap, "martial arts"), ctx?.weaponCategory ?? null);
 }
 
 // ── R33 Drunken Style / Broken Rhythm School (R33 extension) ────────────────
@@ -144,18 +180,37 @@ export function melee3Gate() {
  * @returns {(snap) => boolean}
  */
 export function fencingOrKenjutsuGate() {
-  return (snap) => readDot(snap, "fencing") >= 2 || readDot(snap, "kenjutsu") >= 2;
+  // BoS p.106: Fencing / Kenjutsu "pertains only to the bladed weapons"
+  return (snap, ctx) => (!ctx?.weaponCategory || ctx.weaponCategory === "melee-blade")
+    && (readArt(snap, "fencing").dots >= 2 || readArt(snap, "kenjutsu").dots >= 2);
 }
 
 /**
- * The "(Ability)" of the advanced weapon techniques (BoS p.106 L10702–10719): Melee, Martial Arts
- * (only with a weapon specialty) or Fencing / Kenjutsu — whichever the fighter is best at.
- * (Fencing and Kenjutsu are for blades only; the book leaves other weapons to the Storyteller.)
- * @returns {number} dots
+ * The "(Ability)" of the advanced weapon techniques (BoS p.106 L10702–10719, "whichever is appropriate"):
+ * Melee; Martial Arts with a specialty that fits the weapon; Fencing / Kenjutsu with a blade only — the
+ * best of those the fighter may use with this weapon (any weapon when it isn't known).
+ * @param {Object} snap
+ * @param {Object} [ctx] — `weaponCategory` (melee-blade, melee-club…) when known
+ * @returns {{ key: string, dots: number }} the snapshot ability key rolled (for its specialties) and its dots
  */
-export function weaponAbilityDots(snap) {
-  const ma = hasSpecialty(readSpecs(snap, "martial arts"), "Weapon") ? readMA(snap) : 0;
-  return Math.max(readDot(snap, "melee"), ma, readDot(snap, "fencing"), readDot(snap, "kenjutsu"));
+export function weaponAbility(snap, ctx = {}) {
+  const cat = ctx?.weaponCategory ?? null;
+  const options = [{ key: "melee", dots: readDot(snap, "melee") }];
+  if (maWeaponSpecialty(readSpecs(snap, "martial arts"), cat)) {
+    options.push({ key: snap?.system?.abilities?.["martial arts"] != null ? "martial arts" : "martialarts", dots: readMA(snap) });
+  }
+  if (!cat || cat === "melee-blade") {
+    for (const name of ["fencing", "kenjutsu"]) {
+      const a = readArt(snap, name);
+      if (a.key) options.push(a);
+    }
+  }
+  return options.reduce((best, o) => (o.dots > best.dots ? o : best), options[0]);
+}
+
+/** Dots of the weapon technique's "(Ability)" — see weaponAbility. */
+export function weaponAbilityDots(snap, ctx = {}) {
+  return weaponAbility(snap, ctx).dots;
 }
 
 // ── Generic factory ─────────────────────────────────────────────────────────

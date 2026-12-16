@@ -17,6 +17,7 @@
  * ADR-019: entries are data; nothing here looks at actor types.
  */
 import { DURATION_LEVELS } from "./cast-effect.js";
+import { castText } from "./cast-text.js";
 
 export const EFFECTS_PATH = "systems/wodsystem/datasource/M20/effects.json";
 
@@ -41,17 +42,21 @@ export function effectCatalog() {
   return catalog ?? { effects: [], charts: {}, procedures: [] };
 }
 
-/** Load once. Missing / unreadable file → empty catalog (public install). */
+/**
+ * Load once. No file (404: a public install) → an empty catalog, kept. Any other failure (network,
+ * a bad response, unreadable JSON) → an empty catalog for now, tried again on the next call.
+ */
 export async function loadEffectCatalog(fetcher = globalThis.fetch) {
   if (catalog) return catalog;
   if (loading) return loading;
   loading = (async () => {
     try {
       const res = await fetcher(EFFECTS_PATH);
-      if (!res?.ok) return setEffectCatalog(null);
+      if (res?.status === 404) return setEffectCatalog(null);
+      if (!res?.ok) return normalize(null);
       return setEffectCatalog(await res.json());
     } catch {
-      return setEffectCatalog(null);
+      return normalize(null);
     } finally {
       loading = null;
     }
@@ -95,6 +100,22 @@ export function rememberPicks(effect, current = remembered) {
     out[r.id] = { pick: r.picked, label: r.label, optionLabel: o?.label ?? r.picked };
   }
   return out;
+}
+
+/**
+ * A procedure's value for an Effect: the one picked for it, else the book order's default for that
+ * procedure (HDYDT first — PROP-016 decision 1), else `fallback`.
+ */
+export function procedureValue(effect, key, fallback = null) {
+  const picked = effect?.procedures?.[key];
+  if (picked != null) return picked;
+  for (const p of effectCatalog().procedures ?? []) {
+    if (p.key !== key) continue;
+    const def = defaultRulingPick(p);
+    const opt = validOptions(p).find((o, i) => optionId(o, i) === def);
+    if (opt) return opt.value;
+  }
+  return fallback;
 }
 
 /** Book precedence when the GM hasn't picked: lower = preferred. */
@@ -278,9 +299,11 @@ export function effectNeeds(entry, { onSelf = true, targetCount = 1, area = fals
  * @param {Object} c — { onSelf, area, durationLevel, chartPick, kind, on }
  */
 export function castFromEffect(entry, ratings, { onSelf = true, area = false, durationLevel = null, chartPick = null, kind = null, on = null, subject = null, delayLevel = 0, picks = null } = {}) {
-  entry = withRulings(entry, picks);
   if (selfOnly(entry)) onSelf = true;
-  const spheres = spheresFor(entry, ratings, { onSelf, subject }) ?? sphereOptions(entry, { onSelf, subject })[0];
+  if (ratings) picks = fitPicks(entry, ratings, picks, { onSelf, subject });
+  entry = withRulings(entry, picks);
+  const met = ratings ? spheresFor(entry, ratings, { onSelf, subject }) : null;
+  const spheres = met ?? sphereOptions(entry, { onSelf, subject })[0];
   const p = entry.params ?? {};
   let result;
   if (entry.mechanic === "modifier") {
@@ -292,7 +315,10 @@ export function castFromEffect(entry, ratings, { onSelf = true, area = false, du
   } else {
     result = { kind: "other", on: "difficulty" };
   }
-  const level = durationLevel ?? entry.defaultDuration ?? 0;
+  // the Duration the window chose, if the picked book allows it (else the Effect's default)
+  const allowed = durationsFor(entry).map((d) => d.level);
+  const def = entry.defaultDuration ?? allowed[0] ?? 0;
+  const level = durationLevel != null && allowed.includes(Number(durationLevel)) ? Number(durationLevel) : def;
   const isArea = !!area && (entry.who ?? []).includes("area");
   const base = baseFor(entry, { onSelf: onSelf && !isArea, chartPick });
   const subj = (!onSelf || entry.subjectAlways) ? (subjectsFor(entry).find((s) => s.id === subject) ?? subjectsFor(entry)[0] ?? null) : null;
@@ -337,26 +363,51 @@ export function castFromEffect(entry, ratings, { onSelf = true, area = false, du
       ...(entry.illusion ? { illusion: entry.illusion } : {}),
       // PROP-016: where the books disagree — what was picked, and what's still the GM's to pick
       ...(entry._rulings ? { rulings: entry._rulings, procedures: entry._procedures ?? {}, rulingsPending: entry._rulings.some((r) => r.pending) } : {}),
+      // PROP-016 (Project Lead 2026-12-16): the picked book needs Spheres the caster lacks — Resolve waits
+      ...(ratings && !met ? { spheresUnmet: true } : {}),
     },
   };
 }
 
 /**
- * PROP-016: a declared cast with the GM's book picks applied (the Round Review and the resolution
- * use this same rebuild, so what the GM sees is what rolls). Recomputes the Spheres, the Effect's
- * numbers and its rulings; keeps the targets, Quintessence, Willpower, instruments and the result.
+ * PROP-016 (Project Lead 2026-12-16): a caster may declare an Effect if any book's version fits her
+ * Spheres. Rulings the GM hasn't picked for this cast move to the first option she can cast, when the
+ * default one doesn't fit — one ruling at a time, in order (HDYDT first, as the options are listed).
+ */
+function fitPicks(entry, ratings, picks, { onSelf, subject }) {
+  const fits = (p) => !!spheresFor(withRulings(entry, p), ratings, { onSelf, subject });
+  if (fits(picks)) return picks;
+  for (const r of rulingsFor(entry)) {
+    if (r.kind !== "effect" || picks?.[r.id] != null) continue;
+    const opts = validOptions(r).map((o, i) => optionId(o, i));
+    const rank = (id) => { const o = validOptions(r)[opts.indexOf(id)]; const k = BOOK_ORDER.indexOf(o?.source); return k < 0 ? BOOK_ORDER.length : k; };
+    for (const id of [...opts].sort((a, b) => rank(a) - rank(b))) {
+      const next = { ...(picks ?? {}), [r.id]: id };
+      if (fits(next)) return next;
+    }
+  }
+  return picks;
+}
+
+/**
+ * A declared catalog cast rebuilt from the catalog, with the GM's book picks applied (PROP-016). The
+ * Round Review and the resolution use this same rebuild, so what the GM sees is what rolls — and the
+ * player's copy of the Effect (written to her own Actor flags, ADR-024) is never trusted (ADR-017).
+ * Recomputes the Spheres, the result, the Duration, the Effect's numbers and its rulings from the
+ * player's window choices; keeps the targets, Quintessence, Willpower and instruments.
  * @param {Object} cast — declaration.cast (with effect.id, onSelf, area, effectChoices)
  * @param {Object|null} picks — rulingId → option id
  * @param {Object} ratings — the caster's Sphere ratings
- * @returns {Object} the cast (unchanged if the Effect has no rulings or isn't in the catalog)
+ * @returns {Object} the cast (unchanged if the Effect isn't in the catalog)
  */
 export function reruleCast(cast, picks, ratings) {
   const entry = findEffect(cast?.effect?.id);
-  if (!entry || !rulingsFor(entry).length) return cast;
+  if (!entry) return cast;
   const choices = cast.effectChoices ?? {};
   const built = castFromEffect(entry, ratings, { ...choices, onSelf: cast.onSelf !== false, area: !!cast.area, picks });
-  const effect = { ...cast.effect, ...built.effect };
-  const out = { ...cast, spheres: built.spheres, effect };
+  // the Effect comes from the catalog alone (no field of the player's copy survives)
+  const effect = { ...built.effect };
+  const out = { ...cast, spheres: built.spheres, effect, result: built.result, extraDuration: built.extraDuration ?? 0, area: !!built.area };
   // successes needed follow the Effect (a retry keeps what it carried — K-1)
   if (!cast.attempt) {
     const area = !!cast.area;
@@ -364,10 +415,10 @@ export function reruleCast(cast, picks, ratings) {
     out.needed = Math.max(1, Number(effect.base) || fallback) + Math.max(0, Math.trunc(Number(effect.delay) || 0));
   }
   // a difficulty the book fixes, under the picked book (other bases — a target's Willpower, the Gauntlet — stay)
+  // a base the picked book doesn't use comes off (the target's Willpower and the Gauntlet are worked out again in the round)
   const fixed = Number(effect.difficulty?.fixed);
-  const wasFixed = Number.isFinite(Number(cast.effect?.difficulty?.fixed));
-  if (Number.isFinite(fixed) && fixed > 0) out.difficultyBase = { value: fixed, label: `${effect.name}: difficulty ${fixed} (the book)` };
-  else if (wasFixed) delete out.difficultyBase;
+  if (Number.isFinite(fixed) && fixed > 0) out.difficultyBase = { value: fixed, label: castText("FixedDifficulty", "{name}: difficulty {n} (the book)", { name: effect.name, n: fixed }) };
+  else if (effect.difficulty !== "targetWillpower" && effect.difficulty !== "gauntlet") delete out.difficultyBase;
   return out;
 }
 
@@ -381,13 +432,13 @@ export function rulingSources(effect) {
 
 /** The cast window's choices, cleaned for storage on the declaration (ADR-024: player-written flags). */
 export function sanitizeEffectChoices(c = {}) {
-  const int = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const int = (v, max = 99) => Math.min(max, Math.max(0, Math.trunc(Number(v) || 0)));
   const str = (v) => (v == null || v === "" ? null : String(v).slice(0, 40));
   return {
     area: !!c.area,
-    durationLevel: int(c.durationLevel),
+    durationLevel: c.durationLevel == null || c.durationLevel === "" ? null : int(c.durationLevel, DURATION_LEVELS.length - 1),
     chartPick: c.chartPick == null ? null : int(c.chartPick),
     kind: str(c.kind), on: str(c.on), subject: str(c.subject),
-    delayLevel: int(c.delayLevel),
+    delayLevel: int(c.delayLevel, DELAY_LABELS.length - 1),
   };
 }

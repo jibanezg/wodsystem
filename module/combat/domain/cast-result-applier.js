@@ -20,6 +20,7 @@ import { CombatConditionApplicator } from "./combat-condition-applicator.js";
 import { CombatSnapshot } from "../combat-snapshot.js";
 import { SoakCalculator } from "./soak-calculator.js";
 import { resultModifier, durationInCombat, describeResult } from "./cast-effect.js";
+import { castText as tx } from "./cast-text.js";
 
 /** Conditions a cast can put on someone (status library ids). */
 export const CAST_CONDITIONS = [
@@ -48,7 +49,7 @@ export class CastResultApplier {
    * @param {string} [p.declarationId]
    * @returns {Promise<Array<{ name, applied, immune?, note }>>}
    */
-  static async apply({ caster, targets = [], result = {}, division, combat = null, declarationId = null, runningId = null }) {
+  static async apply({ caster, targets = [], result = {}, division, combat = null, declarationId = null, runningId = null, area = false }) {
     const out = [];
     if (!division?.ok || !result?.kind || result.kind === "other") return out;
     const round = combat?.round ?? 0;
@@ -64,8 +65,12 @@ export class CastResultApplier {
     };
     for (const target of targets.slice(0, division.targetsReached)) {
       if (!target) continue;
+      // A location reliquary (Earthbound) is only harmed by mass damage: it stops damage, nothing else
+      // (Project Lead 2026-12-16) — the soak rule, so the GM's "mass damage" call still gets through
       let immune = false;
-      try { immune = SoakCalculator.isImmune(CombatSnapshot.from(target), {}); } catch { /* partial data */ }
+      if (result.kind === "damage") {
+        try { immune = SoakCalculator.isImmune(CombatSnapshot.from(target), { isAoE: !!area }); } catch { /* partial data */ }
+      }
       if (immune) {
         out.push({ name: target.name, applied: false, immune: true });
         continue;
@@ -78,7 +83,7 @@ export class CastResultApplier {
           const [effect] = await target.createEmbeddedDocuments("ActiveEffect", [{
             name: `${label} — ${caster?.name ?? "magick"}`,
             img: result.kind === "help" ? "icons/svg/upgrade.svg" : "icons/svg/downgrade.svg",
-            description: `Cast by ${caster?.name ?? "?"}.`,
+            description: tx("CastBy", "Cast by {name}.", { name: caster?.name ?? "?" }),
             changes: [{ key: mod.key, mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2, value: String(mod.value) }],
             flags: { wodsystem: { createdBy: "cast", castEffect: { ...timerBase, kind: result.kind } } },
           }]) ?? [];
@@ -113,9 +118,18 @@ export class CastResultApplier {
     }
   }
 
+  /**
+   * Everyone who may carry this combat's cast timers: its combatants, and — so a target removed
+   * from the encounter isn't left with them for good — world actors and scene tokens holding timers.
+   */
   static #actors(combat) {
     const out = [];
-    combat?.combatants?.forEach?.((c) => { if (c?.actor && !out.includes(c.actor)) out.push(c.actor); });
+    const add = (a) => { if (a && !out.includes(a)) out.push(a); };
+    combat?.combatants?.forEach?.((c) => add(c?.actor));
+    const holds = (a) => (a?.getFlag?.("wodsystem", TIMERS) ?? []).some((t) => t.combatId === combat?.id)
+      || (a?.getFlag?.("wodsystem", RUNNING) ?? []).some((e) => e.combatId === combat?.id);
+    try { globalThis.game?.actors?.forEach?.((a) => { if (holds(a)) add(a); }); } catch { /* not ready */ }
+    try { for (const tk of globalThis.canvas?.tokens?.placeables ?? []) if (holds(tk.actor)) add(tk.actor); } catch { /* no canvas */ }
     return out;
   }
 

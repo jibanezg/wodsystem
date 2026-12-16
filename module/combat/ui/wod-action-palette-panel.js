@@ -7,6 +7,8 @@ import { WodCombatManager } from "../wod-combat-manager.js";
 import { WodManeuverPickerDialog } from "./wod-maneuver-picker-dialog.js";
 import { ManeuverRegistry } from "../domain/maneuver-registry.js";
 import { fireModeReasons } from "./fire-mode-gate.js";
+import { equippedRangedWeapon, loadedRounds } from "../domain/ranged-weapon.js";
+import { AttackRangedAction } from "../actions/attack-ranged-action.js";
 import { WodRollAdjustDialog } from "./wod-roll-adjust-dialog.js";
 import { describeAdjustment } from "../domain/combat-roll-adjustments.js";
 import { drunkenStyleGate } from "../domain/maneuver-gates.js";
@@ -803,6 +805,20 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
         const str = snap.system?.attributes?.strength ?? 0;
         pickerContext.weaponDamage = dmg.bonus + (dmg.addsStrength ? str : 0) + grip.damage;
         pickerContext.weaponDamageType = dmg.type ?? defaultDamageType(equippedWeapon.system?.weapon_category);
+        // BoS p.106: which "(Ability)" fits the weapon (Fencing / Kenjutsu: blades only)
+        pickerContext.weaponCategory = equippedWeapon.system?.weapon_category || null;
+      }
+    }
+    // Close combat with a short blade (Shiv, BoS p.108): the melee weapon's damage, kept apart from
+    // weaponDamage (a CQC Jab Pistol uses the gun, not the knife)
+    if (actionId === "attack-cqc") {
+      const actor = combatant.actor ?? combatant;
+      const blade = selectWeapon([...(actor.items ?? [])], "melee", null);
+      if (blade) {
+        const dmg = parseWeaponDamage(blade.system);
+        const str = CombatSnapshot.from(actor).system?.attributes?.strength ?? 0;
+        pickerContext.meleeWeaponDamage = dmg.bonus + (dmg.addsStrength ? str : 0);
+        pickerContext.meleeWeaponDamageType = dmg.type ?? defaultDamageType(blade.system?.weapon_category);
       }
     }
 
@@ -813,6 +829,18 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
       pickerContext.weaponKey = weaponKey;
       pickerContext.isGun = isGun;
       pickerContext.fireModeReasons = reasons;
+      // the chosen ranged weapon, for the techniques a marksman can use (BoS p.108: Lash, Spinning Bloodbath)
+      const actor = combatant.actor ?? combatant;
+      const ranged = equippedRangedWeapon([...(actor.items ?? [])], weaponKey);
+      if (ranged) {
+        pickerContext.weaponCategory = ranged.system?.weapon_category || null;
+        try {
+          const rc = AttackRangedAction.buildAttackContext(CombatSnapshot.from(actor), { weaponKey });
+          pickerContext.weaponDamage = rc.damageBase;
+          pickerContext.weaponDamageType = rc.damageType;
+        } catch { /* partial data */ }
+        if (isGun) pickerContext.rangedLoaded = loadedRounds(ranged.system);
+      }
     }
 
     // STORY-068: Open maneuver picker for CQC, Melee and Ranged attacks
@@ -836,6 +864,7 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
           difficulty: maneuverConfig.difficulty,
           weaponRating: maneuverConfig.damagePool,
           damageType: maneuverConfig.damageType,
+          ...(maneuverConfig.ownOpponentPenalty ? { ownOpponentPenalty: true } : {}),
           specialEffects: maneuverConfig.specialEffects ?? [],
           // Tier 3 fields
           appliesEffect: maneuverConfig.appliesEffect ?? null,

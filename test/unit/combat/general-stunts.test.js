@@ -119,18 +119,21 @@ describe('General Stunts', () => {
       expect(noStunts.map(m => m.id)).not.toContain("stillness-strike");
     });
 
-    it('appears when all gates met (Do 3+ & Willpower 5+)', () => {
+    it('appears when all gates met (Do 3+ & Willpower 5+), with a weapon in hand — a hand-to-hand weapon technique (BoS p.110)', () => {
       const snap = makeSnapshot({ do: 3 });
       snap.system.attributes.willpower = 5;
-      const available = reg.getAvailable("attack-cqc", snap, { stuntsEnabled: true });
+      const available = reg.getAvailable("attack-melee", snap, { stuntsEnabled: true, weaponDifficulty: 6 });
       expect(available.map(m => m.id)).toContain("stillness-strike");
+      expect(reg.getAvailable("attack-melee", snap, { stuntsEnabled: true }).map(m => m.id)).not.toContain("stillness-strike");
+      expect(reg.getAvailable("attack-cqc", snap, { stuntsEnabled: true, weaponDifficulty: 6 }).map(m => m.id)).not.toContain("stillness-strike");
     });
   });
 
   describe('Lightning Parry (R41)', () => {
-    it('requires Dex 3+ AND Melee 3+ AND stuntsEnabled', () => {
-      const available = reg.getAvailable("attack-melee", makeSnapshot(), { stuntsEnabled: true });
+    it('requires the weapon-technique prerequisite (Melee 3+ here), a weapon in hand, and stuntsEnabled', () => {
+      const available = reg.getAvailable("attack-melee", makeSnapshot(), { stuntsEnabled: true, weaponDifficulty: 6 });
       expect(available.map(m => m.id)).toContain("lightning-parry");
+      expect(reg.getAvailable("attack-melee", makeSnapshot(), { stuntsEnabled: true }).map(m => m.id)).not.toContain("lightning-parry");
     });
 
     it('excluded when stunts disabled', () => {

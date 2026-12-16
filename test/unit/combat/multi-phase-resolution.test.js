@@ -111,11 +111,11 @@ describe('Multi-Phase — ManeuverRegistry annotations', () => {
     registerManeuvers(registry);
   });
 
-  it('feint has secondPhase with diffReduction', () => {
+  it('feint has secondPhase without diffReduction (BoS p.107: the strike is difficulty 6)', () => {
     const config = registry.compute("feint", makeActor());
     expect(config.secondPhase).toBeDefined();
     expect(config.secondPhase.pool).toBe("dexterity+weaponAbility");
-    expect(config.secondPhase.diffReduction).toBe(true);
+    expect(config.secondPhase.diffReduction).toBeUndefined();
     expect(config.secondPhase.label).toBe("Strike");
     expect(config.twoAction).toBe(true);
   });
