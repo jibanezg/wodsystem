@@ -204,9 +204,9 @@ export class WodCastDialog {
 
     // Start: what's waiting to be carried on, the last cast, the favorites
     const attempt = actor.getFlag?.("wodsystem", "castAttempt");
-    const hasAttempt = !prefill && attempt && (!attempt.combatId || attempt.combatId === combat?.id);
+    const hasAttempt = attempt && (!attempt.combatId || attempt.combatId === combat?.id);
     const ritualFlag = actor.getFlag?.("wodsystem", "castRitual");
-    const hasRitual = !prefill && ritualFlag && (!ritualFlag.combatId || ritualFlag.combatId === combat?.id);
+    const hasRitual = ritualFlag && (!ritualFlag.combatId || ritualFlag.combatId === combat?.id);
     const lastCast = WodCastDialog.lastCast(actor);
     const favorites = WodCastDialog.savedCasts(actor);
     const startRow = (quick, label, hint, drop) => `<div class="wod-cast-start-row"><button type="button" class="wod-cast-start" data-quick="${esc(quick)}" title="${esc(hint ?? "")}">${esc(label)}</button>${drop ? `<a class="wod-cast-start-drop" data-drop="${esc(quick)}" title="${esc(drop)}">×</a>` : ""}</div>`;
@@ -215,14 +215,14 @@ export class WodCastDialog {
         <div class="wod-cast-start-main">
           <button type="button" class="wod-cast-start" data-go="list"${effects.length ? "" : " disabled"}>📖 ${esc(t("Flow.NewList"))}</button>
           <button type="button" class="wod-cast-start" data-go="free">✎ ${esc(t("Flow.NewOwn"))}</button>
-          ${lastCast && !prefill ? `<button type="button" class="wod-cast-start" data-quick="last" title="${esc(`${t("Flow.RecastHint")} — ${WodCastDialog.autoName(actor, lastCast)}`)}">↻ ${esc(t("Flow.RecastShort"))}</button>` : ""}
+          ${lastCast ? `<button type="button" class="wod-cast-start" data-quick="last" title="${esc(`${t("Flow.RecastHint")} — ${WodCastDialog.autoName(actor, lastCast)}`)}">↻ ${esc(t("Flow.RecastShort"))}</button>` : ""}
         </div>
         ${hasRitual ? startRow("ritual", game.i18n.format(ritualFlag.holding ? "WODSYSTEM.Combat.Cast.RitualHold" : "WODSYSTEM.Combat.Cast.RitualContinue",
           { name: ritualFlag.name ?? "", successes: ritualFlag.successes ?? 0, total: ritualFlag.total ?? 0, n: (ritualFlag.rolls ?? 0) + 1, max: ritualFlag.maxRolls ?? 0 }),
           game.i18n.format("WODSYSTEM.Combat.Cast.RitualHint", { name: ritualFlag.name ?? "", successes: ritualFlag.successes ?? 0, total: ritualFlag.total ?? 0 }), t("Flow.GiveUpRitual")) : ""}
         ${hasAttempt ? startRow("retry", game.i18n.format(attempt.carried ? "WODSYSTEM.Combat.Cast.Continue" : "WODSYSTEM.Combat.Cast.TryAgain", { n: attempt.failures }),
           game.i18n.format("WODSYSTEM.Combat.Cast.TryAgainHint", { name: attempt.name ?? "", carried: attempt.carried ?? 0 }), t("Flow.GiveUpAttempt")) : ""}
-        ${favorites.length && !prefill ? `<div class="wod-cast-line" title="${esc(t("Flow.FavoriteHint"))}"><strong>★</strong>
+        ${favorites.length ? `<div class="wod-cast-line" title="${esc(t("Flow.FavoriteHint"))}"><strong>★</strong>
           <span class="wod-cast-eff-box"><input type="text" class="wod-cast-fav-q" autocomplete="off" placeholder="${esc(t("Flow.FavoriteSearch", { n: favorites.length }))}">
           <div class="wod-cast-eff-list wod-cast-fav-list" hidden></div></span></div>` : ""}
       </section>`;
@@ -513,6 +513,8 @@ export class WodCastDialog {
       const castBtn = (dialogRef?.element ?? dialogRef)?.querySelector?.('button[data-action="cast"]');
       if (castBtn) castBtn.hidden = step === "start";
       refresh(form);
+      // the window fits the step (a long step, then back to the short start)
+      try { dialogRef?.setPosition?.({ height: "auto" }); } catch { /* not rendered yet */ }
     };
     let quickChoice = null;
     // nothing to cast yet: the start, an Effect not picked, no Sphere

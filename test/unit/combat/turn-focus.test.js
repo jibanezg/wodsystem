@@ -10,9 +10,9 @@ describe("Follow the turn — who pans, who gets it selected", () => {
     expect(TurnFocus.plan({ isOwner: true, hasPlayerOwner: true }, PLAYER)).toEqual({ pan: true, select: true });
     expect(TurnFocus.plan({ isOwner: false, hasPlayerOwner: true }, PLAYER)).toEqual({ pan: true, select: false });
   });
-  it("the GM pans every turn and selects only characters no player owns", () => {
+  it("the GM pans to and selects whoever's turn it is (the palette follows the selection)", () => {
     expect(TurnFocus.plan({ hasPlayerOwner: false }, GM)).toEqual({ pan: true, select: true });
-    expect(TurnFocus.plan({ hasPlayerOwner: true, hidden: true }, GM)).toEqual({ pan: true, select: false });
+    expect(TurnFocus.plan({ hasPlayerOwner: true, hidden: true }, GM)).toEqual({ pan: true, select: true });
   });
   it("players never go to a hidden combatant or a token they can't see", () => {
     expect(TurnFocus.plan({ hidden: true }, PLAYER)).toEqual({ pan: false, select: false });
@@ -42,5 +42,12 @@ describe("Follow the turn — on the map", () => {
     await TurnFocus.focus(combat({ sceneId: "other", isOwner: true, token: { object: token } }));
     expect(canvas.animatePan).not.toHaveBeenCalled();
     expect(token.control).not.toHaveBeenCalled();
+  });
+
+  it("finds the token by its id on the viewed scene when the combatant doesn't link it", async () => {
+    canvas.tokens = { get: vi.fn((id) => (id === "t1" ? token : null)) };
+    await TurnFocus.focus(combat({ sceneId: "s1", tokenId: "t1", isOwner: true, token: null }));
+    expect(canvas.animatePan).toHaveBeenCalled();
+    expect(token.control).toHaveBeenCalled();
   });
 });
