@@ -174,7 +174,7 @@ async function castEffect(effectId, { onTarget = true, two = false, choices = {}
 describe("19-2 — the GM's book picks reach the roll", () => {
   it("the declaration keeps the cast window's choices, cleaned", async () => {
     const { decl } = await castEffect("laptop", { choices: { durationLevel: "2", subject: "x".repeat(100), junk: 1 } });
-    expect(decl.cast.effectChoices).toEqual({ area: false, durationLevel: 2, chartPick: null, kind: null, on: null, subject: "x".repeat(40), delayLevel: 0, share: null });
+    expect(decl.cast.effectChoices).toEqual({ area: false, durationLevel: 2, chartPick: null, kind: null, on: null, subject: "x".repeat(40), delayLevel: 0, share: null, reach: {} });
   });
 
   it("by default HDYDT applies: Matter 4 sets the difficulty (4 + 3, +1 fast-casting = 8); chat records the book", async () => {

@@ -378,31 +378,7 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
       const maxActionCount = Math.max(1, bestPool);
       if (this._paletteState.declaredActionCount > maxActionCount) this._paletteState.declaredActionCount = maxActionCount;
 
-      // PROP-009: quick casts under Magic — the last cast and each saved one, 1 click
-      const castAction = enrichedGroups.flatMap(g => g.actions).find(a => a.actionId === "cast-effect");
-      if (castAction?.isValid) {
-        const group = enrichedGroups.find(g => g.actions.includes(castAction));
-        const actor = paletteCombatant.actor;
-        const quick = [];
-        // A ritual in progress (M20 pp.538–540): the next roll — or the turn holding a botch together
-        const ritual = actor.getFlag?.("wodsystem", WodCombatManager.RITUAL_FLAG);
-        if (ritual && (!ritual.combatId || ritual.combatId === game.combat?.id)) {
-          const v = { name: ritual.name ?? "", successes: ritual.successes ?? 0, total: ritual.total ?? 0, n: (ritual.rolls ?? 0) + 1, max: ritual.maxRolls ?? 0 };
-          quick.push({ ...castAction, quickCast: "ritual",
-            label: game.i18n.format(ritual.holding ? "WODSYSTEM.Combat.Cast.RitualHold" : "WODSYSTEM.Combat.Cast.RitualContinue", v),
-            hint: game.i18n.format("WODSYSTEM.Combat.Cast.RitualHint", v), displayPool: null });
-        }
-        // K-4: the last failed cast — try again (+1) or continue a partial success
-        const attempt = actor.getFlag?.("wodsystem", "castAttempt");
-        if (attempt && (!attempt.combatId || attempt.combatId === game.combat?.id)) {
-          quick.push({ ...castAction, quickCast: "retry",
-            label: game.i18n.format(attempt.carried ? "WODSYSTEM.Combat.Cast.Continue" : "WODSYSTEM.Combat.Cast.TryAgain", { n: attempt.failures }),
-            hint: game.i18n.format("WODSYSTEM.Combat.Cast.TryAgainHint", { name: attempt.name ?? "", carried: attempt.carried ?? 0 }), displayPool: null });
-        }
-        if (WodCastDialog.lastCast(actor)) quick.push({ ...castAction, quickCast: "last", label: game.i18n.localize("WODSYSTEM.Combat.Cast.LastCast"), hint: WodCastDialog.autoName(actor, WodCastDialog.lastCast(actor)), displayPool: null });
-        for (const sc of WodCastDialog.savedCasts(actor)) quick.push({ ...castAction, quickCast: sc.id, label: `★ ${sc.name}`, hint: game.i18n.localize("WODSYSTEM.Combat.Cast.QuickHint"), displayPool: null });
-        group.actions.splice(group.actions.indexOf(castAction) + 1, 0, ...quick);
-      }
+      // PROP-009: the last cast, favorites, a failed cast, a ritual — all inside the cast workflow (one button)
 
       const attackGroups = enrichedGroups.filter(g => g.id !== "defense");
       const defenseGroup = enrichedGroups.find(g => g.id === "defense");
@@ -569,25 +545,6 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
     el.querySelectorAll(".wod-btn:not([disabled]):not(.wod-btn-react)").forEach(btn => {
       btn.addEventListener("click", this._onDeclareAction.bind(this));
     });
-    // PROP-009: right-click a saved quick cast to remove it
-    el.querySelectorAll(".wod-btn[data-quick-cast]:not([data-quick-cast='last'])").forEach(btn => {
-      btn.addEventListener("contextmenu", async (ev) => {
-        ev.preventDefault();
-        const combatant = game.combat?.combatants?.get(el.querySelector(".wod-palette")?.dataset?.paletteCombatantId);
-        const actor = combatant?.actor;
-        if (!actor) return;
-        const ok = await foundry.applications?.api?.DialogV2?.confirm?.({
-          window: { title: game.i18n.localize("WODSYSTEM.Combat.Cast.RemoveTitle") },
-          content: `<p>${game.i18n.format("WODSYSTEM.Combat.Cast.RemoveQuestion", { name: foundry.utils.escapeHTML?.(btn.textContent.trim()) ?? "" })}</p>`,
-        }).catch(() => false);
-        if (!ok) return;
-        if (btn.dataset.quickCast === "retry") await actor.unsetFlag?.("wodsystem", "castAttempt"); // give up the failed cast
-        else if (btn.dataset.quickCast === "ritual") await WodCombatManager.abandonRitual(actor); // give the ritual up
-        else await WodCastDialog.forget(actor, btn.dataset.quickCast);
-        this.render();
-      });
-    });
-
     // --- Defense intent buttons ---
     el.querySelectorAll(".wod-btn-react:not([disabled])").forEach(btn => {
       btn.addEventListener("click", this._onDeclareDefense.bind(this));
@@ -747,9 +704,9 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
       return;
     }
 
-    // PROP-009: Cast Effect — a quick cast (1 click) or the cast window (one window, ≤ 4 clicks)
+    // PROP-009: Cast Effect — the cast workflow
     if (actionId === "cast-effect") {
-      await this.#declareCast(combatant, btn.dataset.quickCast ?? null, myDeclarations.length);
+      await this.#declareCast(combatant, myDeclarations.length);
       return;
     }
 
@@ -942,24 +899,19 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
   }
 
   /** PROP-009: declare a cast at the canvas targets (or self). */
-  async #declareCast(combatant, quickCastId, actionIndex) {
+  async #declareCast(combatant, actionIndex) {
     const actor = combatant.actor;
     let targets = [...(game.user?.targets ?? [])].map(t => t.actor).filter(Boolean);
+    // the cast workflow (Project Lead 2026-12-16): a new Effect, the last one, a favorite, a failed one, a ritual
+    const picked = await WodCastDialog.prompt(actor, { combat: combatant.combat ?? combatant.parent ?? game.combat, casterCombatantId: combatant.id, targets });
+    if (!picked) return; // closed: nothing declared
     let cast;
-    let picked = null;
-    if (quickCastId === "retry") cast = { continueAttempt: true };
-    else if (quickCastId === "ritual") cast = { continueRitual: true };
-    else if (quickCastId === "last") cast = WodCastDialog.lastCast(actor);
-    else if (quickCastId) cast = WodCastDialog.savedCasts(actor).find(c => c.id === quickCastId)?.cast ?? null;
-    if (!cast) {
-      // the canvas targets start picked; the window can add or remove anyone in the combat
-      picked = await WodCastDialog.prompt(actor, { combat: combatant.combat ?? combatant.parent ?? game.combat, casterCombatantId: combatant.id, targets });
-      if (!picked) return; // closed: nothing declared
+    if (picked.quick === "retry") cast = { continueAttempt: true };
+    else if (picked.quick === "ritual") cast = { continueRitual: true };
+    else {
       cast = picked.cast;
       targets = picked.targets ?? [];
     }
-    // PROP-014: a remembered catalog Effect is rebuilt for these targets
-    if (!picked && !cast.continueAttempt && !cast.continueRitual) cast = await WodCastDialog.rebuild(actor, cast, targets.map(t => t.id));
     const result = await WodCombatManager.queueAction(combatant, {
       actionId: "cast-effect",
       target: targets[0] ?? null,
@@ -974,7 +926,7 @@ export class WodActionPalettePanel extends HandlebarsApplicationMixin(Applicatio
       ui.notifications?.warn?.(result.error);
       return;
     }
-    if (!cast.continueAttempt && !cast.continueRitual) await WodCastDialog.remember(actor, cast, { save: !!picked?.save, name: picked?.saveName || null });
+    if (!cast.continueAttempt && !cast.continueRitual) await WodCastDialog.remember(actor, cast, { save: !!picked.save, name: picked.saveName || null });
     ui.notifications?.info?.(game.i18n.format("WODSYSTEM.Combat.Cast.Declared", {
       name: result?.maneuverLabel ?? "Cast", targets: (result?.cast?.targets ?? []).map(t => t.name).join(", "),
     }));

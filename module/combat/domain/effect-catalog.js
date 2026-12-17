@@ -19,6 +19,7 @@
 import { DURATION_LEVELS } from "./cast-effect.js";
 import { castText } from "./cast-text.js";
 import { Trie } from "../../services/trie.js";
+import { mergeSpheres } from "./target-reach.js";
 
 export const EFFECTS_PATH = "systems/wodsystem/datasource/M20/effects.json";
 
@@ -332,16 +333,15 @@ const selfOnly = (entry) => { const who = entry?.who ?? ["self", "targets"]; ret
 
 /**
  * HDYDT p.54 (L4054–4091) "Sharing Perceptions": a perception Effect (`sensory`) can be shared with willing
- * characters — by touch with nothing more, a yard or two away with Mind 2, farther with Correspondence 2
- * as well; "each new character requires one additional success". (Unwilling: Mind 3 — not built.)
+ * characters; "each new character requires one additional success". (Unwilling: Mind 3 — not built.)
+ * The Spheres it takes come with the targets (target-reach.js: by touch nothing, a yard or two Mind 2, farther
+ * Correspondence 2 as well) — the cast window works them out from where the targets stand.
+ * SHARE_MODES: the older cast window's picks, still read from saved casts.
  */
 export const SHARE_MODES = { touch: {}, near: { mind: 2 }, far: { mind: 2, correspondence: 2 } };
-export const shareMode = (entry, share) => (entry?.sensory && Object.hasOwn(SHARE_MODES, share ?? "") ? share : null);
-const withShare = (spheres, share) => {
-  const out = { ...(spheres ?? {}) };
-  for (const [k, v] of Object.entries(SHARE_MODES[share] ?? {})) out[k] = Math.max(Number(out[k]) || 0, v);
-  return out;
-};
+export const shareMode = (entry, share) => (entry?.sensory && (share === true || Object.hasOwn(SHARE_MODES, share ?? "")) ? true : null);
+/** The Spheres reaching the targets adds (sharing, out of sight — target-reach.js). */
+const reachOf = (share, reach) => mergeSpheres(typeof share === "string" ? SHARE_MODES[share] : {}, reach);
 
 export function effectNeeds(entry, { onSelf = true, targetCount = 1, area = false, durationLevel = 0, chartPick = null, delayLevel = 0, picks = null, share = null } = {}) {
   entry = withRulings(entry, picks);
@@ -365,15 +365,17 @@ export function effectNeeds(entry, { onSelf = true, targetCount = 1, area = fals
  * @param {Object} ratings — the caster's Sphere ratings
  * @param {Object} c — { onSelf, area, durationLevel, chartPick, kind, on }
  */
-export function castFromEffect(entry, ratings, { onSelf = true, area = false, durationLevel = null, chartPick = null, kind = null, on = null, subject = null, delayLevel = 0, picks = null, share = null } = {}) {
+export function castFromEffect(entry, ratings, { onSelf = true, area = false, durationLevel = null, chartPick = null, kind = null, on = null, subject = null, delayLevel = 0, picks = null, share = null, reach = null } = {}) {
+  const extra = reachOf(entry?.sensory ? share : null, reach);
   share = shareMode(entry, share);
   if (selfOnly(entry) || share) onSelf = true;
   if (ratings) picks = fitPicks(entry, ratings, picks, { onSelf, subject });
   entry = withRulings(entry, picks);
   const own = ratings ? spheresFor(entry, ratings, { onSelf, subject }) : null;
-  // sharing adds Mind 2 (and Correspondence 2 far away) to the Spheres she casts it with
-  const met = own && share ? (meets(withShare(own, share), ratings) ? withShare(own, share) : null) : own;
-  const spheres = met ?? withShare(sphereOptions(entry, { onSelf, subject })[0], share);
+  // reaching the targets adds Spheres: sharing (Mind 2, Correspondence 2 far away), out of sight (Correspondence)
+  const reached = (s) => mergeSpheres(s, extra);
+  const met = own && Object.keys(extra).length ? (meets(reached(own), ratings) ? reached(own) : null) : own;
+  const spheres = met ?? reached(sphereOptions(entry, { onSelf, subject })[0]);
   const p = entry.params ?? {};
   let result;
   if (entry.mechanic === "modifier") {
@@ -408,7 +410,7 @@ export function castFromEffect(entry, ratings, { onSelf = true, area = false, du
       name: entry.name,
       who: share ? ["self", "targets"] : (entry.who ?? ["self", "targets"]),
       ...(entry.sensory ? { sensory: true } : {}),
-      ...(share ? { share } : {}),
+      ...(share ? { share: true } : {}),
       chartRows: (entry.difficulty === "gauntlet") ? chartRows("gauntlet") : (base.chart ? chartRows(base.chart) : null),
       mechanic: entry.mechanic,
       mechanicBuilt: MECHANICS_BUILT.has(entry.mechanic),
@@ -513,7 +515,10 @@ export function sanitizeEffectChoices(c = {}) {
     durationLevel: c.durationLevel == null || c.durationLevel === "" ? null : int(c.durationLevel, DURATION_LEVELS.length - 1),
     chartPick: c.chartPick == null ? null : int(c.chartPick),
     kind: str(c.kind), on: str(c.on), subject: str(c.subject),
-    share: Object.hasOwn(SHARE_MODES, c.share ?? "") ? c.share : null,
+    share: c.share === true || Object.hasOwn(SHARE_MODES, c.share ?? "") ? true : null,
+    // the Spheres reaching the targets takes (target-reach.js); an old saved pick turns into its Spheres
+    reach: Object.fromEntries(Object.entries(reachOf(typeof c.share === "string" ? c.share : null, c.reach))
+      .filter(([k]) => k === "mind" || k === "correspondence").map(([k, v]) => [k, int(v, 5)])),
     delayLevel: int(c.delayLevel, DELAY_LABELS.length - 1),
   };
 }

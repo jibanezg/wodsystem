@@ -41,3 +41,16 @@
 .application.wod-cast-dialog .wod-cast-eff-item .hint { opacity: 0.7; font-size: 0.85em; }
 .application.wod-cast-dialog .wod-cast-eff-item.active, .application.wod-cast-dialog .wod-cast-eff-item:hover { background: rgba(120, 90, 200, 0.3); }
 .application.wod-cast-dialog .wod-cast-eff-list .hint { padding: 3px 6px; }
+/* The cast workflow (2026-12-16): one step at a time */
+.application.wod-cast-dialog .wod-cast-stepview[hidden] { display: none; }
+.application.wod-cast-dialog .wod-cast-crumbs { display: flex; gap: 4px; font-size: 0.85em; opacity: 0.75; margin-bottom: 4px; }
+.application.wod-cast-dialog .wod-cast-crumbs .on { font-weight: bold; opacity: 1; color: #b99cff; }
+.application.wod-cast-dialog .wod-cast-start-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.application.wod-cast-dialog .wod-cast-start-row button.wod-cast-start { flex: 1; text-align: left; height: auto; padding: 5px 8px; }
+.application.wod-cast-dialog .wod-cast-start-drop { cursor: pointer; font-weight: bold; opacity: 0.7; padding: 0 4px; }
+.application.wod-cast-dialog .wod-cast-start-drop:hover { opacity: 1; color: #c0392b; }
+.application.wod-cast-dialog .wod-cast-nav { display: flex; justify-content: space-between; gap: 6px; margin-top: 6px; }
+.application.wod-cast-dialog .wod-cast-nav[hidden], .application.wod-cast-dialog .wod-cast-nav button[hidden],
+.application.wod-cast-dialog button[data-action="cast"][hidden] { display: none; }
+.application.wod-cast-dialog .wod-cast-nav button { flex: 0 0 auto; width: auto; }
+.application.wod-cast-dialog .wod-cast-tgt-reach:empty { display: none; }

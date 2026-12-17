@@ -345,3 +345,22 @@ describe("Sharing a perception (HDYDT p.54) and buying any Duration (2026-12-16)
     expect(decl.cast.extraDuration).toBe(1);
   });
 });
+
+describe("Reaching the targets (book range; HDYDT p.54) — 2026-12-16", () => {
+  it("a shared perception with the reach Spheres the window worked out: Mind 2, Correspondence 2 far away", async () => {
+    outcomes = [{ successes: 2 }];
+    const { decl, res } = await castEffect("spot", { choices: { share: true, reach: { mind: 2 } } });
+    expect(decl.cast.spheres).toEqual({ entropy: 1, mind: 2 });
+    expect(decl.cast.targets.map((t) => t.name)).toEqual(["Ana", "Thug"]);
+    expect(decl.cast.effectChoices).toMatchObject({ share: true, reach: { mind: 2 } });
+    expect(res.cast.success).toBe(true);
+  });
+
+  it("out of sight: Correspondence joins the Spheres (refused when she lacks it)", async () => {
+    const built = castFromEffect(findEffect("scramble"), { mind: 3, correspondence: 3 }, { onSelf: false, reach: { correspondence: 3 } });
+    expect(built.spheres).toEqual({ mind: 3, correspondence: 3 });
+    expect(built.effect.spheresUnmet).toBeFalsy();
+    const { declared } = await castEffect("scramble", { choices: { reach: { correspondence: 3 } }, decision: { aware: false } });
+    expect(declared.error).toMatch(/ 0, not 3/);
+  });
+});
