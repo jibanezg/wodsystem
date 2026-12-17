@@ -212,16 +212,19 @@ export class WodCastDialog {
     const startRow = (quick, label, hint, drop) => `<div class="wod-cast-start-row"><button type="button" class="wod-cast-start" data-quick="${esc(quick)}" title="${esc(hint ?? "")}">${esc(label)}</button>${drop ? `<a class="wod-cast-start-drop" data-drop="${esc(quick)}" title="${esc(drop)}">×</a>` : ""}</div>`;
     const startStep = `
       <section class="wod-cast-stepview" data-step="start">
-        <div class="wod-cast-start-row"><button type="button" class="wod-cast-start" data-go="list"${effects.length ? "" : " disabled"}>📖 ${esc(t("Flow.NewList"))}</button></div>
-        <div class="wod-cast-start-row"><button type="button" class="wod-cast-start" data-go="free">✎ ${esc(t("Flow.NewOwn"))}</button></div>
+        <div class="wod-cast-start-main">
+          <button type="button" class="wod-cast-start" data-go="list"${effects.length ? "" : " disabled"}>📖 ${esc(t("Flow.NewList"))}</button>
+          <button type="button" class="wod-cast-start" data-go="free">✎ ${esc(t("Flow.NewOwn"))}</button>
+          ${lastCast && !prefill ? `<button type="button" class="wod-cast-start" data-quick="last" title="${esc(`${t("Flow.RecastHint")} — ${WodCastDialog.autoName(actor, lastCast)}`)}">↻ ${esc(t("Flow.RecastShort"))}</button>` : ""}
+        </div>
         ${hasRitual ? startRow("ritual", game.i18n.format(ritualFlag.holding ? "WODSYSTEM.Combat.Cast.RitualHold" : "WODSYSTEM.Combat.Cast.RitualContinue",
           { name: ritualFlag.name ?? "", successes: ritualFlag.successes ?? 0, total: ritualFlag.total ?? 0, n: (ritualFlag.rolls ?? 0) + 1, max: ritualFlag.maxRolls ?? 0 }),
           game.i18n.format("WODSYSTEM.Combat.Cast.RitualHint", { name: ritualFlag.name ?? "", successes: ritualFlag.successes ?? 0, total: ritualFlag.total ?? 0 }), t("Flow.GiveUpRitual")) : ""}
         ${hasAttempt ? startRow("retry", game.i18n.format(attempt.carried ? "WODSYSTEM.Combat.Cast.Continue" : "WODSYSTEM.Combat.Cast.TryAgain", { n: attempt.failures }),
           game.i18n.format("WODSYSTEM.Combat.Cast.TryAgainHint", { name: attempt.name ?? "", carried: attempt.carried ?? 0 }), t("Flow.GiveUpAttempt")) : ""}
-        ${lastCast && !prefill ? startRow("last", `↻ ${t("Flow.Recast", { name: WodCastDialog.autoName(actor, lastCast) })}`, t("Flow.RecastHint")) : ""}
-        ${favorites.length && !prefill ? `<div class="wod-cast-line"><strong>★ ${esc(t("Flow.Favorites"))}</strong></div>
-          ${favorites.map((f) => startRow(f.id, `★ ${f.name}`, t("Flow.FavoriteHint"), t("RemoveTitle"))).join("")}` : ""}
+        ${favorites.length && !prefill ? `<div class="wod-cast-line" title="${esc(t("Flow.FavoriteHint"))}"><strong>★</strong>
+          <span class="wod-cast-eff-box"><input type="text" class="wod-cast-fav-q" autocomplete="off" placeholder="${esc(t("Flow.FavoriteSearch", { n: favorites.length }))}">
+          <div class="wod-cast-eff-list wod-cast-fav-list" hidden></div></span></div>` : ""}
       </section>`;
 
     // Spheres (my own Effect): the Spheres and what it does
@@ -549,7 +552,7 @@ export class WodCastDialog {
         if (!form) return;
         // Enter casts only when there is something to cast (the search box handles its own Enter)
         form.addEventListener("keydown", (ev) => {
-          if (ev.key !== "Enter" || ev.target?.tagName === "TEXTAREA" || ev.target?.classList?.contains("wod-cast-eff-q")) return;
+          if (ev.key !== "Enter" || ev.target?.tagName === "TEXTAREA" || ev.target?.classList?.contains("wod-cast-eff-q") || ev.target?.classList?.contains("wod-cast-fav-q")) return;
           const why = notReady(form);
           if (!why) return;
           ev.preventDefault();
@@ -558,6 +561,58 @@ export class WodCastDialog {
           const next = form.querySelector(".wod-cast-next");
           if (state.mode && next && !next.hidden) next.click();
         }, true);
+        // Favorites: found by typing (many favorites stay one line) — ↑ ↓ Enter, click; × removes one
+        const favQ = form.querySelector(".wod-cast-fav-q");
+        const favList = form.querySelector(".wod-cast-fav-list");
+        let favActive = 0;
+        function favShow() {
+          if (!favQ || !favList) return;
+          const words = favQ.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+          const hits = favorites.filter((f) => {
+            const name = String(f.name ?? "").toLowerCase();
+            const parts = name.split(/[^\p{L}\p{N}]+/u);
+            return words.every((w) => name.startsWith(w) || parts.some((p) => p.startsWith(w)));
+          });
+          favList.innerHTML = hits.length
+            ? hits.map((f) => `<div class="wod-cast-eff-item wod-cast-fav-item" data-id="${esc(f.id)}">★ ${esc(f.name)} <a class="wod-cast-start-drop" data-drop="${esc(f.id)}" title="${esc(t("RemoveTitle"))}">×</a></div>`).join("")
+            : `<div class="hint">${esc(t("Flow.FavoriteNone"))}</div>`;
+          favActive = 0;
+          favList.querySelector(".wod-cast-fav-item")?.classList.add("active");
+          favList.hidden = false;
+        }
+        const favPick = (id) => { quickChoice = id; dialog.close(); };
+        if (favQ && favList) {
+          favQ.addEventListener("focus", favShow);
+          favQ.addEventListener("input", favShow);
+          favQ.addEventListener("blur", () => { favList.hidden = true; });
+          favQ.addEventListener("keydown", (ev) => {
+            const items = [...favList.querySelectorAll(".wod-cast-fav-item")];
+            if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+              ev.preventDefault();
+              if (favList.hidden) return favShow();
+              if (!items.length) return;
+              items[favActive]?.classList.remove("active");
+              favActive = (favActive + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+              items[favActive].classList.add("active");
+              items[favActive].scrollIntoView({ block: "nearest" });
+            } else if (ev.key === "Enter") {
+              ev.preventDefault();
+              ev.stopPropagation();
+              if (!favList.hidden && items[favActive]) favPick(items[favActive].dataset.id);
+            } else if (ev.key === "Escape" && !favList.hidden) {
+              ev.preventDefault();
+              ev.stopPropagation();
+              favList.hidden = true;
+            }
+          });
+          // mousedown keeps the box focused; × is handled by the click below, a name picks it
+          favList.addEventListener("mousedown", (ev) => {
+            const item = ev.target.closest(".wod-cast-fav-item");
+            if (!item) return;
+            ev.preventDefault();
+            if (!ev.target.closest(".wod-cast-start-drop")) favPick(item.dataset.id);
+          });
+        }
         // Start: a new Effect (from the list / my own), or carry something on
         form.querySelector('[data-step="start"]')?.addEventListener("click", async (ev) => {
           const drop = ev.target.closest(".wod-cast-start-drop");
@@ -566,7 +621,14 @@ export class WodCastDialog {
             const q = drop.dataset.drop;
             if (q === "ritual") await game.wod?.combat?.abandonRitual?.(actor); // give the ritual up
             else if (q === "retry") await actor.unsetFlag?.("wodsystem", "castAttempt"); // give up the failed cast
-            else await WodCastDialog.forget(actor, q);
+            else {
+              await WodCastDialog.forget(actor, q);
+              const i = favorites.findIndex((f) => f.id === q);
+              if (i >= 0) favorites.splice(i, 1);
+              if (!favorites.length) form.querySelector(".wod-cast-fav-q")?.closest(".wod-cast-line")?.remove();
+              else favShow();
+              return;
+            }
             drop.closest(".wod-cast-start-row")?.remove();
             return;
           }

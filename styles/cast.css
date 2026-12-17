@@ -54,3 +54,6 @@
 .application.wod-cast-dialog button[data-action="cast"][hidden] { display: none; }
 .application.wod-cast-dialog .wod-cast-nav button { flex: 0 0 auto; width: auto; }
 .application.wod-cast-dialog .wod-cast-tgt-reach:empty { display: none; }
+.application.wod-cast-dialog .wod-cast-start-main { display: flex; gap: 6px; margin: 3px 0 6px; }
+.application.wod-cast-dialog .wod-cast-start-main button.wod-cast-start { flex: 1 1 0; height: auto; padding: 6px 4px; white-space: normal; }
+.application.wod-cast-dialog .wod-cast-fav-item { display: flex; justify-content: space-between; align-items: center; }
