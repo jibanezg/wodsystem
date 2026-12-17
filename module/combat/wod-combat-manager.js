@@ -2704,6 +2704,8 @@ export class WodCombatManager {
       ...(cast.asRitual || ritual ? { asRitual: true } : {}), // the player's choice (Project Lead 2026-12-16)
       ...(attempt ? { attempt: { failures: attempt.failures, carried: attempt.carried } } : {}),
       ...(effect ? { effect, area } : {}),
+      // an Effect of her own, marked on the targets as a status effect (the player's tick; Project Lead 2026-12-16)
+      ...(!effect && cast.asStatus ? { asStatus: { name: String(cast.statusName ?? cast.asStatus?.name ?? "").trim().slice(0, 60) || null } } : {}),
       ...(difficultyBase ? { difficultyBase } : {}),
       note: String(cast.note ?? "").slice(0, 300),
       targets,
@@ -3090,9 +3092,10 @@ export class WodCombatManager {
             if (!b.bound) { applied.push({ name: t.name, applied: false, resisted: true }); continue; }
           }
         }
-        if (narrative) { applied.push({ name: t.name, applied: true }); continue; } // the Storyteller describes it
+        if (narrative && !cast.asStatus) { applied.push({ name: t.name, applied: true }); continue; } // the Storyteller describes it
         const r = await CastResultApplier.apply({
           caster: actor, targets: [t], result: cast.result,
+          status: cast.asStatus ? { name: cast.asStatus.name ?? cast.name ?? null, note: cast.note ?? "" } : null,
           division: { ...division, targetsReached: 1, strength: Math.max(0, division.strength - cm) },
           combat, declarationId: context.declarationId ?? null, runningId, area: !!cast.area,
         });

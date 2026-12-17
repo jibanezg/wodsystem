@@ -51,6 +51,7 @@ export class WodCastDialog {
     const keep = { spheres: cast.spheres, result: cast.result, instrumentIds: cast.instrumentIds ?? [], quintessence: cast.quintessence ?? 0,
       willpower: !!cast.willpower, extraDuration: cast.extraDuration ?? 0, note: cast.note ?? "", name: cast.name ?? null,
       concentrate: !!cast.concentrate,
+      asStatus: !!cast.asStatus, statusName: cast.statusName ?? "",
       // PROP-014: a catalog Effect is rebuilt from the catalog when cast again (targets may differ)
       effectId: cast.effect?.id ?? null, effectChoices: cast.effectChoices ?? null, area: !!cast.area, effect: cast.effect ?? null };
     await actor.setFlag("wodsystem", LAST_CAST_FLAG, keep);
@@ -283,6 +284,8 @@ export class WodCastDialog {
       <section class="wod-cast-stepview" data-step="other" hidden>
         <div class="wod-cast-line"><label title="${esc(t("AsRitualHint"))}"><input type="checkbox" name="asRitual" ${last.asRitual ? "checked" : ""}> 🕯 ${t("AsRitual")}</label></div>
         <div class="wod-cast-line wod-cast-ritual-line hint"></div>
+        <div class="wod-cast-line wod-cast-free" title="${esc(t("AsStatusHint"))}"><label><input type="checkbox" name="asStatus" ${last.asStatus ? "checked" : ""}> ${t("AsStatus")}</label>
+          <input type="text" name="statusName" placeholder="${esc(t("StatusNamePlaceholder"))}" value="${esc(last.statusName ?? "")}"></div>
         <div class="wod-cast-line"><label title="${esc(t("ConcentrateHint"))}"><input type="checkbox" name="concentrate" ${last.concentrate ? "checked" : ""}> ${t("Concentrate")}</label></div>
         <div class="wod-cast-line"><input type="text" name="note" placeholder="${esc(t("NotePlaceholder"))}" value="${esc(last.note ?? "")}" style="width:100%"></div>
         <div class="wod-cast-line"><label><input type="checkbox" name="save"> ★ ${t("Save")}</label> <input type="text" name="saveName" placeholder="${esc(t("SaveNamePlaceholder"))}" style="flex:1"></div>
@@ -351,6 +354,9 @@ export class WodCastDialog {
         spheres: mergeSpheres(ownSpheres(form, null), reachFor(form, null)),
         result: { kind: state.kind, on: state.on, condition: state.kind === "condition" ? field(form, "condition")?.value : null },
         extraDuration: state.dur,
+        // marked on the targets as a status effect (Project Lead 2026-12-16); a condition already is one
+        asStatus: state.kind !== "condition" && !!field(form, "asStatus")?.checked,
+        statusName: field(form, "statusName")?.value?.trim() ?? "",
         ...common,
       };
     };
@@ -484,6 +490,9 @@ export class WodCastDialog {
       form.querySelectorAll(".wod-cast-kind").forEach((b) => b.classList.toggle("on", b.dataset.kind === state.kind));
       form.querySelectorAll(".wod-cast-on").forEach((b) => b.classList.toggle("on", b.dataset.on === state.on));
       form.querySelectorAll(".wod-cast-sub").forEach((row) => { row.style.display = row.dataset.for.split(" ").includes(state.kind) ? "" : "none"; });
+      // a Condition already is a status effect: no tick for it
+      const statusRow = field(form, "asStatus")?.closest(".wod-cast-line");
+      if (statusRow && state.mode === "free") statusRow.style.display = state.kind === "condition" ? "none" : "";
       const d = form.querySelector(".wod-cast-dur"); if (d) d.textContent = state.dur;
       if (state.mode !== "free") return;
       const cast = read(form);

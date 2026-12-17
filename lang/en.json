@@ -1556,6 +1556,9 @@
         "Self": "yourself",
         "ExtraTargets": "(each target after the first costs 1 success)",
         "AddTarget": "+ Add a target…",
+        "AsStatus": "Mark the targets with a status effect",
+        "AsStatusHint": "Your own Effect shows on each target as a status effect (on the token and the sheet) and goes away when its Duration runs out. Help / Hinder keep their modifier; Other is a marker the Storyteller describes. A Condition already is one.",
+        "StatusNamePlaceholder": "Its name (optional)",
         "Flow": {
           "NewList": "Cast an Effect from the list",
           "NewOwn": "Cast an Effect of my own",

@@ -50,4 +50,14 @@ describe("Follow the turn — on the map", () => {
     expect(canvas.animatePan).toHaveBeenCalled();
     expect(token.control).toHaveBeenCalled();
   });
+
+  it("the map loading during an encounter (login, reload) goes to whose turn it is", async () => {
+    const handlers = {};
+    globalThis.Hooks = { on: (name, fn) => { handlers[name] = fn; } };
+    TurnFocus.registerHooks();
+    combat({ sceneId: "s1", isOwner: true, token: { object: token } });
+    await handlers.canvasReady();
+    expect(canvas.animatePan).toHaveBeenCalledWith(expect.objectContaining({ x: 100, y: 200 }));
+    expect(token.control).toHaveBeenCalled();
+  });
 });

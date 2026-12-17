@@ -1,5 +1,6 @@
 /**
- * Follow the turn: when the turn changes in an encounter, each screen pans to the token whose turn it is,
+ * Follow the turn: when the turn changes in an encounter (and when the map loads — login, reload, scene
+ * change — during one), each screen pans to the token whose turn it is,
  * and it gets selected for whoever plays it and for the GM (whose action palette follows the selection).
  * Players never pan to a token they can't see.
  * A per-user setting (Follow the turn) switches it off.
@@ -9,6 +10,8 @@ import { WodSettings } from "../../settings/wod-settings.js";
 export class TurnFocus {
   static registerHooks() {
     Hooks.on("combatStart", (combat) => { TurnFocus.focus(combat); });
+    // logging in, reloading, or opening the encounter's scene: straight to whose turn it is
+    Hooks.on("canvasReady", () => { if (game.combat?.started) TurnFocus.focus(game.combat); });
     Hooks.on("updateCombat", (combat, changes) => {
       if (!changes || !("turn" in changes || "round" in changes)) return;
       TurnFocus.focus(combat);

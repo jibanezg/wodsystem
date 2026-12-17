@@ -38,6 +38,9 @@ export const CAST_CONDITIONS = [
 const TIMERS = "castTimers";
 export const RUNNING = "runningEffects";
 
+/** The status a marked cast carries (so the token shows it; not one of the system's conditions). */
+export const CAST_MARK_STATUS = "wodCastMark";
+
 export class CastResultApplier {
   /**
    * @param {Object} p
@@ -47,11 +50,14 @@ export class CastResultApplier {
    * @param {Object} p.division — divideSuccesses() output (ok, targetsReached, duration, strength)
    * @param {Object} [p.combat]
    * @param {string} [p.declarationId]
+   * @param {{ name?: string|null, note?: string }} [p.status] — an Effect of the player's own, marked on the
+   *   targets as a status effect (Project Lead 2026-12-16: when the player ticks it) — shown on the token,
+   *   gone when the Duration runs out; "Other" gets a marker with no modifiers
    * @returns {Promise<Array<{ name, applied, immune?, note }>>}
    */
-  static async apply({ caster, targets = [], result = {}, division, combat = null, declarationId = null, runningId = null, area = false }) {
+  static async apply({ caster, targets = [], result = {}, division, combat = null, declarationId = null, runningId = null, area = false, status = null }) {
     const out = [];
-    if (!division?.ok || !result?.kind || result.kind === "other") return out;
+    if (!division?.ok || !result?.kind || (result.kind === "other" && !status)) return out;
     const round = combat?.round ?? 0;
     const { rounds, endsWithCombat } = runningId ? { rounds: null, endsWithCombat: true } : durationInCombat(division.duration);
     const timerBase = {
@@ -76,7 +82,20 @@ export class CastResultApplier {
         continue;
       }
       try {
-        if (result.kind === "help" || result.kind === "hinder") {
+        if (result.kind === "other") {
+          // the player's own Effect, marked: no modifiers, the Storyteller describes what it does
+          const name = status.name || describeResult(result, division);
+          const [effect] = await target.createEmbeddedDocuments("ActiveEffect", [{
+            name: `${name} — ${caster?.name ?? "magick"}`,
+            img: "icons/svg/aura.svg",
+            description: [tx("CastBy", "Cast by {name}.", { name: caster?.name ?? "?" }), status.note ?? ""].filter(Boolean).join(" "),
+            statuses: [CAST_MARK_STATUS],
+            changes: [],
+            flags: { wodsystem: { createdBy: "cast", castEffect: { ...timerBase, kind: "mark" } } },
+          }]) ?? [];
+          await CastResultApplier.#addTimer(target, { ...timerBase, kind: "effect", effectId: effect?.id ?? null });
+          out.push({ name: target.name, applied: true, note: name });
+        } else if (result.kind === "help" || result.kind === "hinder") {
           const mod = resultModifier(result.kind, result.on, division.strength);
           if (!mod) { out.push({ name: target.name, applied: false }); continue; }
           const label = describeResult(result, division);
@@ -86,9 +105,10 @@ export class CastResultApplier {
             ? { on: mod.key.endsWith("pool") ? "dice" : "difficulty", value: mod.value }
             : null;
           const [effect] = await target.createEmbeddedDocuments("ActiveEffect", [{
-            name: `${label} — ${caster?.name ?? "magick"}`,
+            name: `${status?.name || label} — ${caster?.name ?? "magick"}`,
             img: result.kind === "help" ? "icons/svg/upgrade.svg" : "icons/svg/downgrade.svg",
-            description: tx("CastBy", "Cast by {name}.", { name: caster?.name ?? "?" }),
+            description: [tx("CastBy", "Cast by {name}.", { name: caster?.name ?? "?" }), status?.note ?? ""].filter(Boolean).join(" "),
+            ...(status ? { statuses: [CAST_MARK_STATUS] } : {}), // marked: shown on the token
             changes: nextAttack ? [] : [{ key: mod.key, mode: globalThis.CONST?.ACTIVE_EFFECT_MODES?.ADD ?? 2, value: String(mod.value) }],
             flags: { wodsystem: { createdBy: "cast", castEffect: { ...timerBase, kind: result.kind, ...(nextAttack ? { nextAttack, max: result.max ?? null } : {}) } } },
           }]) ?? [];

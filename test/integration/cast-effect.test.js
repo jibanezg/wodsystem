@@ -308,6 +308,29 @@ describe("Cast Effect — resolution", () => {
     expect(enableCore).toHaveBeenCalledWith(expect.objectContaining({ id: "thug" }), "stunned", expect.stringMatching(/^cast-/), null);
   });
 
+  it("an Effect of her own, ticked: a marked status effect on the target, gone when it runs out (2026-12-16)", async () => {
+    outcomes = [{ successes: 2 }];
+    const { thug, combat, res } = await cast({ result: { kind: "other" }, extra: { asStatus: true, statusName: "Glowing aura", note: "He glows." } });
+    expect(res.cast.success).toBe(true);
+    expect(thug.effects).toHaveLength(1);
+    expect(thug.effects[0]).toMatchObject({ name: "Glowing aura — Ana", statuses: ["wodCastMark"], changes: [] });
+    expect(thug.effects[0].description).toContain("He glows.");
+    combat.round = 2;
+    await CastResultApplier.expire(combat);
+    expect(thug.effects).toHaveLength(0);
+  });
+
+  it("not ticked: Other stays the Storyteller's, nothing on the target; Hinder ticked keeps its modifier, named", async () => {
+    outcomes = [{ successes: 2 }];
+    const plain = await cast({ result: { kind: "other" } });
+    expect(plain.thug.effects).toHaveLength(0);
+    outcomes = [{ successes: 3 }];
+    const { thug } = await cast({ result: { kind: "hinder", on: "difficulty" }, extra: { asStatus: true, statusName: "Heavy limbs" } });
+    expect(thug.effects[0]).toMatchObject({ name: "Heavy limbs — Ana", statuses: ["wodCastMark"] });
+    const mods = new WodActiveEffectProvider().getModifiers(CombatSnapshot.from(thug), { rollType: "attack" });
+    expect(mods).toEqual([expect.objectContaining({ type: "difficulty", value: 3 })]);
+  });
+
   it("a failed cast applies nothing; fewer successes than needed fails too", async () => {
     outcomes = [{ successes: 1 }];
     const { thug, res } = await cast({ decision: { needed: 2 } }); // the GM: this Effect needs 2
