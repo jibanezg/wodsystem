@@ -282,7 +282,7 @@ export function describeResult(result = {}, division = null) {
     const DUR = { turn: "until next turn", scene: "the scene", day: "1 day", story: "1 story", sixMonths: "6 months", storyteller: "Storyteller's option", permanent: "permanent", running: "while concentrating" };
     if (DUR[division.duration]) parts.push(tx(`Duration.${division.duration}`, DUR[division.duration]));
   }
-  if (result.uses === "attack" && (kind === "help" || kind === "hinder")) parts.push(tx("ForNextAttack", "on the next attack only"));
+  if (result.uses === "attack" && (kind === "help" || kind === "hinder")) parts.push(tx("OnAttacks", "on attacks"));
   return parts.join(", ");
 }
 

@@ -13,6 +13,7 @@ import { sphereName, sphereRatings } from "../domain/mage-traits.js";
 import { loadEffectCatalog, reruleCast, rememberPicks, rememberedRulings, setRememberedRulings } from "../domain/effect-catalog.js"; // PROP-016
 import { WodSettings } from "../../settings/wod-settings.js";
 import { ensureCastStyles } from "./wod-cast-dialog.js";
+import { castTotal, needsRitual } from "../domain/ritual.js";
 
 /**
  * WodRoundReviewDialog — GM overview of all queued declarations before resolution.
@@ -96,6 +97,23 @@ export class WodRoundReviewDialog {
         try { return reruleCast(decl.cast, d.rulingPicks ?? null, sphereRatings(actor?.system)); } catch { return decl.cast; }
       };
       const rulingsPending = (decl) => !!ruledCast(decl).effect?.rulingsPending;
+      // A ritual carried on keeps its classification (the GM can change it)
+      for (const decl of sorted) {
+        const v = decl.actionId === "cast-effect" && decl.cast?.ritual?.continuing ? decl.cast.ritual.vulgarity : null;
+        if (v) castDecisions.set(decl.id, { vulgarity: v });
+      }
+      // Project Lead 2026-12-16: more successes than her dice → a ritual over consecutive turns, if the GM allows it here
+      const ritualNeeded = (decl, d = castDecisions.get(decl.id) ?? {}) => {
+        if (decl.cast?.ritual?.continuing) return null;
+        const cast = ruledCast(decl, d);
+        const total = castTotal({ needed: d.needed ?? cast.needed, targets: (decl.cast.targets ?? []).length, area: !!decl.cast.area, extraDuration: decl.cast.extraDuration });
+        const pool = adjustments.get(decl.id)?.pool ?? decl.pool;
+        return needsRitual(total, pool) ? { total, pool } : null;
+      };
+      const ritualPending = (decl) => !!ritualNeeded(decl) && !castDecisions.get(decl.id)?.ritual;
+      // Interference (M20 p.539): someone attacks the caster this round — the GM's tick, pre-ticked then
+      const attacked = (decl) => sorted.some(x => !removed.has(x.id) && x.combatantId !== decl.combatantId
+        && x.targetCombatantId === decl.combatantId && x.actionId !== "cast-effect");
       // PROP-016 (Project Lead 2026-12-16): the picked book needs Spheres the caster lacks
       const spheresUnmet = (decl) => !!ruledCast(decl).effect?.spheresUnmet;
       // HDYDT optional "A Bit of Spirit?" — on for this cast? (the GM's tick, else this mage's last choice)
@@ -116,6 +134,21 @@ export class WodRoundReviewDialog {
             ${BELIEVABILITY.map(b => `<option value="${b.id}" ${b.id === level ? "selected" : ""}>${escHtml(ct(`Believability.${b.id}`))} (${b.difficulty})</option>`).join("")}</select></label>
           ${level ? `<select class="wod-rr-disbelief-method" ${methods.length > 1 ? "" : "disabled"}>${methods.map(m => `<option value="${m}" ${m === method ? "selected" : ""}>${escHtml(ct(`DisbeliefMethod.${m}`))}</option>`).join("")}</select>` : ""}
         </div>`;
+      };
+      const ritualRow = (decl, d) => {
+        const r = decl.cast.ritual;
+        const interference = (show) => show ? `<label title="${escHtml(ct("InterferenceHint"))}"><input type="checkbox" class="wod-rr-cast-interference" ${(d.interference ?? attacked(decl)) ? "checked" : ""}> ${escHtml(ct("Interference"))}</label>` : "";
+        if (r?.continuing) {
+          return `<div class="wod-rr-cast-ritual">🕯 ${escHtml(ct("RitualProgress", { successes: r.successes, total: r.total, rolls: r.rolls, max: r.maxRolls, penalty: r.penalty }))}
+            ${r.holding ? `<span style="color:#b8742a">${escHtml(ct("RitualHolding"))}</span>` : ""} ${interference(true)}</div>`;
+        }
+        const need = ritualNeeded(decl, d);
+        if (!need) return "";
+        const btn = (v, label) => `<button type="button" class="wod-rr-cast-ritual-pick" data-ritual="${v}" style="width:auto; padding:0 8px; line-height:1.6; ${d.ritual === v ? "font-weight:bold; border-width:2px" : ""}">${escHtml(label)}</button>`;
+        return `<div class="wod-rr-cast-ritual" title="${escHtml(ct("RitualHint"))}">🕯 ${escHtml(ct("Ritual", need))}
+          ${btn("allow", ct("RitualAllow"))} ${btn("deny", ct("RitualDeny"))}
+          ${d.ritual ? "" : `<span class="wod-rr-cast-pending" style="color:#b8742a">${escHtml(ct("RitualPick"))}</span>`}
+          ${interference(d.ritual === "allow")}</div>`;
       };
       // Fast-casting (+1 in a fight) doesn't apply to martial-arts / Do practitioners or weapon instruments (C 2214–2216)
       const fastCastRow = (decl, d) => {
@@ -193,6 +226,12 @@ export class WodRoundReviewDialog {
             ui.notifications?.warn?.(game.i18n.format("WODSYSTEM.Combat.Cast.Review.RulingsPending", { n: undecided.length }));
             return;
           }
+          // …and a ritual in a fight is the GM's call (Project Lead 2026-12-16)
+          const ritualUndecided = sorted.filter(d => d.actionId === "cast-effect" && d.cast && !removed.has(d.id) && ritualPending(d));
+          if (ritualUndecided.length) {
+            ui.notifications?.warn?.(game.i18n.format("WODSYSTEM.Combat.Cast.Review.RitualBlock", { n: ritualUndecided.length }));
+            return;
+          }
           // …and a book whose Spheres the caster lacks can't be cast: pick another book, or remove the cast
           const unmet = sorted.filter(d => d.actionId === "cast-effect" && d.cast && !removed.has(d.id) && spheresUnmet(d));
           if (unmet.length) {
@@ -243,7 +282,10 @@ export class WodRoundReviewDialog {
 
         // Unclassified casts count as coincidental (warned on Resolve All)
         for (const decl of sorted.filter(d => d.actionId === "cast-effect" && d.cast)) {
-          castDecisions.set(decl.id, { vulgarity: "coincidental", ...(castDecisions.get(decl.id) ?? {}) });
+          const cur = castDecisions.get(decl.id) ?? {};
+          castDecisions.set(decl.id, { vulgarity: "coincidental", ...cur,
+            // interference as shown (pre-ticked when the caster is attacked this round)
+            ...((decl.cast.ritual?.continuing || cur.ritual === "allow") && cur.interference == null ? { interference: attacked(decl) } : {}) });
         }
         resolve({ resolved: doResolve, adjustments, pauseOn, vetos, rollAdjustments, massDamage, castDecisions });
       };
@@ -335,6 +377,7 @@ export class WodRoundReviewDialog {
             <i class="fas fa-circle-info wod-rr-cast-rules" data-tooltip="${escHtml(ct("ClassRules"))}" data-tooltip-direction="UP" style="cursor:help; opacity:0.75"></i>
           </div>
           ${decl.cast.effect?.vulgarity ? `<div class="wod-rr-cast-vhint hint">${escHtml(ct("ClassHint", { v: ct(`ClassName.${decl.cast.effect.vulgarity}`), note: decl.cast.effect.vulgarityNote ?? "" }))}</div>` : ""}
+          ${ritualRow(rawDecl, d)}
           ${rulingsRow(decl, d)}
           ${mindRow(decl, d)}
           ${trainingRow(decl)}
@@ -596,6 +639,10 @@ export class WodRoundReviewDialog {
             const existing = adjustments.get(declId) ?? {};
             const n = parseInt(e.target.value, 10); // a cleared box: back to the system's number
             adjustments.set(declId, { ...existing, pool: Number.isFinite(n) ? n : null });
+            // a cast: the dice decide whether it's a ritual
+            const castDecl = row.classList.contains("wod-rr-cast") ? sorted.find(d => d.id === declId) : null;
+            const body = castDecl ? row.querySelector(".wod-rr-cast-body") : null;
+            if (body) body.innerHTML = castDetails(castDecl);
           });
 
           row.querySelector(".wod-rr-diff")?.addEventListener("change", (e) => {
@@ -646,6 +693,12 @@ export class WodRoundReviewDialog {
               if (step) {
                 const needed = Math.max(1, (cur.needed ?? ruledCast(decl).needed ?? 1) + Number(step.dataset.d));
                 castDecisions.set(declId, { ...cur, needed });
+                redraw();
+                return;
+              }
+              const rit = ev.target.closest(".wod-rr-cast-ritual-pick");
+              if (rit) {
+                castDecisions.set(declId, { ...cur, ritual: rit.dataset.ritual });
                 redraw();
                 return;
               }
@@ -703,6 +756,10 @@ export class WodRoundReviewDialog {
                 const existing = adjustments.get(declId);
                 if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
                 redraw();
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-cast-interference")) {
+                castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), interference: !!ev.target.checked });
                 return;
               }
               if (ev.target.classList.contains("wod-rr-cast-aware-box")) {

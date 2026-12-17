@@ -8,7 +8,7 @@ import { WodCombatActionRegistry } from '../../module/combat/wod-combat-action-r
 import { registerActions } from '../../module/combat/actions/register-actions.js';
 import { ManeuverRegistry, registerManeuvers } from '../../module/combat/domain/maneuver-registry.js';
 import { RollRecord } from '../../module/record/roll-record.js';
-import { setEffectCatalog, castFromEffect, effectNeeds, findEffect, availableEffects, isProposed } from '../../module/combat/domain/effect-catalog.js';
+import { setEffectCatalog, castFromEffect, effectNeeds, findEffect, availableEffects, isProposed, durationsFor } from '../../module/combat/domain/effect-catalog.js';
 
 vi.mock('../../module/settings/wod-settings.js', () => ({
   WodSettings: {
@@ -26,8 +26,8 @@ const CATALOG = {
       base: { self: 1, source: "stated" }, durations: [0, 1], defaultDuration: 1, mechanic: "traitBoost" },
     { id: "fireball", name: "Fireball", group: "Forces", spheres: { forces: 3, prime: 2 }, who: ["targets", "area"],
       base: { others: 3, source: "stated" }, durations: [0], mechanic: "damage" },
-    { id: "spot", name: "Spot Weakness", group: "Entropy", spheres: { entropy: 1 }, who: ["self"],
-      base: { self: 1, source: "stated" }, durations: [0], mechanic: "modifier", params: { kind: "help", on: "difficulty", max: 3 } },
+    { id: "spot", name: "Spot Weakness", group: "Entropy", spheres: { entropy: 1 }, who: ["self"], sensory: true,
+      base: { self: 1, source: "stated" }, durations: [0], mechanic: "modifier", params: { kind: "help", on: "difficulty", max: 3, uses: "attack" } },
     { id: "alter", name: "Alter Probability", group: "Entropy", spheres: { entropy: 2 }, who: ["self", "targets"],
       base: { self: 1, others: 2, source: "proposed" }, durations: [0, 1, 2], mechanic: "modifier", params: { kinds: ["help", "hinder"], on: ["dice", "difficulty"] } },
     { id: "sleep", name: "Sleep Spell (compel)", group: "Life", spheres: { life: 3 }, who: ["targets"],
@@ -133,8 +133,8 @@ beforeEach(() => {
 const RATINGS = { mind: 3, forces: 3, prime: 2, entropy: 2, spirit: 3, life: 3, time: 4 };
 
 /** Ana casts a catalog Effect; the round resolves with the GM's decision. */
-async function castEffect(effectId, { targets = (w) => [w.thug], choices = {}, decision = {}, thugOpts = {} } = {}) {
-  const ana = makeMage({ id: "ana", name: "Ana", spheres: RATINGS });
+async function castEffect(effectId, { targets = (w) => [w.thug], choices = {}, decision = {}, thugOpts = {}, anaOpts = {} } = {}) {
+  const ana = makeMage({ id: "ana", name: "Ana", spheres: RATINGS, ...anaOpts });
   const thug = makeMage({ id: "thug", name: "Thug", enlightenment: 0, ...thugOpts });
   const thug2 = makeMage({ id: "thug2", name: "Thug 2", enlightenment: 0 });
   const cA = makeCombatant(ana, 9);
@@ -200,7 +200,7 @@ describe("Effect catalog — difficulty and resolution (PROP-014)", () => {
 
   it("…against several targets the usual scale applies, and each extra target adds a success", async () => {
     outcomes = [{ successes: 4 }];
-    const { res, thug, thug2 } = await castEffect("scramble", { targets: (w) => [w.thug, w.thug2], decision: { aware: false } });
+    const { res, thug, thug2 } = await castEffect("scramble", { targets: (w) => [w.thug, w.thug2], decision: { aware: false }, anaOpts: { enlightenment: 5 } }); // Arete 5: one roll can reach it (more than her dice would be a ritual)
     expect(areteRolls()[0].difficulty).toBe(7); // Mind 3 + 3 coincidental + 1
     expect(res.cast).toMatchObject({ success: true, neededTotal: 4 });
     expect(thug.effects).toHaveLength(1);
@@ -217,19 +217,20 @@ describe("Effect catalog — difficulty and resolution (PROP-014)", () => {
   it("Spot Weakness: −1 difficulty per success, at most −3", async () => {
     outcomes = [{ successes: 5 }];
     const { ana } = await castEffect("spot", { targets: () => [] });
-    expect(ana.effects[0].changes[0]).toMatchObject({ key: "system.modifiers.difficulty", value: "-3" });
+    // attacks only (Magick Enhances Violence): the marker holds the −3 for every attack while it lasts
+    expect(ana.effects[0].flags.wodsystem.castEffect.nextAttack).toMatchObject({ on: "difficulty", value: -3 });
   });
 
   it("Step Sideways: the GM's place on the Gauntlet chart sets the difficulty and the successes needed", async () => {
     outcomes = [{ successes: 5 }];
-    const { res } = await castEffect("sideways", { targets: () => [], decision: { chartPick: 4 } }); // Downtown
+    const { res } = await castEffect("sideways", { targets: () => [], decision: { chartPick: 4 }, anaOpts: { enlightenment: 5 } }); // Downtown; Arete 5: one roll can reach it (more than her dice would be a ritual)
     expect(areteRolls()[0].difficulty).toBe(9); // Gauntlet 8 + 1 fast-casting
     expect(res.cast).toMatchObject({ success: true, needed: 5 });
   });
 
   it("…until the GM picks, Most Urban", async () => {
     outcomes = [{ successes: 4 }];
-    const { decl, res } = await castEffect("sideways", { targets: () => [] });
+    const { decl, res } = await castEffect("sideways", { targets: () => [], anaOpts: { enlightenment: 5 } }); // Arete 5: one roll can reach it (more than her dice would be a ritual)
     expect(decl.cast.needed).toBe(4);
     expect(areteRolls()[0].difficulty).toBe(8); // 7 + 1
     expect(res.cast.success).toBe(true);
@@ -306,10 +307,41 @@ describe("Effect catalog — groups A and D (2026-12-16)", () => {
     expect(built.spheres).toEqual({ forces: 3, prime: 2, time: 4 });
     expect(built.effect).toMatchObject({ delay: 1, delayLabel: "for a scene" });
     outcomes = [{ successes: 4 }];
-    const { res, decl, thug } = await castEffect("scramble", { choices: { delayLevel: 1 }, decision: { aware: false } });
+    const { res, decl, thug } = await castEffect("scramble", { choices: { delayLevel: 1 }, decision: { aware: false }, anaOpts: { enlightenment: 5 } }); // Arete 5: one roll can reach it (more than her dice would be a ritual)
     expect(decl.cast.needed).toBe(4); // 3 + a scene
     expect(res.cast).toMatchObject({ success: true });
     expect(res.cast.resultText).toMatch(/hangs for a scene/);
     expect(thug.effects).toHaveLength(0);
+  });
+});
+
+describe("Sharing a perception (HDYDT p.54) and buying any Duration (2026-12-16)", () => {
+  it("shared a yard or two away: +Mind 2, the caster perceives too, each other character +1 success", async () => {
+    outcomes = [{ successes: 2 }];
+    const { decl, res, ana, thug } = await castEffect("spot", { choices: { share: "near" } });
+    expect(decl.cast.spheres).toEqual({ entropy: 1, mind: 2 });
+    expect(decl.cast.targets.map((t) => t.name)).toEqual(["Ana", "Thug"]);
+    expect(res.cast.neededTotal).toBe(2); // 1 for herself + 1 for Thug
+    expect(res.cast.success).toBe(true);
+    for (const a of [ana, thug]) expect(a.effects.some((e) => e.flags?.wodsystem?.castEffect?.nextAttack)).toBe(true);
+  });
+
+  it("farther needs Correspondence 2 as well — without it she can't declare it", async () => {
+    expect(castFromEffect(findEffect("spot"), RATINGS, { share: "far" })).toMatchObject({ spheres: { entropy: 1, mind: 2, correspondence: 2 }, effect: { spheresUnmet: true } });
+    const { declared } = await castEffect("spot", { choices: { share: "far" } });
+    expect(declared.error).toMatch(/ 0, not 2/); // the mock names every Sphere "x"
+  });
+
+  it("not shared: a perception stays the caster's own, whoever was targeted", async () => {
+    const { decl } = await castEffect("spot");
+    expect(decl.cast.targets.map((t) => t.name)).toEqual(["Ana"]);
+    expect(decl.cast.spheres).toEqual({ entropy: 1 });
+  });
+
+  it("any Effect can buy a longer Duration, one success per level", async () => {
+    expect(durationsFor(findEffect("spot")).map((d) => d.level)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(effectNeeds(findEffect("spot"), { onSelf: true, durationLevel: 1 })).toMatchObject({ total: 2 });
+    const { decl } = await castEffect("spot", { targets: () => [], choices: { durationLevel: 1 } });
+    expect(decl.cast.extraDuration).toBe(1);
   });
 });

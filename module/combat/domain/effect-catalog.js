@@ -235,10 +235,16 @@ export function isProposed(entry) {
   return !entry?.approved && /proposed/.test(String(entry?.base?.source ?? ""));
 }
 
-/** The durations the Effect allows: [{ level, label }] */
+/**
+ * The durations the caster can buy: [{ level, label }]. Dividing Successes (M20, on in this game) lets any
+ * Effect last longer, one success per level (Project Lead 2026-12-16: every Effect offers the whole list).
+ * It starts at the Effect's shortest under the picked book — HDYDT's senses last at least the scene (p.52).
+ */
 export function durationsFor(entry) {
-  const levels = Array.isArray(entry?.durations) && entry.durations.length ? entry.durations : [0];
-  return levels.filter((l) => l >= 0 && l < DURATION_LEVELS.length).map((level) => ({ level, label: DURATION_LABELS[level] }));
+  const listed = (Array.isArray(entry?.durations) && entry.durations.length ? entry.durations : [0])
+    .map(Number).filter((l) => Number.isInteger(l) && l >= 0 && l < DURATION_LEVELS.length);
+  const from = listed.length ? Math.min(...listed) : 0;
+  return DURATION_LEVELS.map((_, level) => level).filter((l) => l >= from).map((level) => ({ level, label: DURATION_LABELS[level] }));
 }
 
 /** A chart's rows ({ label, value, difficulty? }) */
@@ -277,9 +283,23 @@ export function baseFor(entry, { onSelf = true, chartPick = null } = {}) {
 /** An Effect only for the caster is on herself, whoever is targeted. */
 const selfOnly = (entry) => { const who = entry?.who ?? ["self", "targets"]; return !who.includes("targets") && !who.includes("area"); };
 
-export function effectNeeds(entry, { onSelf = true, targetCount = 1, area = false, durationLevel = 0, chartPick = null, delayLevel = 0, picks = null } = {}) {
+/**
+ * HDYDT p.54 (L4054–4091) "Sharing Perceptions": a perception Effect (`sensory`) can be shared with willing
+ * characters — by touch with nothing more, a yard or two away with Mind 2, farther with Correspondence 2
+ * as well; "each new character requires one additional success". (Unwilling: Mind 3 — not built.)
+ */
+export const SHARE_MODES = { touch: {}, near: { mind: 2 }, far: { mind: 2, correspondence: 2 } };
+export const shareMode = (entry, share) => (entry?.sensory && Object.hasOwn(SHARE_MODES, share ?? "") ? share : null);
+const withShare = (spheres, share) => {
+  const out = { ...(spheres ?? {}) };
+  for (const [k, v] of Object.entries(SHARE_MODES[share] ?? {})) out[k] = Math.max(Number(out[k]) || 0, v);
+  return out;
+};
+
+export function effectNeeds(entry, { onSelf = true, targetCount = 1, area = false, durationLevel = 0, chartPick = null, delayLevel = 0, picks = null, share = null } = {}) {
   entry = withRulings(entry, picks);
-  if (selfOnly(entry)) { onSelf = true; targetCount = 1; area = false; }
+  // shared perceptions: the caster's own base, +1 success for each character she shares with
+  if (shareMode(entry, share)) { onSelf = true; area = false; } else if (selfOnly(entry)) { onSelf = true; targetCount = 1; area = false; }
   const base = baseFor(entry, { onSelf: onSelf && !area, chartPick }); // an area is something else
   const steps = [{ label: base.label + (base.proposed ? " — proposed" : ""), value: base.value }];
   const extraTargets = area ? 0 : Math.max(0, (Number(targetCount) || 1) - 1);
@@ -298,19 +318,22 @@ export function effectNeeds(entry, { onSelf = true, targetCount = 1, area = fals
  * @param {Object} ratings — the caster's Sphere ratings
  * @param {Object} c — { onSelf, area, durationLevel, chartPick, kind, on }
  */
-export function castFromEffect(entry, ratings, { onSelf = true, area = false, durationLevel = null, chartPick = null, kind = null, on = null, subject = null, delayLevel = 0, picks = null } = {}) {
-  if (selfOnly(entry)) onSelf = true;
+export function castFromEffect(entry, ratings, { onSelf = true, area = false, durationLevel = null, chartPick = null, kind = null, on = null, subject = null, delayLevel = 0, picks = null, share = null } = {}) {
+  share = shareMode(entry, share);
+  if (selfOnly(entry) || share) onSelf = true;
   if (ratings) picks = fitPicks(entry, ratings, picks, { onSelf, subject });
   entry = withRulings(entry, picks);
-  const met = ratings ? spheresFor(entry, ratings, { onSelf, subject }) : null;
-  const spheres = met ?? sphereOptions(entry, { onSelf, subject })[0];
+  const own = ratings ? spheresFor(entry, ratings, { onSelf, subject }) : null;
+  // sharing adds Mind 2 (and Correspondence 2 far away) to the Spheres she casts it with
+  const met = own && share ? (meets(withShare(own, share), ratings) ? withShare(own, share) : null) : own;
+  const spheres = met ?? withShare(sphereOptions(entry, { onSelf, subject })[0], share);
   const p = entry.params ?? {};
   let result;
   if (entry.mechanic === "modifier") {
     const kinds = p.kinds ?? [p.kind ?? "help"];
     const ons = Array.isArray(p.on) ? p.on : [p.on ?? "difficulty"];
     result = { kind: kinds.includes(kind) ? kind : kinds[0], on: ons.includes(on) ? on : ons[0], ...(p.max ? { max: p.max } : {}),
-      // Magick Enhances Violence: the bonus is for the one attack it was cast for (C 2194–2196)
+      // Magick Enhances Violence: the bonus lowers "the attack itself" (C 2194–2196) — attacks only
       ...(p.uses === "attack" ? { uses: "attack" } : {}) };
   } else if (entry.mechanic === "condition") {
     result = { kind: "condition", on: "difficulty", condition: p.condition };
@@ -336,7 +359,9 @@ export function castFromEffect(entry, ratings, { onSelf = true, area = false, du
     effect: {
       id: entry.id,
       name: entry.name,
-      who: entry.who ?? ["self", "targets"],
+      who: share ? ["self", "targets"] : (entry.who ?? ["self", "targets"]),
+      ...(entry.sensory ? { sensory: true } : {}),
+      ...(share ? { share } : {}),
       chartRows: (entry.difficulty === "gauntlet") ? chartRows("gauntlet") : (base.chart ? chartRows(base.chart) : null),
       mechanic: entry.mechanic,
       mechanicBuilt: MECHANICS_BUILT.has(entry.mechanic),
@@ -441,6 +466,7 @@ export function sanitizeEffectChoices(c = {}) {
     durationLevel: c.durationLevel == null || c.durationLevel === "" ? null : int(c.durationLevel, DURATION_LEVELS.length - 1),
     chartPick: c.chartPick == null ? null : int(c.chartPick),
     kind: str(c.kind), on: str(c.on), subject: str(c.subject),
+    share: Object.hasOwn(SHARE_MODES, c.share ?? "") ? c.share : null,
     delayLevel: int(c.delayLevel, DELAY_LABELS.length - 1),
   };
 }

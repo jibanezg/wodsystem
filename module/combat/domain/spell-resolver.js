@@ -78,7 +78,9 @@ export class SpellResolver {
     const success = !botch && division.ok;
 
     // Paradox (R09): a vulgar Effect costs it whether it succeeds or fails; a botch costs more
-    const paradoxResult = await SpellResolver.#accumulateParadox(caster, config, areteRoll, success);
+    // (a ritual roll: the caller charges it once, when the ritual ends — M20 pp.539–540)
+    const paradoxResult = config.deferParadox ? { addedAmount: 0, backlashTriggered: false }
+      : await SpellResolver.#accumulateParadox(caster, config, areteRoll, success);
 
     return {
       areteRoll,

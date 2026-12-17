@@ -174,7 +174,7 @@ async function castEffect(effectId, { onTarget = true, two = false, choices = {}
 describe("19-2 — the GM's book picks reach the roll", () => {
   it("the declaration keeps the cast window's choices, cleaned", async () => {
     const { decl } = await castEffect("laptop", { choices: { durationLevel: "2", subject: "x".repeat(100), junk: 1 } });
-    expect(decl.cast.effectChoices).toEqual({ area: false, durationLevel: 2, chartPick: null, kind: null, on: null, subject: "x".repeat(40), delayLevel: 0 });
+    expect(decl.cast.effectChoices).toEqual({ area: false, durationLevel: 2, chartPick: null, kind: null, on: null, subject: "x".repeat(40), delayLevel: 0, share: null });
   });
 
   it("by default HDYDT applies: Matter 4 sets the difficulty (4 + 3, +1 fast-casting = 8); chat records the book", async () => {
@@ -191,7 +191,7 @@ describe("19-2 — the GM's book picks reach the roll", () => {
 
   it("a pick changes the successes needed", async () => {
     outcomes = [{ successes: 3 }];
-    let r = await castEffect("extent", { decision: { rulingPicks: { "extent-cost": "text" } } });
+    let r = await castEffect("extent", { decision: { rulingPicks: { "extent-cost": "text" } }, anaOpts: { enlightenment: 5 } }); // Arete 5: one roll can reach it (more than her dice would be a ritual)
     expect(r.res.cast).toMatchObject({ needed: 4, success: false });
     rollCalls.length = 0;
     outcomes = [{ successes: 3 }];

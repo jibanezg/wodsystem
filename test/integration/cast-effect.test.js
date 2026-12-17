@@ -180,24 +180,28 @@ describe("Cast Effect — a bonus for one attack (Magick Enhances Violence, 2026
     return rollCalls.find((r) => r.rollType === "attack") ?? rollCalls[0];
   };
 
-  it("Spot Weakness: −1 per success on the next attack only, then gone; other rolls untouched", async () => {
+  it("Spot Weakness: −1 per success on every attack while it lasts, nothing else; gone when the turn is up", async () => {
     outcomes = [{ successes: 3 }];
     const { ana, thug, combat, res } = await cast({ result: { kind: "help", on: "difficulty", max: 3, uses: "attack" }, spheres: { forces: 1 }, targets: ({ ana }) => [ana] });
     expect(res).toBeTruthy();
     const marker = ana.effects.find((e) => e.flags?.wodsystem?.castEffect?.nextAttack);
     expect(marker).toBeTruthy();
-    expect(marker.changes).toEqual([]); // changes no roll by itself
-    expect(marker.name).toMatch(/next attack only/);
+    expect(marker.changes).toEqual([]); // no other roll is touched
+    expect(marker.name).toMatch(/on attacks/);
 
     const cA = combat.combatants.get("cbt-ana");
-    const first = await attack(combat, cA, thug);
+    const first = await attack(combat, cA, thug); // round 1 (cast this round: until the end of the next)
     expect(first.steps?.some((st) => /magick on this attack \(Ana\)/.test(st.label) && st.value === -3)).toBe(true);
+    const again = await attack(combat, cA, thug); // still round 1: a second attack gets it too
+    expect(again.difficulty).toBe(first.difficulty);
+    combat.round = 2;
+    const next = await attack(combat, cA, thug); // the next turn: still on, then it comes off
+    expect(next.difficulty).toBe(first.difficulty);
     expect(ana.effects.some((e) => e.flags?.wodsystem?.castEffect?.nextAttack)).toBe(false);
-    expect((ana.getFlag("wodsystem", "castTimers") ?? []).length).toBe(0);
-
-    const second = await attack(combat, cA, thug);
-    expect(second.steps?.some((st) => /magick on this attack/.test(st.label))).toBe(false);
-    expect(second.difficulty).toBe(first.difficulty + 3);
+    combat.round = 3;
+    const after = await attack(combat, cA, thug);
+    expect(after.steps?.some((st) => /magick on this attack/.test(st.label))).toBe(false);
+    expect(after.difficulty).toBe(first.difficulty + 3);
   });
 
   it("an ordinary help still lasts the turn on every roll", async () => {
@@ -390,7 +394,7 @@ describe("Cast Effect — Dividing Successes (Table 9)", () => {
 
   it("extra duration: 1 success buys the scene, 2 a day — a day outlasts the combat", async () => {
     outcomes = [{ successes: 4 }];
-    const { thug, combat, res } = await cast({ extra: { extraDuration: 2 } });
+    const { thug, combat, res } = await cast({ extra: { extraDuration: 2 }, casterOpts: { enlightenment: 5 } }); // Arete 5: one roll can reach it (more than her dice would be a ritual)
     expect(res.cast.resultText).toBe("Hinder +2 difficulty, 1 day");
     await CastResultApplier.endCombat(combat);
     expect(thug.effects).toHaveLength(1);
@@ -597,5 +601,124 @@ describe("Cast Effect — corrections K-1…K-5 (PROP-014)", () => {
     await WodCombatManager.queueAction(cA, { actionId: "cast-effect", target: thug, cast: { spheres: { forces: 2 }, result: { kind: "hinder" }, targets: [thug] } });
     const cm = await WodCombatManager.queueDefense(cA, "countermagick");
     expect(cm.error).toMatch(/CountermagickAlone|full action/);
+  });
+});
+
+describe("Rituals in a fight (M20 pp.538–540; Project Lead 2026-12-16)", () => {
+  // Hinder on two targets for a day: 2 (the GM's number) + 1 target + 2 Duration = 5 successes from 3 dice
+  const RITUAL = { targets: ({ thug, thug2 }) => [thug, thug2], extra: { extraDuration: 2 } };
+  const paradox = (a) => Number(a.system.advantages.paradox.current) || 0;
+  const flag = (a) => a.getFlag("wodsystem", "castRitual");
+  async function nextTurn(combat, { decision = {}, outcome = null, declare = true } = {}) {
+    combat.round += 1;
+    rollCalls.length = 0;
+    if (outcome) outcomes = [outcome];
+    const cA = combat.combatants.get("cbt-ana");
+    if (declare) {
+      const declared = await WodCombatManager.queueAction(cA, { actionId: "cast-effect", cast: { continueRitual: true } });
+      expect(declared?.error).toBeUndefined();
+    }
+    const decl = WodCombatManager.getActionQueue(combat).find((d) => d.actionId === "cast-effect");
+    const round = await WodCombatManager.resolveRound(combat, { castDecisions: new Map(decl ? [[decl.id, { vulgarity: "coincidental", ...decision }]] : []) });
+    return { decl, res: round.resolutions.find((r) => r.actionId === "cast-effect") };
+  }
+
+  it("more successes than her dice waits for the GM's call; denied, nothing rolls", async () => {
+    let r = await cast({ ...RITUAL, decision: { needed: 2 } });
+    expect(r.res.skipped).toBe(true);
+    expect(r.res.skipReason).toMatch(/needs 5 successes from 3 dice — a ritual needs the GM's call/);
+    expect(areteRolls()).toHaveLength(0);
+    r = await cast({ ...RITUAL, decision: { needed: 2, ritual: "deny" } });
+    expect(r.res.skipReason).toMatch(/the GM says no ritual in this fight/);
+    expect(areteRolls()).toHaveLength(0);
+    expect(flag(r.ana)).toBeNull();
+  });
+
+  it("allowed: successes add up over consecutive turns; a failed roll is +1; the extra Paradox goes away when it works", async () => {
+    outcomes = [{ successes: 2 }];
+    const { ana, thug, thug2, combat, res } = await cast({ ...RITUAL, decision: { needed: 2, ritual: "allow" } });
+    expect(res.cast).toMatchObject({ success: false, ritual: { outcome: "continue", successes: 2, total: 5, rolls: 1, maxRolls: 8 } });
+    expect(res.cast.resultText).toBe("Ritual: 2/5 successes after roll 1 of 8");
+    expect(thug.effects).toHaveLength(0);
+    const firstDiff = areteRolls()[0].difficulty;
+
+    let t = await nextTurn(combat, { outcome: { successes: 0 } }); // failed roll: +1 from now on
+    expect(t.decl.cast.ritual).toMatchObject({ continuing: true, successes: 2 });
+    expect(t.res.cast.ritual).toMatchObject({ successes: 2, rolls: 2, penalty: 1 });
+    expect(paradox(ana)).toBe(1); // every roll after the first: a point
+
+    t = await nextTurn(combat, { outcome: { successes: 3 } });
+    expect(areteRolls()[0].difficulty).toBe(firstDiff + 1);
+    expect(areteRolls()[0].steps.some((st) => /ritual/.test(st.label) && st.value === 1)).toBe(true);
+    expect(t.res.cast).toMatchObject({ success: true });
+    expect(thug.effects).toHaveLength(1);
+    expect(thug2.effects).toHaveLength(1);
+    expect(paradox(ana)).toBe(0); // the two extra points went away
+    expect(flag(ana)).toBeNull();
+  });
+
+  it("a turn without a ritual roll ends it: the successes are lost, the extra Paradox goes away", async () => {
+    outcomes = [{ successes: 2 }];
+    const { ana, combat } = await cast({ ...RITUAL, decision: { needed: 2, ritual: "allow" } });
+    await nextTurn(combat, { outcome: { successes: 1 } });
+    expect(paradox(ana)).toBe(1);
+    await nextTurn(combat, { declare: false });
+    expect(flag(ana)).toBeNull();
+    expect(paradox(ana)).toBe(0);
+  });
+
+  it("a botch: the next turn holds it together (1 Willpower, 1 success, +1); a second botch is disaster with every extra point", async () => {
+    outcomes = [{ successes: 2 }];
+    const { ana, combat } = await cast({ ...RITUAL, decision: { needed: 2, ritual: "allow" } });
+    let t = await nextTurn(combat, { outcome: { botch: true } });
+    expect(t.res.cast.ritual).toMatchObject({ outcome: "holding", holding: true });
+    expect(t.res.cast.resultText).toMatch(/hold it together next turn/);
+    expect(paradox(ana)).toBe(1);
+
+    t = await nextTurn(combat); // the hold: no roll
+    expect(areteRolls()).toHaveLength(0);
+    expect(t.res.cast.ritual).toMatchObject({ outcome: "held", successes: 1, penalty: 1 });
+    expect(Number(ana.system.miscellaneous.willpower.temporary)).toBe(4);
+
+    t = await nextTurn(combat, { outcome: { botch: true } });
+    expect(t.res.cast.ritual).toMatchObject({ outcome: "disaster" });
+    // coincidental botch: the highest Sphere's dots (Forces 2), plus the two extra points
+    expect(paradox(ana)).toBe(2 + 2);
+    expect(flag(ana)).toBeNull();
+  });
+
+  it("a botch nobody holds blows up at the end of the round", async () => {
+    outcomes = [{ successes: 2 }];
+    const { ana, combat } = await cast({ ...RITUAL, decision: { needed: 2, ritual: "allow" } });
+    await nextTurn(combat, { outcome: { botch: true } });
+    await nextTurn(combat, { declare: false });
+    expect(flag(ana)).toBeNull();
+    expect(paradox(ana)).toBe(2 + 1);
+  });
+
+  it("interference: Willpower at difficulty 8 — failed, the ritual botches; passed, as if a botch was rolled", async () => {
+    outcomes = [{ successes: 2 }];
+    let { ana, combat } = await cast({ ...RITUAL, decision: { needed: 2, ritual: "allow" } });
+    let t = await nextTurn(combat, { decision: { interference: true }, outcome: { successes: 1 } });
+    expect(rollCalls[0]).toMatchObject({ rollType: "willpower", pool: 5, difficulty: 8 });
+    expect(areteRolls()).toHaveLength(0);
+    expect(t.res.cast.ritual).toMatchObject({ outcome: "holding" });
+
+    outcomes = [{ successes: 2 }];
+    ({ ana, combat } = await cast({ ...RITUAL, decision: { needed: 2, ritual: "allow" } }));
+    t = await nextTurn(combat, { decision: { interference: true }, outcome: { successes: 0 } });
+    expect(t.res.cast.ritual).toMatchObject({ outcome: "disaster" });
+    expect(flag(ana)).toBeNull();
+  });
+
+  it("no more rolls than permanent Willpower + Arete: then it fails, and the extra Paradox goes away", async () => {
+    outcomes = [{ successes: 0 }];
+    const { ana, combat } = await cast({ ...RITUAL, decision: { needed: 2, ritual: "allow" } });
+    let t;
+    for (let i = 2; i <= 8; i++) t = await nextTurn(combat, { outcome: { successes: 0 } });
+    expect(t.res.cast.ritual).toMatchObject({ outcome: "exhausted", rolls: 8 });
+    expect(t.res.cast.resultText).toMatch(/spent after 8 rolls/);
+    expect(flag(ana)).toBeNull();
+    expect(paradox(ana)).toBe(0);
   });
 });

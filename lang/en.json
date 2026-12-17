@@ -1556,6 +1556,14 @@
         "Self": "yourself",
         "ExtraTargets": "(each target after the first costs 1 success)",
         "AddTarget": "+ Add a target…",
+        "Share": "Share with:",
+        "ShareHint": "How Do You DO That? p.54: share this perception with the others picked — by touch, a yard or two away (+Mind 2), or farther (+Mind 2, Correspondence 2). Each one costs a success; you perceive it too.",
+        "ShareMode": {
+          "touch": "by touch",
+          "near": "a yard or two away (+Mind 2)",
+          "far": "farther (+Mind 2, Correspondence 2)"
+        },
+        "EffectNotShared": "Your Spheres aren't high enough to share this that way.",
         "RemoveTarget": "Remove this target",
         "SelfTag": "{name} (self)",
         "SelfOnly": "yourself — this Effect affects only the caster",
@@ -1600,6 +1608,10 @@
         "Lasts": "Lasts",
         "Needs": "Needs {n} successes: {steps}",
         "NeedsGmChart": "Successes needed: the GM picks the place in the Round Review (Gauntlet chart)",
+        "RitualWarning": "Needs {n} successes but you roll {dice} dice: a ritual over consecutive turns — the GM decides if it can be done in this fight.",
+        "RitualContinue": "🕯 Continue ritual: {name} ({successes}/{total}, roll {n} of {max})",
+        "RitualHold": "🕯 Hold the ritual together: {name} (1 Willpower, 1 success)",
+        "RitualHint": "{name}: {successes} of {total} successes so far. M20 p.539: skip a turn and the ritual ends (a botch nobody holds blows up). Right-click to give it up.",
         "BaseProposed": "? The base number is proposed (compared with the Magickal Feats chart) — awaiting approval.",
         "MechanicPending": "⚙ The system doesn't apply this one yet: it rolls, and the GM applies the result.",
         "EffectNotOnSelf": "Your Spheres aren't high enough for this on yourself.",
@@ -1626,6 +1638,14 @@
         "RemoveTitle": "Remove quick cast",
         "RemoveQuestion": "Remove the quick cast \"{name}\"?",
         "Text": {
+          "RitualPenalty": "ritual: failed rolls / held botches",
+          "Ritual": {
+            "Progress": "Ritual: {successes}/{total} successes after roll {rolls} of {max}",
+            "Holding": "Ritual botched — hold it together next turn (1 Willpower, 1 success), or it blows up",
+            "Held": "Ritual held together: {successes}/{total} successes, +{penalty} difficulty",
+            "Exhausted": "Ritual spent after {rolls} rolls — it fails",
+            "Disaster": "Ritual disaster — {paradox} Paradox"
+          },
           "Help": "Help",
           "FixedDifficulty": "{name}: difficulty {n} (the book)",
           "Gauntlet": "Gauntlet: {label}",
@@ -1645,7 +1665,7 @@
           "Hinder": "Hinder",
           "ModDice": "{name} {amount} dice",
           "ModDifficulty": "{name} {amount} difficulty",
-          "ForNextAttack": "on the next attack only",
+          "OnAttacks": "on attacks",
           "NextAttack": "magick on this attack ({names})",
           "Condition": "Condition",
           "NarrativeNamedN": "{name} — {n} successes, the GM applies it",
@@ -1710,6 +1730,9 @@
             "BindingTie": "{name} fights the binding ({book}): {n} successes against {mine} — no winner yet (the struggle goes on)"
           },
           "Err": {
+            "NoRitual": "There is no ritual to carry on.",
+            "RitualDenied": "{name}: needs {total} successes from {pool} dice — the GM says no ritual in this fight.",
+            "RitualPending": "{name}: needs {total} successes from {pool} dice — a ritual needs the GM's call.",
             "NoAttempt": "There is no failed cast to try again.",
             "RulingsPending": "{name}: a book ruling still needs the GM's pick.",
             "SpheresUnmet": "{name}: {caster} lacks the Spheres the picked book needs.",
@@ -1733,6 +1756,16 @@
           }
         },
         "Review": {
+          "Ritual": "Needs {total} successes from {pool} dice: a ritual over consecutive turns.",
+          "RitualHint": "M20 pp.538–540: roll each turn until the successes add up — at most permanent Willpower + Arete rolls; a failed roll is +1 difficulty; each roll after the first adds a point of Paradox (gone if it succeeds). You decide whether it can be done in this fight.",
+          "RitualAllow": "Allow the ritual",
+          "RitualDeny": "Not in this fight",
+          "RitualPick": "your call",
+          "RitualBlock": "{n} cast(s) need more successes than their dice: allow the ritual or not first.",
+          "RitualProgress": "Ritual: {successes}/{total} successes, {rolls} of {max} rolls, +{penalty} difficulty",
+          "RitualHolding": "holding a botch together this turn (1 Willpower, 1 success, no roll)",
+          "Interference": "Interference",
+          "InterferenceHint": "M20 p.539: the caster is attacked or distracted — Willpower roll, difficulty 8: failed, the ritual botches; passed, it goes on as if a botch was rolled. A second turn of it ends the ritual. Ticked when someone attacks the caster this round.",
           "Effect": "Effect: <strong>{name}</strong>",
           "EffectBase": "base {n} — {why} ({src})",
           "EffectProposed": "? base proposed, not yet approved",

@@ -80,8 +80,8 @@ export class CastResultApplier {
           const mod = resultModifier(result.kind, result.on, division.strength);
           if (!mod) { out.push({ name: target.name, applied: false }); continue; }
           const label = describeResult(result, division);
-          // For one attack (Magick Enhances Violence): a marker that changes no roll until the attack
-          // takes it (takeNextAttack); otherwise a modifier on every roll for as long as it lasts
+          // Magick Enhances Violence: it lowers "the attack itself" (C 2194–2196) — a marker read by every
+          // attack while it lasts (attackBonuses), no other roll; otherwise a modifier on every roll
           const nextAttack = result.uses === "attack"
             ? { on: mod.key.endsWith("pool") ? "dice" : "difficulty", value: mod.value }
             : null;
@@ -109,12 +109,13 @@ export class CastResultApplier {
   }
 
   /**
-   * The actor attacks: the one-attack cast bonuses it holds are spent (removed with their timers).
-   * Several at once are limited to the largest Effect maximum (Magick Enhances Violence: "up to a
-   * maximum modifier of −3", C 2194–2196).
-   * @returns {Promise<Array<{ on: "difficulty"|"dice", value: number, label: string }>>}
+   * The actor attacks: the attack-only cast bonuses it holds apply (Spot Weakness, Velocity Boost…).
+   * They stay until their duration runs out (the timers). Several at once are limited to the largest
+   * Effect maximum (Magick Enhances Violence: "up to a maximum modifier of −3", C 2194–2196).
+   * Project Lead 2026-12-16: attacks only, for as long as it lasts (the player buys the duration).
+   * @returns {Array<{ on: "difficulty"|"dice", value: number, label: string }>}
    */
-  static async takeNextAttack(actor) {
+  static attackBonuses(actor) {
     const held = [...(actor?.effects ?? [])].filter((e) => e?.flags?.wodsystem?.castEffect?.nextAttack);
     if (!held.length) return [];
     const out = [];
@@ -127,14 +128,6 @@ export class CastResultApplier {
       const casters = [...new Set(mine.map((e) => e.flags.wodsystem.castEffect.casterName).filter(Boolean))].join(", ");
       if (value) out.push({ on, value, label: tx("NextAttack", "magick on this attack ({names})", { names: casters || "?" }) });
     }
-    const ids = held.map((e) => e.id).filter(Boolean);
-    try {
-      const live = ids.filter((id) => actor.effects?.get?.(id) ?? [...(actor.effects ?? [])].some((e) => e.id === id));
-      if (live.length) await actor.deleteEmbeddedDocuments("ActiveEffect", live);
-      const timers = actor.getFlag?.("wodsystem", TIMERS) ?? [];
-      const left = timers.filter((t) => !(t.kind === "effect" && ids.includes(t.effectId)));
-      if (left.length !== timers.length) await actor.setFlag("wodsystem", TIMERS, left);
-    } catch (err) { console.error("CastResultApplier.takeNextAttack", err); }
     return out;
   }
 

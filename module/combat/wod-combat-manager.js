@@ -37,10 +37,12 @@ import { roundEffects, shotArea, compatibleAmmo, reloadWith, hasLeft } from "../
 import { hasFeature, featureParams } from "../items/feature-registry.js";
 import { sightModifiers, causeTriggered, causeDuration } from "../items/item-effects.js"; // STORY-13.9
 import { soakAndApply } from "./domain/area-attack.js";
-import { castDifficulty, defaultNeeded, RESULT_KINDS, describeResult, highestSphere, quintessenceThatCounts, partialSuccess, RETRY_LIMIT, mindDifficulty, withBitOfSpirit, BELIEVABILITY, disbeliefMethods, disbeliefPool } from "./domain/cast-effect.js"; // PROP-009
+import { castDifficulty, defaultNeeded, RESULT_KINDS, describeResult, highestSphere, quintessenceThatCounts, partialSuccess, RETRY_LIMIT, mindDifficulty, withBitOfSpirit, BELIEVABILITY, disbeliefMethods, disbeliefPool, paradoxFor } from "./domain/cast-effect.js"; // PROP-009
 import { castDifficultyArgs, castInstruments } from "./actions/cast-effect-action.js";
+import { RITUAL_FLAG, castTotal, needsRitual, ritualMaxRolls, ritualDifficulty, startRitual, ritualRoll, holdRitual, interfere } from "./domain/ritual.js";
+import { ParadoxTracker } from "./domain/paradox-tracker.js";
 const CAST_ATTEMPT_FLAG = "castAttempt";
-// the actions a cast's one-attack bonus is spent on (Magick Enhances Violence)
+// the actions a cast's attack bonus applies to (Magick Enhances Violence)
 const ATTACK_ACTIONS = new Set(["attack-melee", "attack-cqc", "attack-ranged"]);
 import { CastResultApplier, CAST_CONDITIONS } from "./domain/cast-result-applier.js";
 import { castText as tx } from "./domain/cast-text.js";
@@ -2296,6 +2298,8 @@ export class WodCombatManager {
     tickResults.push(...await WodCombatManager.processItemTimers(combat));
     // PROP-009: casts whose turns are up come off
     try { await CastResultApplier.expire(combat); } catch (err) { console.error("CastResultApplier.expire", err); }
+    // A ritual nobody carried on this round ends (Project Lead 2026-12-16)
+    try { await WodCombatManager.#ritualsSkipped(combat); } catch (err) { console.error("WodCombatManager ritual check", err); }
 
     // Clear queue
     await WodCombatManager.clearRoundQueue(combat);
@@ -2463,6 +2467,20 @@ export class WodCombatManager {
       if (mindBase) cast.difficultyBase = mindBase; else delete cast.difficultyBase;
     }
     const adj = adjustments.get(declaration.id) ?? {};
+    // Project Lead 2026-12-16: more successes than the dice she rolls is a ritual over consecutive turns,
+    // and only if the GM allows it in this fight (the Round Review asks; without an answer it waits)
+    let castRitual = null;
+    if (cast.ritual?.continuing) castRitual = { continuing: true, interference: !!decision.interference };
+    else {
+      const total = castTotal({ needed: decision.needed ?? cast.needed, targets: (cast.targets ?? []).length, area: !!cast.area, extraDuration: cast.extraDuration });
+      const pool = adj.pool ?? declaration.pool;
+      if (needsRitual(total, pool)) {
+        const name = cast.effect?.name ?? cast.name ?? "Cast";
+        if (decision.ritual === "deny") return WodCombatManager.#skipResolution(declaration, tx("Err.RitualDenied", "{name}: needs {total} successes from {pool} dice — the GM says no ritual in this fight.", { name, total, pool }));
+        if (decision.ritual !== "allow") return WodCombatManager.#skipResolution(declaration, tx("Err.RitualPending", "{name}: needs {total} successes from {pool} dice — a ritual needs the GM's call.", { name, total, pool }));
+        castRitual = { continuing: false, interference: !!decision.interference, total };
+      }
+    }
     // Targets by combatant (unlinked tokens of one actor share its id); targets that left the combat are noted
     const entries = (cast.targets ?? []).map(t => ({ combatantId: t.combatantId, name: t.name, actor: combat.combatants?.get(t.combatantId)?.actor ?? null }));
     const castTargets = entries.filter(e => e.actor);
@@ -2523,6 +2541,7 @@ export class WodCombatManager {
       casterCombatantId: declaration.combatantId,
       declaredCast: declaration.cast, // a retry starts again from what was declared
       countermagick,
+      castRitual,
       target: targetActors[0] ?? null,
       targetActor: targetActors[0] ?? null,
       fromRound: true,
@@ -2554,6 +2573,7 @@ export class WodCombatManager {
         resisted: result.resisted ?? [],
         books: rulingSources(cast.effect), // PROP-016 Q5: which book's rule was used
         note: cast.note ?? "",
+        ritual: result.ritual ?? null,
       },
     };
   }
@@ -2570,6 +2590,14 @@ export class WodCombatManager {
     // M20 p. 505: after a failure, try again (+1) — or, with a partial success, pick up where
     // you left off (+1, the successes so far count). The attempt waits on the caster's flag.
     let attempt = null;
+    // A ritual in progress: the next roll (or the turn holding a botch together) — what was declared at the start
+    let ritual = null;
+    if (cast.continueRitual) {
+      ritual = actor.getFlag?.("wodsystem", RITUAL_FLAG) ?? null;
+      if (!ritual || (ritual.combatId && ritual.combatId !== combat.id)) return tx("Err.NoRitual", "There is no ritual to carry on.");
+      const again = (ritual.targets ?? []).map(t => combat.combatants?.get?.(t.combatantId)?.actor).filter(Boolean);
+      cast = { ...ritual.cast, targets: again };
+    }
     if (cast.continueAttempt) {
       attempt = actor.getFlag?.("wodsystem", CAST_ATTEMPT_FLAG) ?? null;
       if (!attempt || (attempt.combatId && attempt.combatId !== combat.id)) return tx("Err.NoAttempt", "There is no failed cast to try again.");
@@ -2623,6 +2651,10 @@ export class WodCombatManager {
     const effect = cast.effect ?? null;
     const who = Array.isArray(effect?.who) ? effect.who : null;
     if (effect && who && !who.includes("targets") && !who.includes("area")) targets.length = 0; // self only
+    // HDYDT p.54: a shared perception — the caster perceives too, first in line (the others cost a success each)
+    if (effect?.share && targets.length && !targets.some(t => t.combatantId === declaration.combatantId)) {
+      targets.unshift({ combatantId: declaration.combatantId, actorId: actor.id, name: actor.name });
+    }
     if (effect && who && !who.includes("self") && !targets.filter(t => t.actorId !== actor.id).length) {
       return who.includes("area") ? tx("Err.TargetArea", "{name}: target everyone in the area first.", { name: effect.name })
         : tx("Err.TargetWho", "{name}: target who it affects first.", { name: effect.name });
@@ -2663,7 +2695,7 @@ export class WodCombatManager {
       spheres,
       result: { kind, on: cast.result?.on === "dice" ? "dice" : "difficulty", condition,
         ...(Number(cast.result?.max) > 0 ? { max: Math.trunc(Number(cast.result.max)) } : {}), // an Effect's limit (Spot Weakness: −3)
-        ...((kind === "help" || kind === "hinder") && cast.result?.uses === "attack" ? { uses: "attack" } : {}) }, // spent on the next attack
+        ...((kind === "help" || kind === "hinder") && cast.result?.uses === "attack" ? { uses: "attack" } : {}) }, // attacks only
       instrumentIds,
       quintessence,
       willpower,
@@ -2678,9 +2710,11 @@ export class WodCombatManager {
       // PROP-016: what the player chose in the cast window, so the GM's book picks can rebuild the Effect
       ...(effect && cast.effectChoices && typeof cast.effectChoices === "object" ? { effectChoices: sanitizeEffectChoices(cast.effectChoices) } : {}),
       // BoS p.272: a delayed Effect needs one more success per Duration step it hangs
-      needed: attempt?.needed ?? ((effect ? Math.max(1, Number(effect.base) || defaultNeeded({ onSelf: onSelf && !area })) : defaultNeeded({ onSelf: onSelf && !area }))
+      needed: ritual?.needed ?? attempt?.needed ?? ((effect ? Math.max(1, Number(effect.base) || defaultNeeded({ onSelf: onSelf && !area })) : defaultNeeded({ onSelf: onSelf && !area }))
         + Math.max(0, Math.trunc(Number(effect?.delay) || 0))),
       vulgarity: null, // the GM's, in the Round Review
+      ...(ritual ? { ritual: { continuing: true, name: ritual.name, successes: ritual.successes, total: ritual.total, rolls: ritual.rolls,
+        maxRolls: ritual.maxRolls, penalty: ritual.penalty, holding: !!ritual.holding, vulgarity: ritual.vulgarity ?? null } } : {}),
     };
     const built = castDifficulty({ ...castDifficultyArgs(snapshot, declaration.cast) });
     declaration.difficulty = built.difficulty;
@@ -2894,6 +2928,23 @@ export class WodCombatManager {
     }
     const firstCounter = single && entries[0] ? (countered.get(key(entries[0])) ?? 0) : 0;
 
+    // A ritual (M20 pp.538–540): this turn's roll adds to the successes so far, at the ritual's penalties.
+    // A turn holding a botch together, or interference, may end the turn (or the ritual) before any roll.
+    const paradoxArgs = { highest: highestSphere(cast.spheres).level,
+      rule: cast.effect?.isWard && procedureValue(cast.effect, "wardParadox", "ward") === "ward" ? "ward" : null,
+      min: cast.effect?.paradoxMin ?? null };
+    let ritual = null;
+    let ritualExtra = 0;
+    if (context.castRitual) {
+      ritual = WodCombatManager.#ritualState(actor, cast, context, combat, { pool, vulgarity, paradoxArgs });
+      const early = await WodCombatManager.#ritualBeforeRoll(actor, ritual, context, combat, { cast, difficulty, vulgarity, effectName });
+      if (early) return early;
+      const pen = ritualDifficulty(difficulty, ritual.penalty);
+      if (pen.difficulty !== difficulty) stepAdd(steps, "difficulty", tx("RitualPenalty", "ritual: failed rolls / held botches"), pen.difficulty - difficulty);
+      difficulty = pen.difficulty;
+      ritualExtra = pen.extraSuccesses;
+    }
+
     const result = await SpellResolver.resolveEffect(actor, {
       castDifficulty: difficulty,
       steps,
@@ -2903,11 +2954,12 @@ export class WodCombatManager {
       highest: highestSphere(cast.spheres).level,
       spheres: Object.keys(cast.spheres ?? {}),
       countered: firstCounter,
-      needed,
+      needed: needed + ritualExtra,
+      deferParadox: !!ritual,
       // an area: everyone in it, no extra successes; otherwise as declared (a target who left still counted when it was paid for)
       targetCount: cast.area ? 1 : Math.max(1, (cast.targets ?? []).length || entries.length),
       extraDuration: cast.extraDuration ?? 0,
-      carried: cast.attempt?.carried ?? 0,
+      carried: ritual ? ritual.successes : (cast.attempt?.carried ?? 0),
       target: targetActors[0] ?? null,
       effectName: cast.name ?? describeResult(cast.result),
       // PROP-016 (19-4): a ward's Paradox (HDYDT p.98) and master feats' minimums (HDYDT p.80, 82–83)
@@ -2915,9 +2967,19 @@ export class WodCombatManager {
       paradoxMin: cast.effect?.paradoxMin ?? null,
     });
 
+    // The ritual's bookkeeping: successes so far, penalties, the extra Paradox, how it ends
+    let ritualOut = null;
+    if (ritual) {
+      ritualOut = await WodCombatManager.#ritualAfterRoll(actor, ritual, result, combat, { vulgarity, effectName, paradoxArgs });
+      result.success = ritualOut.outcome === "done";
+      result.paradoxGained = ritualOut.paradox;
+      result.paradoxAdded = ritualOut.paradox;
+      result.backlashTriggered = ritualOut.backlash;
+    }
+
     // K-4 (M20 p. 505): a failure can be tried again at +1; a partial success (about half of what
-    // it needs) can be continued at +1 keeping its successes. A botch wastes it all.
-    if (result.success || result.botch) {
+    // it needs) can be continued at +1 keeping its successes. A botch wastes it all. (Not a ritual: it carries on.)
+    if (ritual) { /* the ritual flag holds it */ } else if (result.success || result.botch) {
       if (actor.getFlag?.("wodsystem", CAST_ATTEMPT_FLAG)) await actor.unsetFlag?.("wodsystem", CAST_ATTEMPT_FLAG);
     } else if ((cast.attempt?.failures ?? 0) + 1 > RETRY_LIMIT) {
       // the next try would be at +4: it can't be retried (Project Lead, 2026-12-16)
@@ -3026,7 +3088,9 @@ export class WodCombatManager {
       vulgarity,
       approved,
       applied,
-      resultText: result.success && delayed ? `${cast.effect.name} hangs ${cast.effect.delayLabel ?? ""} — it goes off when that time runs out (the GM)`
+      ritual: ritualOut?.summary ?? null,
+      resultText: ritualOut && !result.success ? ritualOut.text
+        : result.success && delayed ? `${cast.effect.name} hangs ${cast.effect.delayLabel ?? ""} — it goes off when that time runs out (the GM)`
         : result.success ? describeResult({ ...cast.result, area: !!cast.area, effectName: cast.effect?.name ?? null, successes: result.successes }, {
         ...division,
         ...(runningId ? { duration: "running" } : {}),
@@ -3034,11 +3098,182 @@ export class WodCombatManager {
       runningId,
       quintessenceSpent: qSpent,
       resisted,
-      partial: !result.success && !result.botch && partialSuccess(result.successes, result.division?.total ?? needed),
+      partial: !ritual && !result.success && !result.botch && partialSuccess(result.successes, result.division?.total ?? needed),
       neededTotal: result.division?.total ?? needed,
       willpowerSpent,
     };
   }
+
+  // ── Rituals (M20 pp.538–540; Project Lead 2026-12-16) ─────────────────────────────────────────────
+
+  /** The ritual this turn carries on (or starts): the flag's state, or a new one from the declared cast. */
+  static #ritualState(actor, cast, context, combat, { vulgarity, paradoxArgs }) {
+    const flag = actor.getFlag?.("wodsystem", RITUAL_FLAG) ?? null;
+    let s;
+    if (context.castRitual.continuing && flag && (!flag.combatId || flag.combatId === combat?.id)) s = { ...flag };
+    else {
+      const { attempt: _a, extraModifiers: _m, ritual: _r, ...plain } = context.declaredCast ?? cast;
+      const wpPerm = Number(actor.system?.miscellaneous?.willpower?.permanent ?? willpowerOf(actor.system)) || 0;
+      const arete = CombatSnapshot.from(actor).capabilities?.aretePool ?? 0;
+      s = startRitual({
+        total: context.castRitual.total ?? castTotal({ needed: cast.needed, targets: (cast.targets ?? []).length, area: !!cast.area, extraDuration: cast.extraDuration }),
+        maxRolls: ritualMaxRolls(wpPerm, arete),
+        combatId: combat?.id ?? null,
+        name: cast.effect?.name ?? cast.name ?? describeResult(cast.result),
+        cast: { ...plain, vulgarity: null },
+        targets: (cast.targets ?? []).map(t => ({ combatantId: t.combatantId, name: t.name })),
+      });
+      // the successes the Effect needs as the GM set them on the first turn (later turns declare it again)
+      s.needed = Math.max(1, Number(context.castDecision?.needed ?? cast.needed) || 1);
+    }
+    s.vulgarity = vulgarity;
+    s.paradoxArgs = paradoxArgs;
+    s.lastRound = combat?.round ?? null;
+    return s;
+  }
+
+  static #ritualSummary(s, outcome) {
+    return { outcome, name: s.name, successes: s.successes, total: s.total, rolls: s.rolls, maxRolls: s.maxRolls,
+      penalty: s.penalty, holding: !!s.holding, botches: s.botches, interferences: s.interferences };
+  }
+
+  static #ritualText(s, outcome, paradox = 0) {
+    const v = { name: s.name, successes: s.successes, total: s.total, rolls: s.rolls, max: s.maxRolls, penalty: s.penalty, paradox };
+    switch (outcome) {
+      case "holding": return tx("Ritual.Holding", "Ritual botched — hold it together next turn (1 Willpower, 1 success), or it blows up", v);
+      case "held": return tx("Ritual.Held", "Ritual held together: {successes}/{total} successes, +{penalty} difficulty", v);
+      case "exhausted": return tx("Ritual.Exhausted", "Ritual spent after {rolls} rolls — it fails", v);
+      case "disaster": return tx("Ritual.Disaster", "Ritual disaster — {paradox} Paradox", v);
+      default: return tx("Ritual.Progress", "Ritual: {successes}/{total} successes after roll {rolls} of {max}", v);
+    }
+  }
+
+  /** A turn's result that ends before any Arete roll (holding a botch together, interference). */
+  static #ritualEarly(s, outcome, { cast, difficulty, vulgarity, paradox = 0, backlash = false }) {
+    return {
+      success: false, botch: outcome === "disaster", areteRoll: null, rolledSuccesses: 0, successes: s.successes,
+      needed: s.total, neededTotal: s.total, paradoxGained: paradox, paradoxAdded: paradox, backlashTriggered: backlash,
+      cast: { ...cast, vulgarity }, castDifficulty: difficulty, vulgarity, approved: true, applied: [], resisted: [],
+      ritual: WodCombatManager.#ritualSummary(s, outcome), resultText: WodCombatManager.#ritualText(s, outcome, paradox),
+      quintessenceSpent: 0, willpowerSpent: false,
+    };
+  }
+
+  /**
+   * Before the roll: interference (Willpower, difficulty 8 — the GM's tick) and the turn spent holding a
+   * botch together (1 Willpower, 1 success, then +1). Returns the turn's result when there's no roll.
+   */
+  static async #ritualBeforeRoll(actor, s, context, combat, { cast, difficulty, vulgarity, effectName }) {
+    const early = (state, outcome, more = {}) => WodCombatManager.#ritualEarly(state, outcome, { cast, difficulty, vulgarity, ...more });
+    if (context.castRitual.interference) {
+      const wpPerm = Number(actor.system?.miscellaneous?.willpower?.permanent ?? willpowerOf(actor.system)) || 0;
+      const roll = wpPerm > 0 ? await WodDicePool.roll({
+        actor, pool: wpPerm, difficulty: 8, rollType: "willpower", label: `${effectName}: keep the ritual going (Willpower)`,
+        steps: [{ on: "pool", op: "base", label: "Willpower", value: wpPerm }, { on: "difficulty", op: "base", label: "ritual interference (M20 p.539)", value: 8 }],
+      }) : null;
+      const passed = !!roll && !roll.botch && (Number(roll.successes) || 0) > 0;
+      const r = interfere(s, { passed });
+      RollRecord.log("magick", "ritual-interference", { actorName: actor.name, passed, interferences: r.state.interferences, outcome: r.outcome });
+      if (r.outcome === "disaster") {
+        const end = await WodCombatManager.#ritualEnd(actor, r.state, "disaster");
+        return early(r.state, "disaster", { paradox: end.paradox, backlash: end.backlash });
+      }
+      await actor.setFlag?.("wodsystem", RITUAL_FLAG, r.state);
+      return early(r.state, "holding");
+    }
+    if (s.holding) {
+      const wp = getSpendableWillpower(actor);
+      const r = holdRitual(s, { willpower: wp?.current ?? 0 });
+      RollRecord.log("magick", "ritual-hold", { actorName: actor.name, outcome: r.outcome, successes: r.state.successes });
+      if (r.outcome === "disaster") {
+        const end = await WodCombatManager.#ritualEnd(actor, r.state, "disaster");
+        return early(r.state, "disaster", { paradox: end.paradox, backlash: end.backlash });
+      }
+      await actor.update({ [wp.path]: Math.max(0, wp.current - 1) });
+      await actor.setFlag?.("wodsystem", RITUAL_FLAG, r.state);
+      return { ...early(r.state, "held"), willpowerSpent: true };
+    }
+    return null;
+  }
+
+  /** After the roll: successes so far, penalties, the extra Paradox point; ends it if it's done, spent or botched twice. */
+  static async #ritualAfterRoll(actor, s, result, combat, { effectName }) {
+    const gained = result.botch ? 0 : Math.max(0, (Number(result.successes) || 0) - s.successes);
+    const r = ritualRoll({ ...s, total: result.division?.total ?? s.total }, { gained, botch: !!result.botch });
+    const state = { ...r.state, total: s.total };
+    let paradox = 0;
+    let backlash = false;
+    // every roll after the first: one point, now (it goes away if the ritual succeeds)
+    if (r.paradoxNow) paradox += (await ParadoxTracker.accumulate(actor, r.paradoxNow, "ritual-roll", { noBacklash: true }))?.addedAmount ?? 0;
+    const outcome = r.outcome;
+    if (outcome === "done" || outcome === "exhausted" || outcome === "disaster") {
+      const end = await WodCombatManager.#ritualEnd(actor, state, outcome);
+      paradox += end.paradox;
+      backlash = end.backlash;
+    } else await actor.setFlag?.("wodsystem", RITUAL_FLAG, state);
+    RollRecord.log("magick", "ritual-roll", { actorName: actor.name, effect: effectName, gained, botch: !!result.botch, outcome,
+      successes: state.successes, total: state.total, rolls: state.rolls, maxRolls: state.maxRolls, penalty: state.penalty, paradox });
+    return { outcome, paradox, backlash, summary: WodCombatManager.#ritualSummary(state, outcome), text: WodCombatManager.#ritualText(state, outcome, paradox) };
+  }
+
+  /**
+   * The ritual ends. Done: the extra points go away and the Effect's own Paradox is charged. Spent, or
+   * ended (a skipped turn, given up — Project Lead 2026-12-16): the extra points go away; a vulgar Effect
+   * still costs its point. Disaster: the botch's Paradox plus every extra point, as one backlash.
+   * @returns {{ paradox: number, backlash: boolean }} the net change this made
+   */
+  static async #ritualEnd(actor, s, how) {
+    const args = s.paradoxArgs ?? {};
+    let paradox = 0;
+    let backlash = false;
+    if (how === "disaster") {
+      const extra = (s.paradoxAdded ?? 0) + (s.paradoxKept ?? 0);
+      if (extra > 0) await ParadoxTracker.discharge(actor, extra);
+      const amount = paradoxFor({ vulgarity: s.vulgarity ?? "coincidental", success: false, botch: true, ...args }) + extra;
+      if (amount > 0) {
+        const r = await ParadoxTracker.accumulate(actor, amount, `botch-${s.vulgarity ?? "coincidental"}`);
+        paradox += (r?.addedAmount ?? 0) - extra;
+        backlash = !!r?.backlashTriggered;
+      }
+    } else {
+      if ((s.paradoxAdded ?? 0) > 0) {
+        await ParadoxTracker.discharge(actor, s.paradoxAdded);
+        paradox -= s.paradoxAdded;
+      }
+      const amount = paradoxFor({ vulgarity: s.vulgarity ?? "coincidental", success: how === "done", botch: false, ...args });
+      if (amount > 0) {
+        const r = await ParadoxTracker.accumulate(actor, amount, args.rule === "ward" ? "ward" : "vulgar-cast", { noBacklash: args.rule === "ward" });
+        paradox += r?.addedAmount ?? 0;
+        backlash = !!r?.backlashTriggered;
+      }
+    }
+    await actor.unsetFlag?.("wodsystem", RITUAL_FLAG);
+    RollRecord.log("magick", "ritual-ended", { actorName: actor.name, effect: s.name, how, successes: s.successes, total: s.total,
+      rolls: s.rolls, paradox, backlash });
+    return { paradox, backlash };
+  }
+
+  /** End of the round: a ritual its caster didn't carry on this round ends (a botch nobody held blows up). */
+  static async #ritualsSkipped(combat) {
+    const actors = [];
+    combat.combatants?.forEach?.((c) => { if (c?.actor && !actors.includes(c.actor)) actors.push(c.actor); });
+    for (const actor of actors) {
+      const s = actor.getFlag?.("wodsystem", RITUAL_FLAG);
+      if (!s || (s.combatId && s.combatId !== combat.id)) continue;
+      if (s.lastRound === (combat.round ?? null)) continue;
+      await WodCombatManager.#ritualEnd(actor, s, s.holding ? "disaster" : "ended");
+    }
+  }
+
+  /** The caster gives the ritual up (the palette): it ends — a botch waiting to be held blows up. */
+  static async abandonRitual(actor) {
+    const s = actor?.getFlag?.("wodsystem", RITUAL_FLAG);
+    if (!s) return null;
+    return WodCombatManager.#ritualEnd(actor, s, s.holding ? "disaster" : "ended");
+  }
+
+  /** Flag holding a ritual in progress (M20 pp.538–540). */
+  static get RITUAL_FLAG() { return RITUAL_FLAG; }
 
   /**
    * Route spell resolution through SpellResolver.
@@ -3167,14 +3402,12 @@ export class WodCombatManager {
       }
     }
 
-    // PROP-009: a cast bonus for one attack (Spot Weakness, Velocity Boost…) — spent on this one
+    // PROP-009: a cast bonus for attacks (Spot Weakness, Velocity Boost…) — every attack while it lasts
     if (ATTACK_ACTIONS.has(actionId)) {
-      for (const m of await CastResultApplier.takeNextAttack(actor)) {
+      for (const m of CastResultApplier.attackBonuses(actor)) {
         if (m.on === "dice") context.pool = (context.pool ?? 0) + m.value;
         else context.difficulty = (context.difficulty ?? 6) + m.value;
         if (Array.isArray(context.steps)) stepAdd(context.steps, m.on === "dice" ? "pool" : "difficulty", m.label, m.value);
-        context._consumedEffects = context._consumedEffects ?? [];
-        context._consumedEffects.push({ effectId: "cast-next-attack", bonus: m.value, label: m.label });
       }
     }
 

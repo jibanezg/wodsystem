@@ -6,6 +6,7 @@
  * Built on DialogV2 (ApplicationV2, PROP-001).
  */
 import { CombatSnapshot } from "../combat-snapshot.js";
+import { needsRitual } from "../domain/ritual.js";
 import { findCombatantForActor } from "../combatant-lookup.js";
 import { Disguise } from "../../disguise/disguise.js";
 import { sphereRatings, sphereName, quintessenceOf, willpowerOf } from "../domain/mage-traits.js";
@@ -172,6 +173,8 @@ export class WodCastDialog {
         <div class="wod-cast-line wod-cast-eff" data-eff="kinds"><strong>${t("Result")}</strong> <select name="effKind"></select> <select name="effOn"></select></div>
         <div class="wod-cast-line wod-cast-eff" data-eff="chart"><strong>${t("WhereTo")}</strong> <select name="chartPick"></select></div>
         <div class="wod-cast-line wod-cast-eff" data-eff="dur"><strong>${t("Lasts")}</strong> <select name="effDur"></select></div>
+        <div class="wod-cast-line wod-cast-eff" data-eff="share" title="${esc(t("ShareHint"))}"><strong>${t("Share")}</strong> <select name="effShare">
+          ${["touch", "near", "far"].map((m) => `<option value="${m}" ${last.effectChoices?.share === m ? "selected" : ""}>${esc(t(`ShareMode.${m}`))}</option>`).join("")}</select></div>
         ${(ratings.time ?? 0) >= 4 ? `<div class="wod-cast-line wod-cast-eff" data-eff="delay" title="${esc(t("DelayHint"))}"><strong>${t("Delay")}</strong> <select name="effDelay">${DELAY_LABELS.map((l, i) => `<option value="${i}" ${Number(last.effectChoices?.delayLevel ?? 0) === i ? "selected" : ""}>${esc(i ? l : t("DelayNone"))}</option>`).join("")}</select></div>` : ""}
         <div class="wod-cast-line wod-cast-needs"></div>`
       : "";
@@ -207,7 +210,10 @@ export class WodCastDialog {
     const state = { q: Math.min(qMax, Number(last.quintessence) || 0), dur: Number(last.extraDuration) || 0, kind: result.kind ?? "hinder", on: result.on ?? "difficulty" };
     // DialogV2 wraps the content in its own <form>: controls are found by name inside the block
     const field = (box, name) => box.querySelector(`[name="${name}"]`);
+    // a perception shared with the others picked (HDYDT p.54) — only when someone besides her is picked
+    const sharing = (form, entry) => (entry?.sensory && tgtChosen(form).some((r) => !r.self) ? (field(form, "effShare")?.value || "touch") : null);
     const effectChoices = (form, entry) => ({
+      share: sharing(form, entry),
       area: (entry.who ?? []).includes("area") && (!(entry.who ?? []).includes("targets") || !!field(form, "area")?.checked),
       durationLevel: Number(field(form, "effDur")?.value ?? entry.defaultDuration ?? 0) || 0,
       chartPick: field(form, "chartPick")?.options?.length ? (Number(field(form, "chartPick").value) || 0) : null, // only the player's charts (teleport)
@@ -251,7 +257,7 @@ export class WodCastDialog {
     const refreshEffect = (form, entry) => {
       const show = (key, on) => { const row = form.querySelector(`.wod-cast-eff[data-eff="${key}"]`); if (row) row.style.display = on ? "" : "none"; };
       form.querySelectorAll(".wod-cast-free, .wod-cast-sub").forEach((el) => { el.style.display = entry ? "none" : ""; });
-      ["subject", "area", "kinds", "chart", "dur", "delay"].forEach((k) => show(k, false));
+      ["subject", "area", "kinds", "chart", "dur", "delay", "share"].forEach((k) => show(k, false));
       const info = form.querySelector(".wod-cast-effect-info");
       const needsEl = form.querySelector(".wod-cast-needs");
       if (!entry) { if (info) info.textContent = ""; if (needsEl) needsEl.textContent = ""; shownEffect = null; return null; }
@@ -273,8 +279,9 @@ export class WodCastDialog {
       }
       const who = entry.who ?? [];
       const onSelf = onSelfOf(form);
-      // an Effect only for the caster: no targets to pick
-      const selfOnly = !who.includes("targets") && !who.includes("area");
+      // an Effect only for the caster: no targets to pick (a perception can be shared: HDYDT p.54)
+      const selfOnly = !who.includes("targets") && !who.includes("area") && !entry.sensory;
+      show("share", !!entry.sensory && tgtChosen(form).some((r) => !r.self));
       const pick = form.querySelector(".wod-cast-tgt-pick");
       if (pick) pick.hidden = selfOnly;
       const only = form.querySelector(".wod-cast-tgt-selfonly");
@@ -286,17 +293,31 @@ export class WodCastDialog {
       show("chart", entry.base?.chart && entry.base?.by === "player");
       show("dur", durationsFor(entry).length > 1);
       const choices = effectChoices(form, entry);
-      const sph = spheresFor(entry, ratings, { onSelf, subject: choices.subject }) ?? sphereOptions(entry, { onSelf, subject: choices.subject })[0];
+      // the Spheres it will be cast with (sharing adds Mind / Correspondence)
+      const built = castFromEffect(entry, ratings, { onSelf, ...choices });
+      const sph = built.spheres;
       const sphText = Object.entries(sph ?? {}).map(([k, v]) => `${sphereName(actor.system, k, { technocrat })} ${v}`).join(" / ");
       const lines = [`${sphText} — ${entry.summary ?? ""}`];
       if (entry.vulgarityNote) lines.push(entry.vulgarityNote);
-      if (!spheresFor(entry, ratings, { onSelf, subject: choices.subject })) lines.push(t(onSelf ? "EffectNotOnSelf" : "EffectNotOnOthers"));
+      if (built.effect?.spheresUnmet) lines.push(t(choices.share ? "EffectNotShared" : onSelf ? "EffectNotOnSelf" : "EffectNotOnOthers"));
+      // the others she shares with, plus herself
+      const sharedWith = choices.share ? 1 + tgtChosen(form).filter((r) => !r.self).length : 0;
       if (isProposed(entry)) lines.push(t("BaseProposed"));
       if (!MECHANICS_BUILT.has(entry.mechanic)) lines.push(t("MechanicPending"));
       if (info) info.innerHTML = lines.map(esc).join("<br>");
-      const needs = effectNeeds(entry, { onSelf, targetCount: selfOnly ? 1 : Math.max(1, tgtChosen(form).length), ...choices });
+      const needs = effectNeeds(entry, { onSelf, targetCount: sharedWith || (selfOnly ? 1 : Math.max(1, tgtChosen(form).length)), ...choices });
       const gmPicks = entry.base?.chart && entry.base?.by === "gm";
-      if (needsEl) needsEl.textContent = gmPicks ? t("NeedsGmChart") : t("Needs", { n: needs.total, steps: needs.steps.map((s) => `${s.label} ${s.value}`).join(" + ") });
+      if (needsEl) {
+        needsEl.textContent = gmPicks ? t("NeedsGmChart") : t("Needs", { n: needs.total, steps: needs.steps.map((s) => `${s.label} ${s.value}`).join(" + ") });
+        // Project Lead 2026-12-16: more than her dice — a ritual over several turns, if the GM allows it in this fight
+        const dice = snapshot.capabilities?.aretePool ?? 0;
+        if (!gmPicks && needsRitual(needs.total, dice)) {
+          const warn = document.createElement("div");
+          warn.className = "wod-cast-ritual-warn";
+          warn.textContent = `🕯 ${t("RitualWarning", { n: needs.total, dice })}`;
+          needsEl.appendChild(warn);
+        }
+      }
       return entry;
     };
     const refresh = (form) => {
@@ -351,7 +372,7 @@ export class WodCastDialog {
           saveName = field(form, "saveName")?.value?.trim() ?? "";
           // a self-only Effect ignores picks; none picked = herself
           const entry = findEffect(field(form, "effect")?.value ?? "");
-          const selfOnly = entry && !(entry.who ?? []).includes("targets") && !(entry.who ?? []).includes("area");
+          const selfOnly = entry && !(entry.who ?? []).includes("targets") && !(entry.who ?? []).includes("area") && !(entry.sensory && sharing(form, entry));
           pickedTargets = selfOnly ? [] : tgtChosen(form).map((r) => r.actor);
           return read(form);
         },
