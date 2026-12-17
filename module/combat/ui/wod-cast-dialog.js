@@ -15,7 +15,7 @@ import { castDifficultyArgs, castInstruments } from "../actions/cast-effect-acti
 import { CAST_CONDITIONS, CastResultApplier } from "../domain/cast-result-applier.js";
 import { runningPenalty } from "../domain/cast-effect.js";
 import { castText } from "../domain/cast-text.js";
-import { loadEffectCatalog, availableEffects, findEffect, effectNeeds, castFromEffect, durationsFor, spheresFor, sphereOptions, subjectsFor, chartRows, isProposed, MECHANICS_BUILT, DELAY_LABELS } from "../domain/effect-catalog.js";
+import { loadEffectCatalog, availableEffects, searchEffects, findEffect, effectNeeds, castFromEffect, durationsFor, spheresFor, sphereOptions, subjectsFor, chartRows, isProposed, MECHANICS_BUILT, DELAY_LABELS } from "../domain/effect-catalog.js";
 
 const t = (k, data) => (data ? game.i18n.format(`WODSYSTEM.Combat.Cast.${k}`, data) : game.i18n.localize(`WODSYSTEM.Combat.Cast.${k}`));
 const esc = (v) => foundry.utils.escapeHTML?.(String(v ?? "")) ?? String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -160,13 +160,21 @@ export class WodCastDialog {
       ? `<div class="wod-cast-line wod-cast-running"><strong>${t("Running")}</strong> ${running.map((e) => `<span class="wod-cast-run" data-run="${esc(e.id)}">${esc(e.name)}${e.targets?.length ? ` <span class="hint">(${esc(e.targets.join(", "))})</span>` : ""} <a class="wod-cast-drop" data-run="${esc(e.id)}" title="${esc(t("DropRunning"))}">×</a></span>`).join(" ")}
           <span class="hint wod-cast-run-penalty">${runningPenalty(running.length) ? t("RunningPenalty", { n: runningPenalty(running.length) }) : ""}</span></div>`
       : "";
-    // PROP-014: the Effect catalog — what the caster's Spheres allow, grouped by Sphere
+    // PROP-014: the Effect catalog — only what the caster's Spheres (and their levels) allow; found by typing,
+    // like merits (a prefix Trie over the name, the Sphere, the group)
     const effects = availableEffects(ratings);
-    const groups = [...new Set(effects.map((e) => e.group ?? "Other"))];
-    const effectOptions = groups.map((g) => `<optgroup label="${esc(g)}">${effects.filter((e) => (e.group ?? "Other") === g)
-      .map((e) => `<option value="${esc(e.id)}" ${last.effectId === e.id ? "selected" : ""}>${esc(e.name)}${isProposed(e) ? " ?" : ""}</option>`).join("")}</optgroup>`).join("");
+    const sphereLabel = (k) => sphereName(actor.system, k, { technocrat });
+    const lastEffect = effects.find((e) => e.id === last.effectId) ?? null;
+    const effectSpheres = (e) => Object.entries(e.spheres ?? {}).map(([k, v]) => `${sphereLabel(k)} ${v}`).join(", ");
+    const effectItem = (e) => `<div class="wod-cast-eff-item" data-id="${esc(e.id)}">${esc(e.name)}${isProposed(e) ? " ?" : ""} <span class="hint">${esc(effectSpheres(e))}${e.group ? ` · ${esc(e.group)}` : ""}</span></div>`;
     const effectRow = effects.length
-      ? `<div class="wod-cast-line"><strong>${t("Effect")}</strong> <select name="effect"><option value="">${t("FreeForm")}</option>${effectOptions}</select></div>
+      ? `<div class="wod-cast-line"><strong>${t("Effect")}</strong>
+          <span class="wod-cast-eff-box">
+            <input type="text" class="wod-cast-eff-q" autocomplete="off" placeholder="${esc(t("EffectSearch", { n: effects.length }))}" value="${esc(lastEffect?.name ?? "")}">
+            <input type="hidden" name="effect" value="${esc(lastEffect?.id ?? "")}">
+            <a class="wod-cast-eff-clear" title="${esc(t("FreeForm"))}" ${lastEffect ? "" : "hidden"}>×</a>
+            <div class="wod-cast-eff-list" hidden></div>
+          </span></div>
         <div class="wod-cast-line hint wod-cast-effect-info"></div>
         <div class="wod-cast-line wod-cast-eff" data-eff="subject"><strong>${t("Subject")}</strong> <select name="subject"></select></div>
         <div class="wod-cast-line wod-cast-eff" data-eff="area"><label><input type="checkbox" name="area" ${last.area ? "checked" : ""}> ${t("Area")}</label></div>
@@ -450,7 +458,65 @@ export class WodCastDialog {
           }
           refresh(form);
         });
-        form.addEventListener("change", () => refresh(form));
+        // The Effect: type to find it (only what her Spheres allow); ↑ ↓ Enter, or click; × = free-form
+        const effQ = form.querySelector(".wod-cast-eff-q");
+        const effList = form.querySelector(".wod-cast-eff-list");
+        const effId = field(form, "effect");
+        const effClear = form.querySelector(".wod-cast-eff-clear");
+        let effActive = 0;
+        const effShow = () => {
+          const hits = searchEffects(effects, effQ.value === findEffect(effId.value)?.name ? "" : effQ.value, { limit: 40, sphereLabel });
+          effList.innerHTML = hits.length ? hits.map(effectItem).join("") : `<div class="hint">${esc(t("EffectNone"))}</div>`;
+          effActive = 0;
+          effList.querySelector(".wod-cast-eff-item")?.classList.add("active");
+          effList.hidden = false;
+        };
+        const effPick = (id) => {
+          const e = effects.find((x) => x.id === id) ?? null;
+          effId.value = e?.id ?? "";
+          effQ.value = e?.name ?? "";
+          if (effClear) effClear.hidden = !e;
+          effList.hidden = true;
+          refresh(form);
+        };
+        if (effQ && effList && effId) {
+          effQ.addEventListener("focus", effShow);
+          effQ.addEventListener("input", effShow);
+          effQ.addEventListener("blur", () => {
+            effList.hidden = true;
+            // typed something that isn't an Effect: back to the one picked
+            effQ.value = findEffect(effId.value)?.name ?? (effQ.value && !effId.value ? "" : effQ.value);
+          });
+          effQ.addEventListener("keydown", (ev) => {
+            const items = [...effList.querySelectorAll(".wod-cast-eff-item")];
+            if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+              ev.preventDefault();
+              if (effList.hidden) return effShow();
+              if (!items.length) return;
+              items[effActive]?.classList.remove("active");
+              effActive = (effActive + (ev.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+              items[effActive].classList.add("active");
+              items[effActive].scrollIntoView({ block: "nearest" });
+            } else if (ev.key === "Enter") {
+              ev.preventDefault(); // not the Cast button
+              ev.stopPropagation();
+              if (!effList.hidden && items[effActive]) effPick(items[effActive].dataset.id);
+            } else if (ev.key === "Escape" && !effList.hidden) {
+              ev.preventDefault();
+              ev.stopPropagation(); // close the list, not the window
+              effList.hidden = true;
+            }
+          });
+          // mousedown, so the pick lands before the box loses focus
+          effList.addEventListener("mousedown", (ev) => {
+            const item = ev.target.closest(".wod-cast-eff-item");
+            if (!item) return;
+            ev.preventDefault();
+            effPick(item.dataset.id);
+          });
+          effClear?.addEventListener("click", (ev) => { ev.stopPropagation(); effPick(""); });
+        }
+        form.addEventListener("change", (ev) => { if (ev.target !== effQ) refresh(form); });
         refresh(form);
       },
     }).catch(() => null);

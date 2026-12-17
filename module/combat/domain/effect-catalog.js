@@ -18,6 +18,7 @@
  */
 import { DURATION_LEVELS } from "./cast-effect.js";
 import { castText } from "./cast-text.js";
+import { Trie } from "../../services/trie.js";
 
 export const EFFECTS_PATH = "systems/wodsystem/datasource/M20/effects.json";
 
@@ -228,6 +229,52 @@ export function availableEffects(ratings) {
   return effectCatalog().effects.filter((e) => rulingVariants(e).some((v) =>
     spheresFor(v, ratings, { onSelf: true }) || spheresFor(v, ratings, { onSelf: false })
     || subjectsFor(v).some((s) => meets(s.spheres, ratings))));
+}
+
+/**
+ * Find Effects by typing, like merits (a prefix Trie): every word typed must start a word of the Effect's
+ * name, its group, a Sphere it uses (also the caster's name for it — Data, Primal Utility…) or its keywords.
+ * Only the list given is searched — pass availableEffects(ratings), so nothing her Spheres can't reach shows.
+ * @param {object[]} effects
+ * @param {string} query
+ * @param {{ limit?: number, sphereLabel?: (key: string) => string }} [opts]
+ * @returns {object[]} best first: the name starts with what was typed, then a word of the name, then the rest
+ */
+export function searchEffects(effects, query, { limit = Infinity, sphereLabel = null } = {}) {
+  const list = Array.isArray(effects) ? effects : [];
+  const words = String(query ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  if (!words.length) return list.slice(0, limit);
+  let trie = effectIndexes.get(list);
+  if (!trie || trie.labels !== sphereLabel) {
+    trie = new Trie();
+    trie.labels = sphereLabel;
+    for (const e of list) for (const term of effectTerms(e, sphereLabel)) trie.insert(term, e);
+    effectIndexes.set(list, trie);
+  }
+  let hits = list;
+  for (const w of words) {
+    const found = new Set(trie.search(w));
+    hits = hits.filter((e) => found.has(e));
+  }
+  const typed = words.join(" ");
+  const rank = (e) => {
+    const name = String(e.name ?? "").toLowerCase();
+    if (name.startsWith(typed)) return 0;
+    if (name.split(/[^\p{L}\p{N}]+/u).some((w) => w.startsWith(words[0]))) return 1;
+    return 2;
+  };
+  return hits.map((e) => [rank(e), e]).sort((a, b) => a[0] - b[0] || String(a[1].name).localeCompare(String(b[1].name)))
+    .map(([, e]) => e).slice(0, limit);
+}
+const effectIndexes = new WeakMap();
+function effectTerms(e, sphereLabel) {
+  const split = (s) => String(s ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const spheres = new Set([...Object.keys(e.spheres ?? {}), ...Object.keys(e.spheresOthers ?? {}),
+    ...(e.alternatives ?? []).flatMap((a) => Object.keys(a ?? {}))]);
+  const terms = [...split(e.name), ...split(e.group), ...spheres];
+  for (const k of spheres) if (sphereLabel) terms.push(...split(sphereLabel(k)));
+  for (const k of [...(e.keywords ?? []), ...(e.searchTerms ?? [])]) terms.push(...split(k));
+  return [...new Set(terms)];
 }
 
 /** Is the base number still the system's proposal (not yet approved by the Project Lead)? */

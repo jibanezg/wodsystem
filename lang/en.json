@@ -1608,6 +1608,8 @@
         "Lasts": "Lasts",
         "Needs": "Needs {n} successes: {steps}",
         "NeedsGmChart": "Successes needed: the GM picks the place in the Round Review (Gauntlet chart)",
+        "EffectSearch": "Type to find an Effect ({n} your Spheres allow) — name, Sphere or group",
+        "EffectNone": "No Effect your Spheres allow matches that.",
         "RitualWarning": "Needs {n} successes but you roll {dice} dice: a ritual over consecutive turns — the GM decides if it can be done in this fight.",
         "RitualContinue": "🕯 Continue ritual: {name} ({successes}/{total}, roll {n} of {max})",
         "RitualHold": "🕯 Hold the ritual together: {name} (1 Willpower, 1 success)",
