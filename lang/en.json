@@ -1894,6 +1894,10 @@
     },
 
     "Settings": {
+      "followTurn": {
+        "Name": "Follow the turn",
+        "Hint": "In an encounter, move the map to the token whose turn it is and select it if it's yours (the GM: characters no player owns). Only tokens you can see. Your own choice, on this computer."
+      },
       "recordRolls": {
         "Name": "Record every roll",
         "Hint": "Saves every roll and combat action (who, what, dice, pool, difficulty and how they were built) in the world folder (roll-record). At the end of each encounter they are added to the database roll-record.sqlite.glb automatically. Used to find rule bugs after a session."

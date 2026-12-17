@@ -67,6 +67,10 @@ export class WodSettings {
     // --- Narrative ---
     WodSettings.#reg("psychologicalAftermath", Boolean, false);
 
+    // --- Encounters ---
+    // Follow the turn: pan to the token whose turn it is, select your own (per user)
+    WodSettings.#reg("followTurn", Boolean, true, { scope: "client" });
+
     // --- UI / styling ---
     // STORY-11.11 Phase 0: rollback flag for the character-sheet CSS cleanup.
     // When true, the frozen pre-cleanup CSS in `styles/legacy/` is injected on top
@@ -127,6 +131,7 @@ export class WodSettings {
   static get recordRolls() { return game.settings.get("wodsystem", "recordRolls") !== false; }
 
   // --- Core ---
+  static get followTurn() { return game.settings.get("wodsystem", "followTurn") !== false; }
   static get swiftMode() { return game.settings.get("wodsystem", "swiftMode"); }
   static get autoRerollInitiative() { return game.settings.get("wodsystem", "autoRerollInitiative"); }
   static get timerEnabled() { return game.settings.get("wodsystem", "timerEnabled"); }
