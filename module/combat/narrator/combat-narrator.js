@@ -159,7 +159,9 @@ export class CombatNarrator {
         : ` — ${r.beats ? (r.what === "mind" ? tx("Chat.ShrugsOff", "shrugs it off") : tx("Chat.StaysAwake", "stays awake")) : tx("Chat.NotEnough", "not enough")}`;
       parts.push(`<div class="wod-rs-line">${esc(tx("Chat.Resists", "{name} resists with Willpower: {n} successes", { name: r.name, n: r.successes }) + tail)}</div>`);
     }
-    if (c.botch) parts.push(`<div class="wod-rs-line wod-cc-botch">BOTCH!</div>`);
+    // a ritual turn: how far it has got (it isn't a failure until it ends)
+    if (c.ritual && !c.success && c.resultText) parts.push(`<div class="wod-rs-line${c.ritual.outcome === "disaster" ? " wod-cc-botch" : ""}">🕯 ${esc(c.resultText)}</div>`);
+    else if (c.botch) parts.push(`<div class="wod-rs-line wod-cc-botch">BOTCH!</div>`);
     else if (!c.success) parts.push(`<div class="wod-rs-line wod-cc-fail">${esc(tx("Chat.EffectFails", "The Effect fails."))}</div>`);
     else if (!c.approved) parts.push(`<div class="wod-rs-line">${esc(tx("Chat.Denied", "Succeeds — result denied by the GM."))}</div>`);
     else if (c.kind === "other") {
@@ -168,6 +170,14 @@ export class CombatNarrator {
     } else {
       const who = CombatNarrator.#castWho(c.applied, esc);
       parts.push(`<div class="wod-rs-line wod-cc-ok">${esc(c.resultText ?? "")}${who ? ` → ${who}` : ""}</div>`);
+    }
+    const d = c.distributed;
+    if (d?.byGm) {
+      const bits = [d.strength ? tx("Chat.SpentStrength", "{n} on strength", { n: d.strength }) : "",
+        d.duration ? tx("Chat.SpentDuration", "{n} on Duration", { n: d.duration }) : "",
+        d.targets?.length ? tx("Chat.SpentTargets", "{n} on more targets ({names})", { n: d.targets.length, names: d.targets.join(", ") }) : "",
+        d.unused ? tx("Chat.SpentUnused", "{n} unused", { n: d.unused }) : ""].filter(Boolean).join(", ");
+      if (bits) parts.push(`<div class="wod-rs-line">${esc(tx("Chat.Spent", "Extra successes: {list}", { list: bits }))}</div>`);
     }
     if (c.paradox > 0) parts.push(`<div class="wod-rs-line wod-cc-paradox">+${c.paradox} Paradox${c.backlash ? ` — ${esc(tx("Chat.Backlash", "backlash may follow"))}` : ""}</div>`);
     return `<div class="wod-rs-entry wod-rs-cast">${parts.join("")}</div>`;

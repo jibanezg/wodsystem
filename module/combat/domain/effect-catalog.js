@@ -25,7 +25,7 @@ export const EFFECTS_PATH = "systems/wodsystem/datasource/M20/effects.json";
 /** Mechanics the system applies today; the others resolve (difficulty, successes, Paradox) and the GM narrates. */
 export const MECHANICS_BUILT = new Set(["modifier", "condition", "narrative"]);
 
-const DURATION_LABELS = ["until next turn", "the scene", "a day", "a story", "six months", "Storyteller's option", "permanent"];
+export const DURATION_LABELS = ["until next turn", "the scene", "a day", "a story", "six months", "Storyteller's option", "permanent"];
 /** Delayed Activation (BoS p.272): how long a Time 4 trigger hangs the Effect — the Duration steps. */
 export const DELAY_LABELS = ["", "for a scene", "for a day", "for a story", "for six months", "for as long as the Storyteller allows"];
 

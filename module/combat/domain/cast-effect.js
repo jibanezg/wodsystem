@@ -214,6 +214,40 @@ export function divideSuccesses({ successes = 0, needed = 1, targets = 1, extraD
 }
 
 /**
+ * The successes rolled past what the cast needed (Project Lead 2026-12-16): the GM spends them after the roll
+ * — on strength (or damage), on Duration steps, or on more targets, one success each. Without the GM's say
+ * they stay on strength (divideSuccesses). Strength never passes the Effect's own limit (Spot Weakness −3).
+ * @param {object} division — from divideSuccesses (ok)
+ * @param {{ strength?: number, duration?: number, targets?: number }|null} alloc
+ * @param {{ extra: number, max?: number|null, durationOk?: boolean, targetsAvailable?: number }} limits
+ * @returns {{ division: object, spent: { strength: number, duration: number, targets: number }, unused: number }}
+ */
+export function spendExtraSuccesses(division, alloc, { extra = 0, max = null, durationOk = true, targetsAvailable = 0 } = {}) {
+  const e = Math.max(0, Math.trunc(Number(extra) || 0));
+  const base = Math.max(0, (Number(division?.strength) || 0) - e); // strength from what was needed
+  const n = (v) => Math.max(0, Math.trunc(Number(v) || 0));
+  const cap = Number(max) > 0 ? Number(max) : Infinity;
+  if (!alloc) {
+    const strength = Math.min(e, Math.max(0, cap - base));
+    return { division: { ...division, strength: base + strength }, spent: { strength, duration: 0, targets: 0 }, unused: e - strength };
+  }
+  let left = e;
+  const level0 = Math.max(0, Number(division?.durationLevel) || 0);
+  const duration = durationOk ? Math.min(n(alloc.duration), left, DURATION_LEVELS.length - 1 - level0) : 0;
+  left -= duration;
+  const targets = Math.min(n(alloc.targets), left, n(targetsAvailable));
+  left -= targets;
+  const strength = Math.min(n(alloc.strength), left, Math.max(0, cap - base));
+  left -= strength;
+  return {
+    division: { ...division, strength: base + strength, durationLevel: level0 + duration, duration: DURATION_LEVELS[level0 + duration],
+      targetsReached: (Number(division?.targetsReached) || 1) + targets },
+    spent: { strength, duration, targets },
+    unused: left,
+  };
+}
+
+/**
  * How a duration plays in combat: "turn" → rounds; "scene" → until the combat ends;
  * longer → outlasts the combat (the GM removes it later).
  */

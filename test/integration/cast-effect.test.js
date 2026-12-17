@@ -117,7 +117,7 @@ beforeEach(() => {
 
 /** Ana's mage casts at the thug; the round resolves with the GM's decisions. */
 async function cast({ result = { kind: "hinder", on: "difficulty" }, spheres = { forces: 2, prime: 1 }, decision = {}, extra = {},
-  targets = null, thugSpheres = {}, thugDefense = null, casterOpts = {}, preRunning = null } = {}) {
+  targets = null, thugSpheres = {}, thugDefense = null, casterOpts = {}, preRunning = null, roundOpts = {} } = {}) {
   const ana = makeMage({ id: "ana", name: "Ana", spheres: { forces: 3, prime: 2, mind: 1 }, ...casterOpts });
   if (preRunning) await ana.setFlag("wodsystem", "runningEffects", preRunning);
   const thug = makeMage({ id: "thug", name: "Thug", spheres: thugSpheres, enlightenment: Object.keys(thugSpheres).length ? 2 : 0 });
@@ -133,7 +133,7 @@ async function cast({ result = { kind: "hinder", on: "difficulty" }, spheres = {
     cast: { spheres, result, targets: tlist, ...extra } });
   const updatesBefore = ana.update.mock.calls.length;
   const decl = WodCombatManager.getActionQueue(combat).find((d) => d.actionId === "cast-effect");
-  const round = await WodCombatManager.resolveRound(combat, { castDecisions: new Map(decl ? [[decl.id, decision]] : []) });
+  const round = await WodCombatManager.resolveRound(combat, { castDecisions: new Map(decl ? [[decl.id, decision]] : []), ...roundOpts });
   return { ana, thug, thug2, combat, declared, decl, round, res: round.resolutions.find((r) => r.actionId === "cast-effect"), updatesBefore };
 }
 const areteRolls = () => rollCalls.filter((r) => r.rollType === "arete");
@@ -606,7 +606,7 @@ describe("Cast Effect — corrections K-1…K-5 (PROP-014)", () => {
 
 describe("Rituals in a fight (M20 pp.538–540; Project Lead 2026-12-16)", () => {
   // Hinder on two targets for a day: 2 (the GM's number) + 1 target + 2 Duration = 5 successes from 3 dice
-  const RITUAL = { targets: ({ thug, thug2 }) => [thug, thug2], extra: { extraDuration: 2 } };
+  const RITUAL = { targets: ({ thug, thug2 }) => [thug, thug2], extra: { extraDuration: 2, asRitual: true } };
   const paradox = (a) => Number(a.system.advantages.paradox.current) || 0;
   const flag = (a) => a.getFlag("wodsystem", "castRitual");
   async function nextTurn(combat, { decision = {}, outcome = null, declare = true } = {}) {
@@ -623,10 +623,10 @@ describe("Rituals in a fight (M20 pp.538–540; Project Lead 2026-12-16)", () =>
     return { decl, res: round.resolutions.find((r) => r.actionId === "cast-effect") };
   }
 
-  it("more successes than her dice waits for the GM's call; denied, nothing rolls", async () => {
+  it("the player chooses a ritual; it waits for the GM's call; denied, nothing rolls", async () => {
     let r = await cast({ ...RITUAL, decision: { needed: 2 } });
     expect(r.res.skipped).toBe(true);
-    expect(r.res.skipReason).toMatch(/needs 5 successes from 3 dice — a ritual needs the GM's call/);
+    expect(r.res.skipReason).toMatch(/cast as a ritual \(5 successes, 3 dice a turn\) — needs the GM's call/);
     expect(areteRolls()).toHaveLength(0);
     r = await cast({ ...RITUAL, decision: { needed: 2, ritual: "deny" } });
     expect(r.res.skipReason).toMatch(/the GM says no ritual in this fight/);
@@ -720,5 +720,45 @@ describe("Rituals in a fight (M20 pp.538–540; Project Lead 2026-12-16)", () =>
     expect(t.res.cast.resultText).toMatch(/spent after 8 rolls/);
     expect(flag(ana)).toBeNull();
     expect(paradox(ana)).toBe(0);
+  });
+});
+
+describe("The player's ritual choice and the GM's extra successes (Project Lead 2026-12-16)", () => {
+  it("not chosen as a ritual: one roll, even when it needs more than her dice (it just fails)", async () => {
+    outcomes = [{ successes: 3 }];
+    const { res, ana } = await cast({ targets: ({ thug, thug2 }) => [thug, thug2], extra: { extraDuration: 2 }, decision: { needed: 2 } });
+    expect(res.skipped).toBe(false);
+    expect(res.cast).toMatchObject({ success: false, ritual: null });
+    expect(ana.getFlag("wodsystem", "castRitual")).toBeNull();
+  });
+
+  it("no extra successes: the GM isn't asked", async () => {
+    const onDistribute = vi.fn(async () => null);
+    outcomes = [{ successes: 1 }];
+    await cast({ roundOpts: { onDistribute } });
+    expect(onDistribute).not.toHaveBeenCalled();
+  });
+
+  it("extra successes: the round asks the GM, who spends them on Duration and another target", async () => {
+    const onDistribute = vi.fn(async (info) => {
+      expect(info).toMatchObject({ extra: 2, successes: 4, needed: 2, strength: 2, kind: "hinder", durationLevel: 0, durationOk: true });
+      expect(info.candidates.map((c) => c.name)).toEqual(["Ana", "Thug 2"]);
+      return { strength: 0, duration: 1, targetIds: ["cbt-thug2"] };
+    });
+    outcomes = [{ successes: 4 }];
+    const { res, thug, thug2 } = await cast({ roundOpts: { onDistribute } });
+    expect(onDistribute).toHaveBeenCalledTimes(1);
+    expect(res.cast.distributed).toMatchObject({ strength: 0, duration: 1, targets: ["Thug 2"], unused: 0, byGm: true });
+    expect(res.cast.resultText).toBe("Hinder +2 difficulty, 2 targets, the scene"); // 2 needed, the 2 extra on a scene and Thug 2
+    expect(thug.effects).toHaveLength(1);
+    expect(thug2.effects).toHaveLength(1);
+  });
+
+  it("closed or kept: the extras stay on strength, never past the Effect's limit", async () => {
+    outcomes = [{ successes: 5 }];
+    const { res } = await cast({ result: { kind: "help", on: "difficulty", max: 3 }, spheres: { forces: 1 }, targets: ({ ana }) => [ana],
+      roundOpts: { onDistribute: async () => null } });
+    expect(res.cast.resultText).toMatch(/Help −3 difficulty/);
+    expect(res.cast.distributed).toMatchObject({ strength: 2, unused: 2, byGm: false });
   });
 });

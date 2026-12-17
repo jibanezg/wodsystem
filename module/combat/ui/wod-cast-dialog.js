@@ -207,7 +207,8 @@ export class WodCastDialog {
           <label title="${esc(t("WillpowerHint"))}"><input type="checkbox" name="willpower" ${last.willpower && willpowerOf(actor.system) > 0 ? "checked" : ""} ${willpowerOf(actor.system) > 0 ? "" : "disabled"}> ${t("Willpower")}</label>
           <span class="wod-cast-free" title="${esc(t("DurationHint"))}">${t("Duration")} <a class="wod-cast-step" data-step="dur" data-d="-1">−</a> <span class="wod-cast-dur">${Number(last.extraDuration) || 0}</span> <a class="wod-cast-step" data-step="dur" data-d="1">+</a></span>
         </div>
-        <div class="wod-cast-line"><label title="${esc(t("ConcentrateHint"))}"><input type="checkbox" name="concentrate" ${last.concentrate ? "checked" : ""}> ${t("Concentrate")}</label></div>
+        <div class="wod-cast-line"><label title="${esc(t("ConcentrateHint"))}"><input type="checkbox" name="concentrate" ${last.concentrate ? "checked" : ""}> ${t("Concentrate")}</label>
+          <label title="${esc(t("AsRitualHint"))}"><input type="checkbox" name="asRitual" ${last.asRitual ? "checked" : ""}> 🕯 ${t("AsRitual")}</label></div>
         <div class="wod-cast-line"><strong>${t("Instruments")}</strong> ${instRows}</div>
         ${runningRow}
         <div class="wod-cast-line"><input type="text" name="note" placeholder="${esc(t("NotePlaceholder"))}" value="${esc(last.note ?? "")}" style="width:100%"></div>
@@ -241,6 +242,7 @@ export class WodCastDialog {
           quintessence: state.q,
           willpower: !!field(form, "willpower")?.checked,
           concentrate: !!field(form, "concentrate")?.checked,
+          asRitual: !!field(form, "asRitual")?.checked,
           note: field(form, "note")?.value?.trim() ?? "",
         };
       }
@@ -254,6 +256,7 @@ export class WodCastDialog {
         willpower: !!field(form, "willpower")?.checked,
         extraDuration: state.dur,
         concentrate: !!field(form, "concentrate")?.checked,
+        asRitual: !!field(form, "asRitual")?.checked,
         note: field(form, "note")?.value?.trim() ?? "",
       };
     };
@@ -317,12 +320,13 @@ export class WodCastDialog {
       const gmPicks = entry.base?.chart && entry.base?.by === "gm";
       if (needsEl) {
         needsEl.textContent = gmPicks ? t("NeedsGmChart") : t("Needs", { n: needs.total, steps: needs.steps.map((s) => `${s.label} ${s.value}`).join(" + ") });
-        // Project Lead 2026-12-16: more than her dice — a ritual over several turns, if the GM allows it in this fight
+        // Project Lead 2026-12-16: the player picks a ritual (the GM allows it or not); a single roll that can't reach it says so
         const dice = snapshot.capabilities?.aretePool ?? 0;
-        if (!gmPicks && needsRitual(needs.total, dice)) {
+        const ritual = !!field(form, "asRitual")?.checked;
+        if (!gmPicks && (ritual || needsRitual(needs.total, dice))) {
           const warn = document.createElement("div");
           warn.className = "wod-cast-ritual-warn";
-          warn.textContent = `🕯 ${t("RitualWarning", { n: needs.total, dice })}`;
+          warn.textContent = `🕯 ${t(ritual ? "RitualChosen" : "RitualWarning", { n: needs.total, dice })}`;
           needsEl.appendChild(warn);
         }
       }

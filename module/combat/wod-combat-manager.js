@@ -37,9 +37,9 @@ import { roundEffects, shotArea, compatibleAmmo, reloadWith, hasLeft } from "../
 import { hasFeature, featureParams } from "../items/feature-registry.js";
 import { sightModifiers, causeTriggered, causeDuration } from "../items/item-effects.js"; // STORY-13.9
 import { soakAndApply } from "./domain/area-attack.js";
-import { castDifficulty, defaultNeeded, RESULT_KINDS, describeResult, highestSphere, quintessenceThatCounts, partialSuccess, RETRY_LIMIT, mindDifficulty, withBitOfSpirit, BELIEVABILITY, disbeliefMethods, disbeliefPool, paradoxFor } from "./domain/cast-effect.js"; // PROP-009
+import { castDifficulty, defaultNeeded, RESULT_KINDS, describeResult, highestSphere, quintessenceThatCounts, partialSuccess, RETRY_LIMIT, mindDifficulty, withBitOfSpirit, BELIEVABILITY, disbeliefMethods, disbeliefPool, paradoxFor, spendExtraSuccesses } from "./domain/cast-effect.js"; // PROP-009
 import { castDifficultyArgs, castInstruments } from "./actions/cast-effect-action.js";
-import { RITUAL_FLAG, castTotal, needsRitual, ritualMaxRolls, ritualDifficulty, startRitual, ritualRoll, holdRitual, interfere } from "./domain/ritual.js";
+import { RITUAL_FLAG, castTotal, ritualMaxRolls, ritualDifficulty, startRitual, ritualRoll, holdRitual, interfere } from "./domain/ritual.js";
 import { ParadoxTracker } from "./domain/paradox-tracker.js";
 const CAST_ATTEMPT_FLAG = "castAttempt";
 // the actions a cast's attack bonus applies to (Magick Enhances Violence)
@@ -2467,19 +2467,17 @@ export class WodCombatManager {
       if (mindBase) cast.difficultyBase = mindBase; else delete cast.difficultyBase;
     }
     const adj = adjustments.get(declaration.id) ?? {};
-    // Project Lead 2026-12-16: more successes than the dice she rolls is a ritual over consecutive turns,
-    // and only if the GM allows it in this fight (the Round Review asks; without an answer it waits)
+    // Project Lead 2026-12-16: the player chooses to cast it as a ritual over consecutive turns, and it happens
+    // only if the GM allows it in this fight (the Round Review asks; without an answer it waits)
     let castRitual = null;
     if (cast.ritual?.continuing) castRitual = { continuing: true, interference: !!decision.interference };
-    else {
+    else if (cast.asRitual) {
       const total = castTotal({ needed: decision.needed ?? cast.needed, targets: (cast.targets ?? []).length, area: !!cast.area, extraDuration: cast.extraDuration });
       const pool = adj.pool ?? declaration.pool;
-      if (needsRitual(total, pool)) {
-        const name = cast.effect?.name ?? cast.name ?? "Cast";
-        if (decision.ritual === "deny") return WodCombatManager.#skipResolution(declaration, tx("Err.RitualDenied", "{name}: needs {total} successes from {pool} dice — the GM says no ritual in this fight.", { name, total, pool }));
-        if (decision.ritual !== "allow") return WodCombatManager.#skipResolution(declaration, tx("Err.RitualPending", "{name}: needs {total} successes from {pool} dice — a ritual needs the GM's call.", { name, total, pool }));
-        castRitual = { continuing: false, interference: !!decision.interference, total };
-      }
+      const name = cast.effect?.name ?? cast.name ?? "Cast";
+      if (decision.ritual === "deny") return WodCombatManager.#skipResolution(declaration, tx("Err.RitualDenied", "{name}: cast as a ritual ({total} successes, {pool} dice a turn) — the GM says no ritual in this fight.", { name, total, pool }));
+      if (decision.ritual !== "allow") return WodCombatManager.#skipResolution(declaration, tx("Err.RitualPending", "{name}: cast as a ritual ({total} successes, {pool} dice a turn) — needs the GM's call.", { name, total, pool }));
+      castRitual = { continuing: false, interference: !!decision.interference, total };
     }
     // Targets by combatant (unlinked tokens of one actor share its id); targets that left the combat are noted
     const entries = (cast.targets ?? []).map(t => ({ combatantId: t.combatantId, name: t.name, actor: combat.combatants?.get(t.combatantId)?.actor ?? null }));
@@ -2542,6 +2540,7 @@ export class WodCombatManager {
       declaredCast: declaration.cast, // a retry starts again from what was declared
       countermagick,
       castRitual,
+      onDistribute: options.onDistribute ?? null, // the GM spends successes past what it needed
       target: targetActors[0] ?? null,
       targetActor: targetActors[0] ?? null,
       fromRound: true,
@@ -2574,6 +2573,7 @@ export class WodCombatManager {
         books: rulingSources(cast.effect), // PROP-016 Q5: which book's rule was used
         note: cast.note ?? "",
         ritual: result.ritual ?? null,
+        distributed: result.distributed ?? null,
       },
     };
   }
@@ -2701,6 +2701,7 @@ export class WodCombatManager {
       willpower,
       extraDuration: Math.max(0, Math.trunc(Number(cast.extraDuration) || 0)),
       concentrate: !!cast.concentrate,
+      ...(cast.asRitual || ritual ? { asRitual: true } : {}), // the player's choice (Project Lead 2026-12-16)
       ...(attempt ? { attempt: { failures: attempt.failures, carried: attempt.carried } } : {}),
       ...(effect ? { effect, area } : {}),
       ...(difficultyBase ? { difficultyBase } : {}),
@@ -3016,8 +3017,40 @@ export class WodCombatManager {
     // Delayed (Time 4 trigger): nothing happens now — it goes off when the time runs out (the GM)
     const delayed = !!cast.effect?.delay;
     const lands = result.success && approved && !delayed;
-    // The Effect's strength: the GM's number, never past the Effect's limit (Spot Weakness: −3)
-    const division = { ...result.division };
+    let division = { ...result.division };
+    // Successes past what it needed (Project Lead 2026-12-16): the round pauses and the GM spends them —
+    // strength (or damage), Duration, more targets; without the GM's say they stay on strength
+    const extra = lands ? Math.max(0, (Number(result.successes) || 0) - (Number(result.division?.total) || needed)) : 0;
+    let distributed = null;
+    if (extra > 0) {
+      const who = cast.effect?.who ?? ["self", "targets"];
+      const already = new Set(entries.map(key));
+      const candidates = [];
+      if (!cast.area && (who.includes("targets") || cast.effect?.share)) {
+        combat?.combatants?.forEach?.((c) => { if (c?.actor && !already.has(c.id)) candidates.push({ combatantId: c.id, name: c.name ?? c.actor.name, actor: c.actor }); });
+      }
+      const durationOk = !runningId && !delayed;
+      let alloc = null;
+      if (typeof context.onDistribute === "function") {
+        try {
+          alloc = await context.onDistribute({
+            casterName: actor.name, effectName, extra, successes: result.successes, needed: result.division?.total ?? needed,
+            kind: cast.result?.kind ?? "other", damage: cast.effect?.mechanic === "damage",
+            strength: Math.max(0, (Number(division.strength) || 0) - extra), max: cast.result?.max ?? null,
+            durationLevel: division.durationLevel ?? 0, durationOk,
+            candidates: candidates.map(({ combatantId, name }) => ({ combatantId, name })),
+          });
+        } catch (err) { console.error("WodCombatManager onDistribute", err); }
+      }
+      const picked = (alloc?.targetIds ?? []).map(id => candidates.find(c => c.combatantId === id)).filter(Boolean);
+      const out = spendExtraSuccesses(division, alloc ? { ...alloc, targets: picked.length } : null,
+        { extra, max: cast.result?.max ?? null, durationOk, targetsAvailable: picked.length });
+      division = out.division;
+      const added = picked.slice(0, out.spent.targets);
+      for (const c of added) entries.push({ combatantId: c.combatantId, actor: c.actor });
+      distributed = { ...out.spent, unused: out.unused, targets: added.map(c => c.name), byGm: !!alloc };
+      if (alloc) RollRecord.log("magick", "successes-distributed", { actorName: actor.name, effect: effectName, extra, ...distributed });
+    }
     if (decision.strength != null && Number.isFinite(Number(decision.strength))) division.strength = Math.max(0, Number(decision.strength));
     if (cast.result?.max) division.strength = Math.min(cast.result.max, division.strength);
     const reached = cast.area ? entries : entries.slice(0, division.targetsReached ?? 1);
@@ -3097,6 +3130,7 @@ export class WodCombatManager {
       }) : null,
       runningId,
       quintessenceSpent: qSpent,
+      distributed,
       resisted,
       partial: !ritual && !result.success && !result.botch && partialSuccess(result.successes, result.division?.total ?? needed),
       neededTotal: result.division?.total ?? needed,

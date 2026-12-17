@@ -73,6 +73,8 @@ export class WodCombatTracker extends CombatTracker {
               massDamage: reviewResult.massDamage,
               castDecisions: reviewResult.castDecisions,
               onPause: (info) => WodRoundReviewDialog.pauseBeforeRoll(info),
+              // a cast rolled more successes than it needed: the GM spends them (Project Lead 2026-12-16)
+              onDistribute: async (info) => (await import("./ui/wod-distribute-successes-dialog.js")).WodDistributeSuccessesDialog.prompt(info),
             });
             if (!roundResult.skipped) {
               const { CombatNarrator } = await import("./narrator/combat-narrator.js");

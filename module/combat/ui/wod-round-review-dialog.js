@@ -13,7 +13,7 @@ import { sphereName, sphereRatings } from "../domain/mage-traits.js";
 import { loadEffectCatalog, reruleCast, rememberPicks, rememberedRulings, setRememberedRulings } from "../domain/effect-catalog.js"; // PROP-016
 import { WodSettings } from "../../settings/wod-settings.js";
 import { ensureCastStyles } from "./wod-cast-dialog.js";
-import { castTotal, needsRitual } from "../domain/ritual.js";
+import { castTotal } from "../domain/ritual.js";
 
 /**
  * WodRoundReviewDialog — GM overview of all queued declarations before resolution.
@@ -108,7 +108,8 @@ export class WodRoundReviewDialog {
         const cast = ruledCast(decl, d);
         const total = castTotal({ needed: d.needed ?? cast.needed, targets: (decl.cast.targets ?? []).length, area: !!decl.cast.area, extraDuration: decl.cast.extraDuration });
         const pool = adjustments.get(decl.id)?.pool ?? decl.pool;
-        return needsRitual(total, pool) ? { total, pool } : null;
+        // the player chose a ritual (Project Lead 2026-12-16); the GM allows it in this fight or not
+        return decl.cast.asRitual ? { total, pool } : null;
       };
       const ritualPending = (decl) => !!ritualNeeded(decl) && !castDecisions.get(decl.id)?.ritual;
       // Interference (M20 p.539): someone attacks the caster this round — the GM's tick, pre-ticked then
@@ -369,7 +370,6 @@ export class WodRoundReviewDialog {
         const kind = decl.cast.result?.kind ?? "other";
         const strengthText = (kind === "hinder" || kind === "help")
           ? ct("Strength", { what: describeResult({ ...decl.cast.result, strength: 0 }).replace(/ [+−]0.*/, "") }) : "";
-        const approved = d.approved !== false;
         return `
           <div class="wod-rr-cast-class">
             ${CLASSIFICATIONS.map(v => `<button type="button" class="wod-rr-cast-v ${vulgarity === v ? "active" : ""}" data-v="${v}" title="${escHtml(ct(`Class.${v}`))}" style="width:auto; padding:0 8px; line-height:1.6; ${vulgarity === v ? "font-weight:bold; border-width:2px" : ""}">${ct(`ClassShort.${v}`)}</button>`).join("")}
@@ -391,10 +391,8 @@ export class WodRoundReviewDialog {
             ${extrasNeeded(decl) ? `<span>${escHtml(ct("NeedsTotal", { extra: extrasNeeded(decl), total: needed + extrasNeeded(decl) }))}</span>` : ""}
             <span class="hint">${ct("NeedsHint")}</span></div>
           <div class="wod-rr-cast-result">${ct("OnSuccess")} <strong>${escHtml(describeResult(decl.cast.result))}</strong>
-            ${strengthText ? `<span class="hint">${escHtml(strengthText)}</span>
-            <label>${ct("StrengthOverride")} <input type="number" class="wod-rr-cast-strength" min="0" value="${d.strength ?? ""}" placeholder="${escHtml(ct("Auto"))}" style="width:4em"></label>` : ""}
-            <a class="wod-rr-cast-approve" data-ok="1" title="${escHtml(ct("Approve"))}" style="${approved ? "font-weight:bold" : "opacity:0.5"}">✓</a>
-            <a class="wod-rr-cast-approve" data-ok="0" title="${escHtml(ct("Deny"))}" style="${approved ? "opacity:0.5" : "font-weight:bold"}">✗</a>
+            ${strengthText ? `<span class="hint">${escHtml(strengthText)}</span>` : ""}
+            <span class="hint">${escHtml(ct(decl.cast.effect && decl.cast.effect.mechanicBuilt === false ? "AppliesGm" : "AppliesAuto"))}</span>
           </div>`;
       };
       const castSpheres = (decl) => {
@@ -702,11 +700,6 @@ export class WodRoundReviewDialog {
                 redraw();
                 return;
               }
-              const ok = ev.target.closest(".wod-rr-cast-approve");
-              if (ok) {
-                castDecisions.set(declId, { ...cur, approved: ok.dataset.ok === "1" });
-                redraw();
-              }
             });
             row.addEventListener("change", (ev) => {
               if (["wod-rr-mind-tier", "wod-rr-mind-blatant", "wod-rr-mind-compel"].some(c => ev.target.classList.contains(c))) {
@@ -779,10 +772,6 @@ export class WodRoundReviewDialog {
                 redraw();
                 return;
               }
-              if (!ev.target.classList.contains("wod-rr-cast-strength")) return;
-              const cur = castDecisions.get(declId) ?? {};
-              const n = parseInt(ev.target.value, 10);
-              castDecisions.set(declId, { ...cur, strength: Number.isFinite(n) ? Math.max(0, n) : null });
             });
           }
 
