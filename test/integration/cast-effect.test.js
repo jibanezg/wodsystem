@@ -147,6 +147,15 @@ describe("Cast Effect — difficulty (R02–R04)", () => {
     }
   });
 
+  it("the GM marks the target on the fringes of the senses: +1 (M20 p.543); Correspondence 3+ ignores it", async () => {
+    await cast({ decision: { fringe: true } });
+    expect(areteRolls()[0].difficulty).toBe(7); // Forces 2 + 3 + 1 fast-cast + 1 fringe
+    expect(areteRolls()[0].steps).toEqual(expect.arrayContaining([expect.objectContaining({ label: expect.stringContaining("fringes"), value: 1 })]));
+    rollCalls.length = 0;
+    await cast({ decision: { fringe: true }, casterOpts: { spheres: { forces: 3, prime: 2, correspondence: 3 } } });
+    expect(areteRolls()[0].difficulty).toBe(6);
+  });
+
   it("unclassified counts as coincidental; pool is Arete (Enlightenment from the sheet)", async () => {
     const { decl } = await cast();
     expect(decl.difficulty).toBe(6);

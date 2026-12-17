@@ -10,6 +10,7 @@ import { castDifficulty, describeResult, CLASSIFICATIONS, martialRequirement, wi
 import { castDifficultyArgs, fastCastExempt } from "../actions/cast-effect-action.js";
 import { stepsLine } from "../../record/roll-steps.js";
 import { sphereName, sphereRatings } from "../domain/mage-traits.js";
+import { withFringe, fringeIgnored } from "../domain/target-reach.js";
 import { loadEffectCatalog, reruleCast, rememberPicks, rememberedRulings, setRememberedRulings } from "../domain/effect-catalog.js"; // PROP-016
 import { WodSettings } from "../../settings/wod-settings.js";
 import { ensureCastStyles } from "./wod-cast-dialog.js";
@@ -161,6 +162,13 @@ export class WodRoundReviewDialog {
         return `<div class="wod-rr-cast-fastcast"><label title="${escHtml(ct("NoFastCastHint"))}"><input type="checkbox" class="wod-rr-cast-nofast" ${on ? "checked" : ""}> ${escHtml(ct("NoFastCast"))}</label>
           ${detected && d.noFastCast == null ? `<span class="hint">${escHtml(ct("NoFastCastDetected"))}</span>` : ""}</div>`;
       };
+      // M20 p.543: a target on the fringes of the senses (under cover, far away, fog, forest) is +1 — the GM says when
+      const fringeRow = (decl, d) => {
+        const actor = combat.combatants?.get(decl.combatantId)?.actor;
+        const ignored = fringeIgnored(sphereRatings(actor?.system));
+        return `<div class="wod-rr-cast-fringe"><label title="${escHtml(ct("FringeHint"))}"><input type="checkbox" class="wod-rr-cast-fringe-box" ${d.fringe ? "checked" : ""}> ${escHtml(ct("Fringe"))}</label>
+          ${d.fringe && ignored ? `<span class="hint">${escHtml(ct("FringeIgnored"))}</span>` : ""}</div>`;
+      };
       const spiritRow = (decl, d) => {
         if (!WodSettings.bitOfSpirit) return "";
         const on = bitOfSpirit(decl, d);
@@ -176,6 +184,7 @@ export class WodRoundReviewDialog {
         // PROP-014: the GM's place on the Gauntlet chart sets a Spirit Effect's difficulty
         let cast = ruledCast(decl, d);
         if (d.noFastCast != null) cast = { ...cast, weaponInstrument: !!d.noFastCast };
+        cast = withFringe(cast, !!d.fringe, sphereRatings(combat.combatants?.get(decl.combatantId)?.actor?.system));
         if (bitOfSpirit(decl, d)) cast = withBitOfSpirit(cast);
         // PROP-016 (19-4): a Mind Effect's base difficulty with the GM's calls (who the targets are; subtle / blatant)
         const mindBase = WodCombatManager.mindDifficultyFor(combat, decl, cast, d);
@@ -382,6 +391,7 @@ export class WodRoundReviewDialog {
           ${mindRow(decl, d)}
           ${trainingRow(decl)}
           ${fastCastRow(decl, d)}
+          ${fringeRow(decl, d)}
           ${spiritRow(decl, d)}
           ${illusionRow(decl, d)}
           <div class="wod-rr-cast-diffline hint">${escHtml(built ? stepsLine(built.steps, "difficulty") : "")}</div>
@@ -722,6 +732,13 @@ export class WodRoundReviewDialog {
               }
               if (ev.target.classList.contains("wod-rr-cast-nofast")) {
                 castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), noFastCast: !!ev.target.checked });
+                const existing = adjustments.get(declId);
+                if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
+                redraw();
+                return;
+              }
+              if (ev.target.classList.contains("wod-rr-cast-fringe-box")) {
+                castDecisions.set(declId, { ...(castDecisions.get(declId) ?? {}), fringe: !!ev.target.checked });
                 const existing = adjustments.get(declId);
                 if (existing?.difficulty != null) { const { difficulty, ...r2 } = existing; adjustments.set(declId, r2); }
                 redraw();

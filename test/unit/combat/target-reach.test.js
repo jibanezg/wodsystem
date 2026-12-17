@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { reachNeeds, reachable, mergeSpheres, highestOther } from '../../../module/combat/domain/target-reach.js';
+import { reachNeeds, reachable, mergeSpheres, highestOther, fringeModifier, withFringe } from '../../../module/combat/domain/target-reach.js';
 
-describe("reaching a target (M20 p.541; M20 Spheres Correspondence; HDYDT p.54)", () => {
+describe("reaching a target (M20 p.543; M20 Spheres Correspondence; HDYDT p.54)", () => {
   it("in sight: nothing more; out of sight: Correspondence at least the highest other Sphere", () => {
     expect(reachNeeds({ inSight: true, adjacent: false, yards: 20, highest: 3 })).toEqual({});
     expect(reachNeeds({ inSight: false, highest: 3 })).toEqual({ correspondence: 3 });
@@ -19,5 +19,16 @@ describe("reaching a target (M20 p.541; M20 Spheres Correspondence; HDYDT p.54)"
     expect(r.map((x) => [x.id, x.ok])).toEqual([["a", true], ["b", false], ["c", false]]);
     expect(mergeSpheres({ mind: 1 }, { mind: 2, forces: 1 })).toEqual({ mind: 2, forces: 1 });
     expect(highestOther({ correspondence: 4, forces: 2 })).toBe(2);
+  });
+});
+
+describe("a target on the fringes of the senses (M20 p.543)", () => {
+  it("+1 when the GM says so; nothing with Correspondence 3 or more", () => {
+    expect(fringeModifier(false, {})).toBeNull();
+    expect(fringeModifier(true, { correspondence: 2 })).toMatchObject({ value: 1 });
+    expect(fringeModifier(true, { correspondence: 3 })).toBeNull();
+    expect(withFringe({ extraModifiers: [{ label: "x", value: 2 }] }, true, {}).extraModifiers).toHaveLength(2);
+    const c = { spheres: { forces: 2 } };
+    expect(withFringe(c, false, {})).toBe(c);
   });
 });

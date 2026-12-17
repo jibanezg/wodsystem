@@ -1587,7 +1587,7 @@
           "Base": "Base",
           "MoreTargets": "More targets",
           "OutOfSight": "out of sight",
-          "OutOfReach": "Out of your reach with these Spheres: {names}. M20 p.541: in your sight is enough; out of sight takes Correspondence at least your highest other Sphere. Sharing a perception (HDYDT p.54) takes Mind 2 past touch, and Correspondence 2 past a yard or two.",
+          "OutOfReach": "Out of your reach with these Spheres: {names}. M20 p.543: in your sight is enough; out of sight takes Correspondence at least your highest other Sphere. Sharing a perception (HDYDT p.54) takes Mind 2 past touch, and Correspondence 2 past a yard or two.",
           "Dropped": "Taken off (this Effect can't reach them): {names}.",
           "DifficultyHint": "What raises or lowers the difficulty. The GM may take instruments off or ask for others, and classifies the cast (coincidental / vulgar)."
         },
@@ -1897,6 +1897,9 @@
           "NoFastCast": "No fast-casting (+1) — martial-arts practice or weapon instrument",
           "NoFastCastHint": "Core (Fast-Casting in a Fight) and How Do You DO That? p.58: the +1 for casting in a fight doesn't apply to mages who use the martial arts practice (including Do) or a weapon as an instrument. Detected from the Practices field on the sheet and from instruments that are weapons; untick if this cast isn't focused that way.",
           "NoFastCastDetected": "(detected)",
+          "Fringe": "Target on the fringes of the senses (+1)",
+          "FringeHint": "M20 p.543: a target under cover, far away, or obscured by fog or forest adds +1 to the Arete roll's difficulty. The book gives no distance, so it's your call. A mage with Correspondence 3 or more ignores it.",
+          "FringeIgnored": "(ignored: Correspondence 3+)",
           "DisbeliefMethod": { "willpower": "Willpower (disbelieve)", "perception": "Perception + Alertness (spot flaws)" },
           "Believability": { "noWay": "No f***ing way!", "hard": "Hard to swallow", "implausible": "Implausible", "possible": "Possible", "probable": "Probable", "likely": "Likely", "tooLikely": "Too damned likely!" }
         }

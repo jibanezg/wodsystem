@@ -307,7 +307,7 @@ export class WodCastDialog {
     const STEPS = { list: ["successes", "difficulty", "other"], free: ["spheres", "successes", "difficulty", "other"] };
     // DialogV2 wraps the content in its own <form>: controls are found by name inside the block
     const field = (box, name) => box.querySelector(`[name="${name}"]`);
-    // the Spheres reaching each picked target takes (M20 p.541 sight / Correspondence; HDYDT p.54 sharing)
+    // the Spheres reaching each picked target takes (M20 p.543 sight / Correspondence; HDYDT p.54 sharing)
     const ownSpheres = (form, entry) => {
       if (!entry) {
         const sph = {};
@@ -350,7 +350,7 @@ export class WodCastDialog {
         return { ...castFromEffect(entry, ratings, { onSelf: onSelfOf(form), ...choices }), effectChoices: choices, ...common };
       }
       return {
-        // out of sight: Correspondence joins her own Spheres (M20 p.541)
+        // out of sight: Correspondence joins her own Spheres (M20 p.543)
         spheres: mergeSpheres(ownSpheres(form, null), reachFor(form, null)),
         result: { kind: state.kind, on: state.on, condition: state.kind === "condition" ? field(form, "condition")?.value : null },
         extraDuration: state.dur,

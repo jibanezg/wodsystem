@@ -2,6 +2,7 @@ import { CombatSnapshot } from "./combat-snapshot.js";
 import { findCombatantForActor, findTokenForActor } from "./combatant-lookup.js";
 import { CombatResolver } from "./domain/combat-resolver.js";
 import { SpellResolver } from "./domain/spell-resolver.js";
+import { withFringe } from "./domain/target-reach.js";
 import { SpiritCombatResolver } from "./domain/spirit-combat-resolver.js";
 import { ActionValidator } from "./domain/action-validator.js";
 import { MultipleActionCalculator } from "./domain/multiple-action-calculator.js";
@@ -2455,6 +2456,8 @@ export class WodCombatManager {
     }
     // Fast-casting exemption (C 2214–2216): the GM's call overrides what the system detected
     if (decision.noFastCast != null) cast = { ...cast, weaponInstrument: !!decision.noFastCast };
+    // M20 p.543: a target on the fringes of the senses is +1 (the GM's call; Correspondence 3+ ignores it)
+    cast = withFringe(cast, !!decision.fringe, sphereRatings(actor.system));
     // HDYDT optional "A Bit of Spirit?": a spirit-rooted practice adds Spirit 2 (the GM's tick, or this mage's last one)
     if (WodSettings.bitOfSpirit && (decision.bitOfSpirit ?? actor.getFlag?.("wodsystem", "bitOfSpirit") ?? false)) {
       cast = withBitOfSpirit(cast);
